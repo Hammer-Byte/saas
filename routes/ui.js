@@ -36,7 +36,7 @@ import {
 import { getProjectDocumentsByProjectId } from "../db/project_documents.js";
 import { getAllInternalDocuments, getInternalDocumentById } from "../db/internal_documents.js";
 import { getAllGemDocuments } from "../db/gem_documents.js";
-import { getAllServers, getServerById } from "../db/servers.js";
+import { getServerById } from "../db/servers.js";
 import { buildServerPageData } from "../libs/server_pages.js";
 import { getExpenseById, getExpensesByCreatedOnRange, getExpensesByDateRange } from "../db/expenses.js";
 import {
@@ -78,7 +78,16 @@ import {
     canUseGemSection,
 } from "../services/gem_documents.js";
 import { canUseJobs } from "../services/jobs.js";
-import { canUseServers } from "../services/servers.js";
+import {
+    attachViewersToServers,
+    canAdvanceServers,
+    canUseServers,
+    listLoginActiveUsersForViewerPicker,
+    listServersForUser,
+    userCanAccessServerDetail,
+    userCanConfigureServerAlerts,
+} from "../services/servers.js";
+import { getAllServerViewersByServerId } from "../db/server_viewers.js";
 import { canUseCrm } from "../services/crm.js";
 import { getAllLeads } from "../db/leads.js";
 import { getLeadDetail } from "../services/leads.js";
@@ -723,33 +732,28 @@ export const uiRoutes = new Elysia()
                 );
             })
             .get("/app/servers", async ({ render, session, redirect }) => {
-                if (
-                    !canUseServers({
-                        id: session?.id,
-                        super_admin: !!session?.super_admin,
-                        authorities: session?.authorities ?? [],
-                    })
-                ) {
+                if (!canUseServers(session)) {
                     return redirect("/app");
                 }
+                const advance = canAdvanceServers(session);
+                const servers = await attachViewersToServers(await listServersForUser(session));
                 return render("servers", appPage(session, {
                     title: "Servers — HammerByte",
-                    servers: await getAllServers(),
+                    servers,
                     projects: await getAllCustomerProjects(),
+                    canAdvanceServers: advance,
+                    viewerUsers: advance ? await listLoginActiveUsersForViewerPicker() : [],
                 }));
             })
             .get("/app/servers/:id", async ({ render, session, params, redirect, query }) => {
-                if (
-                    !canUseServers({
-                        id: session?.id,
-                        super_admin: !!session?.super_admin,
-                        authorities: session?.authorities ?? [],
-                    })
-                ) {
+                if (!canUseServers(session)) {
                     return redirect("/app");
                 }
                 const server = await getServerById({ id: Number(params.id) });
                 if (!server) {
+                    return redirect("/not-found");
+                }
+                if (!(await userCanAccessServerDetail({ currentUser: session, server }))) {
                     return redirect("/not-found");
                 }
                 const monthBounds = getIstMonthBounds();
@@ -759,6 +763,11 @@ export const uiRoutes = new Elysia()
                 const end = parseQueryDate(query.end) || defaultEnd;
                 const alertLogStart = start <= end ? start : end;
                 const alertLogEnd = start <= end ? end : start;
+                const canConfigureAlerts = await userCanConfigureServerAlerts({
+                    currentUser: session,
+                    server,
+                });
+                const viewers = await getAllServerViewersByServerId({ server_id: server.id });
                 return render("server", appPage(session, {
                     title: `${server.name} — Servers — HammerByte`,
                     projects: await getAllCustomerProjects(),
@@ -767,6 +776,9 @@ export const uiRoutes = new Elysia()
                         entity_type: "server",
                         entity_id: server.id,
                     }),
+                    canAdvanceServers: canAdvanceServers(session),
+                    canConfigureAlerts,
+                    serverViewers: viewers,
                 }));
             })
             .get("/app/expenses", async ({ render, session, query }) => {

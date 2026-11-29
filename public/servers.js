@@ -18,14 +18,32 @@
     const projectIdInput = form.elements.namedItem("project_id");
     const notesInput = form.elements.namedItem("notes");
     const activeInput = form.elements.namedItem("active");
+    const viewersInput = document.getElementById("server-viewers");
+
+    function setViewerSelection(ids) {
+        if (!viewersInput) return;
+        const selected = new Set((ids || []).map((id) => String(id)));
+        Array.from(viewersInput.options).forEach((option) => {
+            option.selected = selected.has(String(option.value));
+        });
+    }
+
+    function readViewerIds() {
+        if (!viewersInput) return [];
+        return Array.from(viewersInput.selectedOptions)
+            .map((option) => Number(option.value))
+            .filter((id) => Number.isFinite(id) && id > 0);
+    }
 
     function resetForm() {
         form.reset();
         idInput.value = "";
         activeInput.checked = true;
+        setViewerSelection([]);
         hideAlert(formAlert);
         if (readonlyHint) {
-            readonlyHint.textContent = "Tag and OTP are generated automatically on create.";
+            readonlyHint.textContent =
+                "Tag and OTP are generated automatically on create. Inactive stops ingest, alerts, and viewer access.";
         }
     }
 
@@ -43,6 +61,12 @@
         projectIdInput.value = row.dataset.projectId || "";
         notesInput.value = row.dataset.notes || "";
         activeInput.checked = row.dataset.active === "1";
+        setViewerSelection(
+            String(row.dataset.viewerIds || "")
+                .split(",")
+                .map((part) => part.trim())
+                .filter(Boolean),
+        );
         if (readonlyHint) {
             readonlyHint.textContent = `Tag ${row.dataset.tag || ""} is read-only. OTP ${row.dataset.otp || ""}.`;
         }
@@ -107,6 +131,7 @@
             project_id: projectValue ? Number(projectValue) : null,
             notes: notesInput.value.trim() || null,
             active: activeInput.checked,
+            viewer_user_ids: readViewerIds(),
         };
 
         if (!payload.name || !payload.location) {

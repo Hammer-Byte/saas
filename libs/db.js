@@ -800,6 +800,23 @@ export async function generateDBTables() {
         )`,
         `ALTER TABLE SERVERS ADD COLUMN utility_username VARCHAR(128) NULL`,
         `ALTER TABLE SERVERS ADD COLUMN utility_password VARCHAR(255) NULL`,
+        `CREATE TABLE IF NOT EXISTS SERVER_VIEWERS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            server_id INT NOT NULL,
+            user_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_server_viewer (server_id, user_id),
+            CONSTRAINT fk_server_viewers_server
+                FOREIGN KEY (server_id)
+                REFERENCES SERVERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_server_viewers_user
+                FOREIGN KEY (user_id)
+                REFERENCES USERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVER_PINGS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             server_id INT NOT NULL,

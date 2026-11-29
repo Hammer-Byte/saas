@@ -8,6 +8,8 @@ export const SERVER_ALERT_KIND_LABELS = {
     metricer_temp: "Metricer — Temperature",
     dataer_result: "Dataer — sync result",
     dber_result: "DBer — sync result",
+    monitoring_disabled: "Monitoring — disabled",
+    monitoring_enabled: "Monitoring — resumed",
 };
 
 export function serverAlertKindLabel(kind) {

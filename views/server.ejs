@@ -32,14 +32,12 @@
             <div class="card-body p-4">
                 <h2 class="h5 mb-3">Server</h2>
                 <%
-                    const canManageServerMapping =
-                        !!super_admin
-                        || (authorities || []).includes(AUTHORITIES.MANAGE_SERVER_MAPPING);
+                    const canAdvance = !!canAdvanceServers;
                 %>
                 <div class="server-meta-row d-flex flex-wrap align-items-end gap-3 small">
                     <div class="server-meta-field">
                         <div class="text-secondary mb-1">Project</div>
-                        <% if (canManageServerMapping) { %>
+                        <% if (canAdvance) { %>
                             <select class="form-select form-select-sm server-meta-project-select" id="server-project-select">
                                 <option value="">No project</option>
                                 <% (projects || []).forEach(function (project) { %>
@@ -59,7 +57,7 @@
                             <div class="text-secondary">—</div>
                         <% } %>
                     </div>
-                    <% if (canManageServerMapping) { %>
+                    <% if (canAdvance) { %>
                         <div class="server-meta-save d-flex align-items-center gap-2">
                             <button type="button" class="btn btn-sm btn-primary" id="server-project-save-btn">
                                 Save
@@ -73,20 +71,22 @@
                     </div>
                     <div class="server-meta-field">
                         <div class="text-secondary mb-1">Mapped</div>
-                        <% if (canManageServerMapping) { %>
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="form-check form-switch mb-0">
-                                    <input
-                                        class="form-check-input"
-                                        type="checkbox"
-                                        role="switch"
-                                        id="server-mapped-toggle"
-                                        <%= server.tag_mapped ? "checked" : "" %>
-                                        <%= server.tag_mapped ? "" : "disabled" %>
-                                    />
-                                    <label class="form-check-label visually-hidden" for="server-mapped-toggle">Mapped</label>
+                        <% if (canAdvance) { %>
+                            <div class="d-flex flex-column gap-1">
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="form-check form-switch mb-0">
+                                        <input
+                                            class="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="server-mapped-toggle"
+                                            <%= server.tag_mapped ? "checked" : "" %>
+                                        />
+                                        <label class="form-check-label visually-hidden" for="server-mapped-toggle">Mapped</label>
+                                    </div>
+                                    <span class="small d-none" id="server-unmap-feedback" role="status"></span>
                                 </div>
-                                <span class="small d-none" id="server-unmap-feedback" role="status"></span>
+                                <p class="text-secondary small mb-0">Super admin can map or unmap. Agents can also claim OTP to map.</p>
                             </div>
                         <% } else { %>
                             <div><%= server.tag_mapped ? "Yes" : "No" %></div>
@@ -135,6 +135,18 @@
                     <div class="server-meta-field">
                         <div class="text-secondary mb-1">Active</div>
                         <div><%= server.active ? "Yes" : "No" %></div>
+                    </div>
+                    <div class="server-meta-field">
+                        <div class="text-secondary mb-1">Who can see</div>
+                        <% if (serverViewers && serverViewers.length) { %>
+                            <div>
+                                <% serverViewers.forEach(function (viewer, index) { %>
+                                    <%= viewer.user_full_name || viewer.user_email %><%= index < serverViewers.length - 1 ? ", " : "" %>
+                                <% }) %>
+                            </div>
+                        <% } else { %>
+                            <div class="text-secondary">—</div>
+                        <% } %>
                     </div>
                 </div>
             </div>
@@ -696,19 +708,25 @@
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white border-0 pt-4 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h2 class="h5 mb-0">Alerts</h2>
-                <button
-                    type="button"
-                    class="btn btn-sm btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#server-alerts-modal"
-                    id="open-server-alerts-btn"
-                >
-                    Configure alerts
-                </button>
+                <% if (canConfigureAlerts) { %>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#server-alerts-modal"
+                        id="open-server-alerts-btn"
+                    >
+                        Configure alerts
+                    </button>
+                <% } %>
             </div>
             <div class="card-body px-4 pb-4">
                 <p class="text-secondary small mb-3">
-                    Sent alerts are listed below. Configure Pinger / Metricer / Dataer / DBer recipients and thresholds with the button above.
+                    <% if (canConfigureAlerts) { %>
+                        Sent alerts are listed below. Configure Pinger / Metricer / Dataer / DBer recipients and thresholds with the button above.
+                    <% } else { %>
+                        Sent alerts are listed below.
+                    <% } %>
                 </p>
                 <form class="row g-2 align-items-end mb-3" method="get" action="/app/servers/<%= server.id %>">
                     <div class="col-sm-4 col-md-3">
@@ -807,6 +825,7 @@
     const candidates = Array.isArray(alertCandidates) ? alertCandidates : [];
 %>
 
+<% if (canConfigureAlerts) { %>
 <div
     class="modal fade"
     id="server-alerts-modal"
@@ -1096,6 +1115,7 @@
         </div>
     </div>
 </div>
+<% } %>
 
 <div class="modal fade" id="run-detail-modal" tabindex="-1" aria-labelledby="run-detail-modal-label" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">

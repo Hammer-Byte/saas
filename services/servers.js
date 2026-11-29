@@ -6,8 +6,15 @@ import { createServerDberRun } from "../db/server_dber_runs.js";
 import { createServerMetric, getLatestServerMetricByServerId } from "../db/server_metrics.js";
 import { createServerPing } from "../db/server_pings.js";
 import {
+    getAllServerViewersByServerId,
+    replaceServerViewers,
+    userCanViewServer,
+} from "../db/server_viewers.js";
+import {
     createServer,
     deleteServerById,
+    getActiveServersForViewer,
+    getAllServers,
     getServerById,
     getServerByMappedTag,
     getServerByUnmappedOtp,
@@ -17,11 +24,13 @@ import {
     updateServerById,
     updateServerUtilityCredentialsById,
 } from "../db/servers.js";
+import { getAllUsers } from "../db/users.js";
 import { hasAuthority } from "../libs/app_page.js";
 import {
     evaluateDataerAlerts,
     evaluateDberAlerts,
     evaluateMetricerAlerts,
+    notifyServerActiveTransition,
 } from "../libs/server_alert_notify.js";
 import { parseAlertConfig } from "../libs/server_alerts.js";
 import { parseServersBasicCredentials } from "../libs/servers_basic_credentials.js";
@@ -38,34 +47,85 @@ export function canUseServers(currentUser) {
     return hasAuthority(currentUser.authorities, AUTHORITIES.USE_PAGE_SERVERS);
 }
 
+/** Advanced inventory controls (create/edit/delete/map/viewers/active) — super_admin only. */
+export function canAdvanceServers(currentUser) {
+    return Boolean(currentUser?.id && currentUser.super_admin);
+}
+
 export function canAddServer(currentUser) {
-    if (!currentUser?.id) {
-        return false;
-    }
-    if (currentUser.super_admin) {
-        return true;
-    }
-    return hasAuthority(currentUser.authorities, AUTHORITIES.ADD_SERVER);
+    return canAdvanceServers(currentUser);
 }
 
 export function canManageServers(currentUser) {
-    if (!currentUser?.id) {
-        return false;
-    }
-    if (currentUser.super_admin) {
-        return true;
-    }
-    return hasAuthority(currentUser.authorities, AUTHORITIES.MANAGE_SERVERS);
+    return canAdvanceServers(currentUser);
 }
 
 export function canManageServerMapping(currentUser) {
-    if (!currentUser?.id) {
+    return canAdvanceServers(currentUser);
+}
+
+export async function userCanAccessServerDetail({ currentUser, server }) {
+    if (!currentUser?.id || !server) {
         return false;
     }
     if (currentUser.super_admin) {
         return true;
     }
-    return hasAuthority(currentUser.authorities, AUTHORITIES.MANAGE_SERVER_MAPPING);
+    if (!server.active) {
+        return false;
+    }
+    if (!canUseServers(currentUser)) {
+        return false;
+    }
+    return userCanViewServer({ server_id: server.id, user_id: currentUser.id });
+}
+
+export async function userCanConfigureServerAlerts({ currentUser, server }) {
+    if (!currentUser?.id || !server?.active) {
+        return false;
+    }
+    if (currentUser.super_admin) {
+        return true;
+    }
+    if (!canUseServers(currentUser)) {
+        return false;
+    }
+    return userCanViewServer({ server_id: server.id, user_id: currentUser.id });
+}
+
+export async function listServersForUser(currentUser) {
+    if (!currentUser?.id) {
+        return [];
+    }
+    if (currentUser.super_admin) {
+        return getAllServers();
+    }
+    return getActiveServersForViewer({ user_id: currentUser.id });
+}
+
+export async function listLoginActiveUsersForViewerPicker() {
+    const users = await getAllUsers();
+    return users
+        .filter((user) => user.login_active)
+        .map((user) => ({
+            id: user.id,
+            full_name: user.full_name,
+            email: user.email,
+        }));
+}
+
+async function attachViewersToServers(servers) {
+    const list = Array.isArray(servers) ? servers : [];
+    const out = [];
+    for (const server of list) {
+        const viewers = await getAllServerViewersByServerId({ server_id: server.id });
+        out.push({
+            ...server,
+            viewer_user_ids: viewers.map((row) => Number(row.user_id)),
+            viewers,
+        });
+    }
+    return out;
 }
 
 async function requireServerAuthority({ cookie, set, allowed }) {
@@ -81,27 +141,11 @@ async function requireServerAuthority({ cookie, set, allowed }) {
     return { currentUser };
 }
 
-function sameOptionalText(left, right) {
-    const a = left == null || String(left).trim() === "" ? null : String(left).trim();
-    const b = right == null || String(right).trim() === "" ? null : String(right).trim();
-    return a === b;
-}
-
-function isMappingOnlyUpdate({ body, existingServer }) {
-    const name = String(body.name || "").trim();
-    const location = String(body.location || "").trim();
-    const notes =
-        body.notes == null || String(body.notes).trim() === ""
-            ? null
-            : String(body.notes).trim();
-    const active = Boolean(body.active);
-
-    return (
-        name === String(existingServer.name || "").trim() &&
-        location === String(existingServer.location || "").trim() &&
-        sameOptionalText(notes, existingServer.notes) &&
-        active === Boolean(existingServer.active)
-    );
+function normalizeViewerUserIds(value) {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    return [...new Set(value.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0))];
 }
 
 async function allocateServerOtp() {
@@ -201,6 +245,10 @@ async function resolveMappedServerFromTag({ body, set }) {
         set.status = 401;
         return { error: "Invalid or unmapped TAG" };
     }
+    if (!mappedServer.active) {
+        set.status = 403;
+        return { error: "Server monitoring is disabled" };
+    }
 
     return { mappedServer };
 }
@@ -228,6 +276,10 @@ async function handleCreateTag({ body, headers, set }) {
     if (!existingServer) {
         set.status = 401;
         return { error: "No unmapped server found for this OTP" };
+    }
+    if (!existingServer.active) {
+        set.status = 403;
+        return { error: "Server monitoring is disabled" };
     }
 
     await markServerTagMappedById({ id: existingServer.id });
@@ -341,7 +393,7 @@ export async function addServer({ body, cookie, set }) {
     const gate = await requireServerAuthority({
         cookie,
         set,
-        allowed: canAddServer,
+        allowed: canAdvanceServers,
     });
     if (gate.error) {
         return { error: gate.error };
@@ -381,33 +433,38 @@ export async function addServer({ body, cookie, set }) {
         return { error: "Failed to create server" };
     }
 
+    await replaceServerViewers({
+        server_id: id,
+        user_ids: normalizeViewerUserIds(body.viewer_user_ids),
+    });
+
     const server = await getServerById({ id });
+    const viewers = await getAllServerViewersByServerId({ server_id: id });
     set.status = 201;
-    return { message: "Server created", server };
+    return {
+        message: "Server created",
+        server: {
+            ...server,
+            viewer_user_ids: viewers.map((row) => Number(row.user_id)),
+            viewers,
+        },
+    };
 }
 
 export async function updateServer({ body, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized" };
+    const gate = await requireServerAuthority({
+        cookie,
+        set,
+        allowed: canAdvanceServers,
+    });
+    if (gate.error) {
+        return { error: gate.error };
     }
 
     const existingServer = await getServerById({ id: body.id });
     if (!existingServer) {
         set.status = 404;
         return { error: "Server not found" };
-    }
-
-    const fullEdit = canManageServers(currentUser);
-    const mappingOnly =
-        !fullEdit &&
-        canManageServerMapping(currentUser) &&
-        isMappingOnlyUpdate({ body, existingServer });
-
-    if (!fullEdit && !mappingOnly) {
-        set.status = 403;
-        return { error: "You do not have permission for this action" };
     }
 
     const projectResult = await resolveProjectId({
@@ -422,6 +479,8 @@ export async function updateServer({ body, cookie, set }) {
         body.notes == null || String(body.notes).trim() === ""
             ? null
             : String(body.notes).trim();
+    const nextActive = Boolean(body.active);
+    const wasActive = Boolean(existingServer.active);
 
     await updateServerById({
         id: body.id,
@@ -429,19 +488,46 @@ export async function updateServer({ body, cookie, set }) {
         location: body.location.trim(),
         project_id: projectResult.projectId,
         notes,
-        active: Boolean(body.active),
+        active: nextActive,
     });
 
+    if (Object.prototype.hasOwnProperty.call(body, "viewer_user_ids")) {
+        await replaceServerViewers({
+            server_id: body.id,
+            user_ids: normalizeViewerUserIds(body.viewer_user_ids),
+        });
+    }
+
     const server = await getServerById({ id: body.id });
+
+    if (wasActive !== nextActive && server) {
+        try {
+            await notifyServerActiveTransition({
+                server,
+                active: nextActive,
+            });
+        } catch (error) {
+            logger.error(`updateServer active transition notify: ${error}`);
+        }
+    }
+
+    const viewers = await getAllServerViewersByServerId({ server_id: body.id });
     set.status = 200;
-    return { message: "Server updated", server };
+    return {
+        message: "Server updated",
+        server: {
+            ...server,
+            viewer_user_ids: viewers.map((row) => Number(row.user_id)),
+            viewers,
+        },
+    };
 }
 
 export async function deleteServer({ params, cookie, set }) {
     const gate = await requireServerAuthority({
         cookie,
         set,
-        allowed: canManageServers,
+        allowed: canAdvanceServers,
     });
     if (gate.error) {
         return { error: gate.error };
@@ -461,7 +547,7 @@ export async function unmapServerTag({ params, cookie, set }) {
     const gate = await requireServerAuthority({
         cookie,
         set,
-        allowed: canManageServerMapping,
+        allowed: canAdvanceServers,
     });
     if (gate.error) {
         return { error: gate.error };
@@ -484,11 +570,11 @@ export async function unmapServerTag({ params, cookie, set }) {
     return { message: "Tag unmapped", server };
 }
 
-export async function updateServerAlerts({ params, body, cookie, set }) {
+export async function mapServerTag({ params, cookie, set }) {
     const gate = await requireServerAuthority({
         cookie,
         set,
-        allowed: canUseServers,
+        allowed: canAdvanceServers,
     });
     if (gate.error) {
         return { error: gate.error };
@@ -500,6 +586,35 @@ export async function updateServerAlerts({ params, body, cookie, set }) {
         set.status = 404;
         return { error: "Server not found" };
     }
+    if (existingServer.tag_mapped) {
+        set.status = 200;
+        return { message: "Tag already mapped", server: existingServer };
+    }
+
+    await markServerTagMappedById({ id });
+    const server = await getServerById({ id });
+    set.status = 200;
+    return { message: "Tag mapped", server };
+}
+
+export async function updateServerAlerts({ params, body, cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized" };
+    }
+
+    const id = Number(params.id);
+    const existingServer = await getServerById({ id });
+    if (!existingServer) {
+        set.status = 404;
+        return { error: "Server not found" };
+    }
+
+    if (!(await userCanConfigureServerAlerts({ currentUser, server: existingServer }))) {
+        set.status = 403;
+        return { error: "You do not have permission for this action" };
+    }
 
     const alert_config = parseAlertConfig(body?.alert_config ?? body);
     await updateServerAlertConfigById({ id, alert_config });
@@ -508,7 +623,7 @@ export async function updateServerAlerts({ params, body, cookie, set }) {
     // Re-check latest stored sample so Metricer can fire without waiting for next ingest.
     try {
         const latestMetric = await getLatestServerMetricByServerId({ server_id: id });
-        if (latestMetric?.payload && server) {
+        if (latestMetric?.payload && server?.active) {
             let payload = latestMetric.payload;
             if (typeof payload === "string") {
                 payload = JSON.parse(payload);
@@ -527,6 +642,8 @@ export async function updateServerAlerts({ params, body, cookie, set }) {
         alert_config: parseAlertConfig(server?.alert_config),
     };
 }
+
+export { attachViewersToServers };
 
 export async function handleServerRequest({ body, headers, set }) {
     const type = String(body?.TYPE || "").trim();

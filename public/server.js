@@ -104,55 +104,58 @@
         }
 
         mappedToggle?.addEventListener("change", async () => {
-            // Turning on is not allowed from UI — agent must CREATE_TAG with OTP.
-            if (mappedToggle.checked) {
-                mappedToggle.checked = false;
-                showUnmapFeedback("Remap by claiming the OTP on the agent.", true);
-                return;
-            }
-
             const id = Number(projectCard.dataset.id);
+            const wantMapped = mappedToggle.checked;
             if (!id) {
-                mappedToggle.checked = true;
+                mappedToggle.checked = !wantMapped;
                 showUnmapFeedback("Missing server id.", true);
                 return;
             }
-            const confirmed = await showConfirm({
-                title: "Unmap tag",
-                description: "Unmap this tag? The agent must claim the OTP again to remap.",
-                choices: [
-                    { label: "Cancel", value: false, variant: "outline-secondary" },
-                    { label: "Unmap", value: true, variant: "danger" },
-                ],
-            });
-            if (!confirmed) {
-                mappedToggle.checked = true;
-                return;
+
+            if (!wantMapped) {
+                const confirmed = await showConfirm({
+                    title: "Unmap tag",
+                    description: "Unmap this tag? You can map it again from here, or the agent can claim the OTP.",
+                    choices: [
+                        { label: "Cancel", value: false, variant: "outline-secondary" },
+                        { label: "Unmap", value: true, variant: "danger" },
+                    ],
+                });
+                if (!confirmed) {
+                    mappedToggle.checked = true;
+                    return;
+                }
             }
 
             mappedToggle.disabled = true;
-            showUnmapFeedback("Unmapping…", false);
+            showUnmapFeedback(wantMapped ? "Mapping…" : "Unmapping…", false);
             try {
-                const response = await fetch(`/api/monitored-servers/${id}/unmap`, {
-                    method: "PATCH",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                });
+                const response = await fetch(
+                    `/api/monitored-servers/${id}/${wantMapped ? "map" : "unmap"}`,
+                    {
+                        method: "PATCH",
+                        credentials: "same-origin",
+                        headers: { "Content-Type": "application/json" },
+                    },
+                );
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    mappedToggle.checked = true;
-                    showUnmapFeedback(data.error || "Failed to unmap tag.", true);
+                    mappedToggle.checked = !wantMapped;
+                    showUnmapFeedback(
+                        data.error || (wantMapped ? "Failed to map tag." : "Failed to unmap tag."),
+                        true,
+                    );
                     return;
                 }
-                projectCard.dataset.tagMapped = "0";
-                mappedToggle.checked = false;
-                mappedToggle.disabled = true;
-                showUnmapFeedback(data.message || "Tag unmapped", false);
+                projectCard.dataset.tagMapped = wantMapped ? "1" : "0";
+                mappedToggle.checked = wantMapped;
+                showUnmapFeedback(data.message || (wantMapped ? "Tag mapped" : "Tag unmapped"), false);
             } catch (error) {
                 console.error(error);
-                mappedToggle.checked = true;
+                mappedToggle.checked = !wantMapped;
+                showUnmapFeedback(wantMapped ? "Failed to map tag." : "Failed to unmap tag.", true);
+            } finally {
                 mappedToggle.disabled = false;
-                showUnmapFeedback("Failed to unmap tag.", true);
             }
         });
 

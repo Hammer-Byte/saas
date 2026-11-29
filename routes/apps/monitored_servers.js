@@ -2,6 +2,7 @@ import { t } from "elysia";
 import {
     addServer,
     deleteServer,
+    mapServerTag,
     unmapServerTag,
     updateServer,
     updateServerAlerts,
@@ -24,6 +25,7 @@ export default function (app) {
                 project_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 notes: t.Optional(t.Union([t.String({ maxLength: 4000 }), t.Null()])),
                 active: t.Optional(t.Boolean()),
+                viewer_user_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["Monitored Servers"],
@@ -46,6 +48,7 @@ export default function (app) {
                 project_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 notes: t.Optional(t.Union([t.String({ maxLength: 4000 }), t.Null()])),
                 active: t.Boolean(),
+                viewer_user_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["Monitored Servers"],
@@ -87,6 +90,15 @@ export default function (app) {
             detail: {
                 tags: ["Monitored Servers"],
                 summary: "Unmap server tag (set tag_mapped false)",
+            },
+        })
+        .patch("/:id/map", mapServerTag, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+            }),
+            detail: {
+                tags: ["Monitored Servers"],
+                summary: "Map server tag (set tag_mapped true)",
             },
         });
 }

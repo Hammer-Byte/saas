@@ -169,6 +169,30 @@ export async function getAllServers() {
         });
 }
 
+/** Active servers tagged to a viewer (for non–super-admin list). */
+export async function getActiveServersForViewer({ user_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                SERVERS.*,
+                CUSTOMER_PROJECTS.title AS project_title,
+                CUSTOMERS.full_name AS customer_name
+            FROM SERVERS
+            INNER JOIN SERVER_VIEWERS ON SERVER_VIEWERS.server_id = SERVERS.id
+            LEFT JOIN CUSTOMER_PROJECTS ON CUSTOMER_PROJECTS.id = SERVERS.project_id
+            LEFT JOIN CUSTOMERS ON CUSTOMERS.id = CUSTOMER_PROJECTS.customer_id
+            WHERE SERVER_VIEWERS.user_id = ${user_id}
+              AND SERVERS.active = TRUE
+            ORDER BY SERVERS.id DESC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getActiveServersForViewer: ${error}`);
+            return [];
+        });
+}
+
 export async function updateServerAlertConfigById({ id, alert_config }) {
     const payload = typeof alert_config === "string" ? alert_config : JSON.stringify(alert_config ?? {});
     await executeSQLQuery(

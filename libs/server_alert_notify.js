@@ -111,11 +111,75 @@ async function serverHasRecentPing(serverId, withinSeconds) {
 }
 
 /**
+ * One-shot email to Metricer email-on recipients when Active flips.
+ */
+export async function notifyServerActiveTransition({ server, active }) {
+    try {
+        if (!server?.id) {
+            return;
+        }
+        const config = parseAlertConfig(server.alert_config);
+        const recipients = (config.metricer?.recipients || [])
+            .filter((recipient) => recipient?.email_on && recipient?.email)
+            .map((recipient) => ({ ...recipient, sms_on: false }));
+        if (!recipients.length) {
+            logger.info(`server #${server.id} active transition email skipped: no Metricer email recipients`);
+            return;
+        }
+
+        const template = active
+            ? "templates/server_monitoring_enabled.html"
+            : "templates/server_monitoring_disabled.html";
+        const subject = active
+            ? `Server monitoring resumed — ${server.name}`
+            : `Server monitoring disabled — ${server.name}`;
+        const kind = active ? "monitoring_enabled" : "monitoring_disabled";
+        const detail = active
+            ? "Monitoring resumed from HammerByte; configure alerts in the portal"
+            : "Monitoring disabled from HammerByte; reach out to HammerByte for assistance";
+
+        const delivery = notifySection({
+            server,
+            recipients,
+            subject,
+            htmlBuilder: (recipientName) =>
+                filer.prepareTemplated(template, {
+                    recipient_name: recipientName,
+                    server_name: server.name || "—",
+                    server_location: server.location || "—",
+                    server_url: serverUrl(server.id),
+                    app_name: "HammerByte",
+                }),
+            smsMessage: "",
+        });
+
+        if (
+            !(await logDeliveredAlert({
+                server,
+                kind,
+                detail,
+                delivery,
+            }))
+        ) {
+            logger.info(`server #${server.id} active transition email not delivered`);
+            return;
+        }
+        logger.info(`server #${server.id} active transition email sent (active=${active})`);
+    } catch (error) {
+        logger.error(`notifyServerActiveTransition: ${error}`);
+    }
+}
+
+/**
  * Each Metricer condition is fully independent (own cooldown / notify / log).
  * Metricer alerts only run when a recent ping shows the host is reachable.
  */
 export async function evaluateMetricerAlerts({ server, payload }) {
     if (!server?.id || !payload || typeof payload !== "object") {
+        return;
+    }
+    if (!server.active) {
+        logger.info(`server #${server.id} metricer alerts skipped: inactive`);
         return;
     }
 
@@ -541,6 +605,9 @@ export async function flushPendingDataerAlerts({ server }) {
         if (!server?.id) {
             return;
         }
+        if (!server.active) {
+            return;
+        }
         const config = parseAlertConfig(server.alert_config);
         const dataer = config.dataer;
         if (!dataer.enabled || !dataer.recipients.length || !dataer.recipients.some(recipientCanNotify)) {
@@ -576,6 +643,9 @@ export async function flushPendingDberAlerts({ server }) {
         if (!server?.id) {
             return;
         }
+        if (!server.active) {
+            return;
+        }
         const config = parseAlertConfig(server.alert_config);
         const dber = config.dber;
         if (!dber.enabled || !dber.recipients.length || !dber.recipients.some(recipientCanNotify)) {
@@ -609,6 +679,10 @@ export async function flushPendingDberAlerts({ server }) {
 export async function evaluateDataerAlerts({ server, body }) {
     try {
         if (!server?.id || !body || typeof body !== "object") {
+            return;
+        }
+        if (!server.active) {
+            logger.info(`server #${server.id} dataer alerts skipped: inactive`);
             return;
         }
 
@@ -687,6 +761,10 @@ export async function evaluateDberAlerts({ server, body }) {
         if (!server?.id || !body || typeof body !== "object") {
             return;
         }
+        if (!server.active) {
+            logger.info(`server #${server.id} dber alerts skipped: inactive`);
+            return;
+        }
 
         const config = parseAlertConfig(server.alert_config);
         const dber = config.dber;
@@ -762,6 +840,9 @@ export async function evaluatePingerMissedAlert({
 }) {
     try {
         if (!server?.id) {
+            return;
+        }
+        if (!server.active) {
             return;
         }
         const config = parseAlertConfig(server.alert_config);
