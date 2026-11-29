@@ -1170,6 +1170,23 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS LEAD_COMMUNICATION_ATTACHMENTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            communication_id INT NOT NULL,
+            media_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_lead_communication_attachments_comm (communication_id),
+            CONSTRAINT fk_lead_communication_attachments_comm
+                FOREIGN KEY (communication_id)
+                REFERENCES LEAD_COMMUNICATIONS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_lead_communication_attachments_media
+                FOREIGN KEY (media_id)
+                REFERENCES MEDIA(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS CONSULTATION_TOPICS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             title VARCHAR(128) NOT NULL,

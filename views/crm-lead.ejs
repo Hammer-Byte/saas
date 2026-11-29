@@ -221,8 +221,21 @@
                     </div>
 
                     <div class="tab-pane fade" id="lead-email-comm-pane" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
+                            <p class="text-secondary small mb-0">Logged email conversations for this lead.</p>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                data-bs-toggle="modal"
+                                data-bs-target="#lead-email-comm-modal"
+                                id="open-add-email-comm-btn"
+                            >
+                                Add email
+                            </button>
+                        </div>
+                        <div id="lead-email-comm-alert" class="alert d-none" role="alert"></div>
                         <% if (!(emailCommunications || []).length) { %>
-                            <p class="text-secondary mb-0">No emails yet.</p>
+                            <p class="text-secondary mb-0" id="lead-email-comm-empty">No emails yet.</p>
                         <% } else { %>
                             <div class="accordion" id="lead-email-accordion">
                                 <% (emailCommunications || []).forEach(function (item, index) { %>
@@ -245,6 +258,20 @@
                                                     <% if (item.from_address) { %> · From: <%= item.from_address %><% } %>
                                                 </div>
                                                 <div style="white-space: pre-wrap;"><%= item.body %></div>
+                                                <% if ((item.attachments || []).length) { %>
+                                                    <div class="mt-3">
+                                                        <div class="small text-secondary mb-1">Attachments</div>
+                                                        <ul class="list-unstyled mb-0">
+                                                            <% item.attachments.forEach(function (attachment) { %>
+                                                                <li>
+                                                                    <a href="/api/media/<%= attachment.media_id %>" target="_blank" rel="noopener">
+                                                                        <%= attachment.name || "Attachment" %>
+                                                                    </a>
+                                                                </li>
+                                                            <% }) %>
+                                                        </ul>
+                                                    </div>
+                                                <% } %>
                                             </div>
                                         </div>
                                     </div>
@@ -356,6 +383,48 @@
     </div>
 </div>
 
+<div class="modal fade" id="lead-email-comm-modal" tabindex="-1" aria-labelledby="lead-email-comm-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="lead-email-comm-form" class="hb-modal-scrollable-form" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="lead-email-comm-modal-label">Add email</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="lead-email-comm-form-alert" class="alert d-none" role="alert"></div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="lead-email-comm-to" class="form-label">To</label>
+                            <input type="email" class="form-control" id="lead-email-comm-to" maxlength="255" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-email-comm-from" class="form-label">From</label>
+                            <input type="email" class="form-control" id="lead-email-comm-from" maxlength="255" required />
+                        </div>
+                        <div class="col-12">
+                            <label for="lead-email-comm-subject" class="form-label">Subject</label>
+                            <input type="text" class="form-control" id="lead-email-comm-subject" maxlength="512" required />
+                        </div>
+                        <div class="col-12">
+                            <label for="lead-email-comm-body" class="form-label">Body</label>
+                            <textarea class="form-control" id="lead-email-comm-body" rows="8" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <label for="lead-email-comm-files" class="form-label">Attachments (optional)</label>
+                            <input type="file" class="form-control" id="lead-email-comm-files" multiple />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="lead-email-comm-submit-btn">Save email</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="lead-note-edit-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -385,6 +454,7 @@
     window.__LEAD_EMAILS__ = <%- JSON.stringify(leadEmails) %>;
     window.__LEAD_EMAIL_KINDS__ = <%- JSON.stringify(emailKinds) %>;
     window.__LEAD_EMAIL_KIND_LABELS__ = <%- JSON.stringify(emailKindLabels) %>;
+    window.__CURRENT_USER_EMAIL__ = <%- JSON.stringify(currentUserEmail || "") %>;
 </script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>

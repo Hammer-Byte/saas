@@ -240,6 +240,94 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    const emailCommForm = document.getElementById("lead-email-comm-form");
+    const emailCommFormAlert = document.getElementById("lead-email-comm-form-alert");
+    const emailCommModalElement = document.getElementById("lead-email-comm-modal");
+    const emailCommToInput = document.getElementById("lead-email-comm-to");
+    const emailCommFromInput = document.getElementById("lead-email-comm-from");
+    const emailCommSubjectInput = document.getElementById("lead-email-comm-subject");
+    const emailCommBodyInput = document.getElementById("lead-email-comm-body");
+    const emailCommFilesInput = document.getElementById("lead-email-comm-files");
+    const emailCommSubmitButton = document.getElementById("lead-email-comm-submit-btn");
+    const openAddEmailCommButton = document.getElementById("open-add-email-comm-btn");
+
+    function resetEmailCommForm() {
+        hideAlert(emailCommFormAlert);
+        const leadEmails = Array.isArray(window.__LEAD_EMAILS__) ? window.__LEAD_EMAILS__ : [];
+        if (emailCommToInput) {
+            emailCommToInput.value = leadEmails[0]?.email || "";
+        }
+        if (emailCommFromInput) {
+            emailCommFromInput.value = window.__CURRENT_USER_EMAIL__ || "";
+        }
+        if (emailCommSubjectInput) emailCommSubjectInput.value = "";
+        if (emailCommBodyInput) emailCommBodyInput.value = "";
+        if (emailCommFilesInput) emailCommFilesInput.value = "";
+    }
+
+    openAddEmailCommButton?.addEventListener("click", () => {
+        resetEmailCommForm();
+    });
+
+    emailCommModalElement?.addEventListener("show.bs.modal", () => {
+        resetEmailCommForm();
+    });
+
+    emailCommForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        hideAlert(emailCommFormAlert);
+
+        const to = emailCommToInput?.value?.trim() || "";
+        const from = emailCommFromInput?.value?.trim() || "";
+        const subject = emailCommSubjectInput?.value?.trim() || "";
+        const bodyText = emailCommBodyInput?.value?.trim() || "";
+        if (!to || !from || !subject || !bodyText) {
+            showAlert(emailCommFormAlert, "To, From, Subject, and Body are required.", "danger");
+            return;
+        }
+
+        const files = Array.from(emailCommFilesInput?.files || []);
+        if (files.length) {
+            const sizeCheck = window.validateUploadFiles?.(files);
+            if (sizeCheck && !sizeCheck.ok) {
+                showAlert(emailCommFormAlert, sizeCheck.error, "danger");
+                return;
+            }
+        }
+
+        if (emailCommSubmitButton) emailCommSubmitButton.disabled = true;
+        try {
+            const body = new FormData();
+            body.append("lead_id", String(leadId));
+            body.append("to", to);
+            body.append("from", from);
+            body.append("subject", subject);
+            body.append("body", bodyText);
+            files.forEach((file) => body.append("files", file));
+
+            const response = await fetch("/api/lead-communications/emails", {
+                method: "POST",
+                credentials: "same-origin",
+                body,
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(
+                    emailCommFormAlert,
+                    data.error || "Failed to add email entry.",
+                    "danger",
+                );
+                return;
+            }
+            window.location.reload();
+        } catch (error) {
+            console.error(error);
+            showAlert(emailCommFormAlert, "Failed to add email entry.", "danger");
+        } finally {
+            if (emailCommSubmitButton) emailCommSubmitButton.disabled = false;
+        }
+    });
+
     const noteForm = document.getElementById("lead-note-form");
     const noteFormAlert = document.getElementById("lead-note-form-alert");
     const notesList = document.getElementById("lead-notes-list");

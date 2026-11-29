@@ -83,7 +83,7 @@ import { canUseCrm } from "../services/crm.js";
 import { getAllLeads } from "../db/leads.js";
 import { getLeadDetail } from "../services/leads.js";
 import { getAllLeadNotesByLeadId } from "../db/lead_notes.js";
-import { getLeadCommunicationsByLeadId } from "../db/lead_communications.js";
+import { listLeadCommunicationsWithAttachments } from "../services/lead_communications.js";
 import { getAllConsultationTopics } from "../db/consultation_topics.js";
 import { getAllConsultationSlots } from "../db/consultation_slots.js";
 import { getAllConsultationBookings } from "../db/consultation_bookings.js";
@@ -1009,7 +1009,7 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
-                const communications = await getLeadCommunicationsByLeadId({
+                const communications = await listLeadCommunicationsWithAttachments({
                     lead_id: lead.id,
                 });
                 const smsCommunications = communications.filter(
@@ -1035,6 +1035,7 @@ export const uiRoutes = new Elysia()
                         LEAD_EMAIL_KIND_LABELS,
                         LEAD_COMMUNICATION_CHANNEL_LABELS,
                         currentUserId: session?.id,
+                        currentUserEmail: session?.email || "",
                     }),
                 );
             })
