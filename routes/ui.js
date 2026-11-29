@@ -210,6 +210,10 @@ export const uiRoutes = new Elysia()
         });
     })
     .get("/products/your-institute", ({ render }) => render("products-your-institute"))
+    .get("/favicon.ico", () => Bun.file(join(import.meta.dir, "../public/favicon.ico")))
+    .get("/apple-touch-icon.png", () =>
+        Bun.file(join(import.meta.dir, "../public/images/apple-touch-icon.png")),
+    )
     .get("/robots.txt", () => Bun.file(join(import.meta.dir, "../public/robots.txt")))
     .get("/sitemap.xml", () => Bun.file(join(import.meta.dir, "../public/sitemap.xml")))
     .get("/llms.txt", () => Bun.file(join(import.meta.dir, "../public/llms.txt")))
