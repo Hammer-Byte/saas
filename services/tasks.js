@@ -6,7 +6,9 @@ import {
 } from "../constants.js";
 import { getCustomerProjectById } from "../db/customer_projects.js";
 import { getCustomerInvoiceById } from "../db/customer_invoices.js";
+import { getInvoicePaymentsTotalByCustomerInvoiceId } from "../db/invoice_payments.js";
 import { createInvoiceItem } from "../db/invoice_items.js";
+import { isInvoiceOpenForTaskAdd } from "../libs/invoice_open.js";
 import {
     createTask,
     deleteTaskById,
@@ -1097,6 +1099,13 @@ export async function moveTaskToInvoice({ params, body, cookie, set }) {
     if (Number(invoice.project_id) !== Number(existingTask.project_id)) {
         set.status = 400;
         return { error: "Invoice must belong to the task project" };
+    }
+    const paidTotal = await getInvoicePaymentsTotalByCustomerInvoiceId({
+        customer_invoice_id: invoice.id,
+    });
+    if (!isInvoiceOpenForTaskAdd({ ...invoice, paid_total: paidTotal })) {
+        set.status = 400;
+        return { error: "Cannot add a task to a paid or closed invoice" };
     }
 
     const item = String(body.item || "").trim();

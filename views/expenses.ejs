@@ -119,30 +119,54 @@
                                 <th scope="col" class="hb-sortable" data-sort-key="description">Description</th>
                                 <th scope="col" class="hb-sortable" data-sort-key="amount">Amount</th>
                                 <th scope="col" class="hb-sortable" data-sort-key="loaned">Loaned</th>
+                                <th scope="col">Invoice</th>
                                 <th scope="col" class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="expenses-tbody">
                             <% (expenses || []).forEach(function (expense) { %>
                                 <tr
-                                    class="hb-row-link"
-                                    data-href="/app/expenses/<%= expense.id %>"
                                     data-id="<%= expense.id %>"
                                     data-title="<%= expense.title %>"
                                     data-description="<%= expense.description || '' %>"
                                     data-amount="<%= expense.amount %>"
                                     data-expense-date="<%= expense.expense_date %>"
                                     data-loaned="<%= expense.loaned ? 'true' : 'false' %>"
+                                    data-non-gst-purchase="<%= expense.non_gst_purchase ? 'true' : 'false' %>"
+                                    data-media-id="<%= expense.media_id || '' %>"
+                                    data-media-name="<%= expense.media_name || '' %>"
                                 >
                                     <td class="expense-date" data-readable-date="<%= expense.expense_date %>" data-date-format="DD/MM/YYYY"></td>
                                     <td class="expense-title"><%= expense.title %></td>
                                     <td class="expense-description"><%= expense.description || "-" %></td>
                                     <td class="expense-amount"><%= Number(expense.amount).toFixed(2) %></td>
                                     <td class="expense-loaned"><%= expense.loaned ? "Yes" : "No" %></td>
-                                    <td>
-<div class="d-inline-flex gap-1 justify-content-end hb-icon-actions">
+                                    <td class="expense-invoice">
+                                        <% if (expense.media_id) { %>
+                                            <a href="/api/media/<%= expense.media_id %>" target="_blank" rel="noopener noreferrer">
+                                                <%= expense.media_name || "Invoice" %>
+                                            </a>
+                                        <% } else if (expense.non_gst_purchase) { %>
+                                            <span class="text-secondary">Non GST</span>
+                                        <% } else { %>
+                                            —
+                                        <% } %>
+                                    </td>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1 justify-content-end hb-icon-actions">
+                                            <a
+                                                href="/app/expenses/<%= expense.id %>"
+                                                class="btn btn-sm btn-outline-primary hb-icon-btn"
+                                                title="View"
+                                                aria-label="View"
+                                            >
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/>
+                                                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/>
+                                                </svg>
+                                            </a>
                                             <button type="button" class="btn btn-sm btn-outline-secondary hb-icon-btn expense-edit-btn" title="Edit" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325"/></svg></button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger hb-icon-btn expense-delete-btn" title="Delete" aria-label="Delete" ><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg></button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger hb-icon-btn expense-delete-btn" title="Delete" aria-label="Delete"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg></button>
                                         </div>
                                     </td>
                                 </tr>
@@ -191,9 +215,24 @@
                             required
                         />
                     </div>
-                    <div class="form-check form-switch mb-0">
+                    <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" role="switch" id="expense-loaned" name="loaned" />
                         <label class="form-check-label" for="expense-loaned">Loaned</label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="expense-non-gst-purchase" name="non_gst_purchase" />
+                        <label class="form-check-label" for="expense-non-gst-purchase">Non GST purchase</label>
+                    </div>
+                    <div class="mb-0">
+                        <label for="expense-invoice" class="form-label">
+                            Purchase invoice
+                            <span class="text-secondary fw-normal" id="expense-invoice-optional-label" hidden>(optional)</span>
+                        </label>
+                        <input type="file" class="form-control" id="expense-invoice" name="file" />
+                        <div class="form-text" id="expense-invoice-help">
+                            Required for GST purchases.
+                        </div>
+                        <div class="form-text d-none" id="expense-current-invoice"></div>
                     </div>
                 </div>
                 <div class="modal-footer">

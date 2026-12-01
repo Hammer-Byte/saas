@@ -151,3 +151,30 @@ export async function getAllContracts() {
             return [];
         });
 }
+
+export async function getContractsByEmails({ emails }) {
+    const normalized = Array.from(
+        new Set(
+            (emails || [])
+                .map((email) => String(email || "").trim().toLowerCase())
+                .filter(Boolean),
+        ),
+    );
+    if (!normalized.length) {
+        return [];
+    }
+
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT *
+            FROM CONTRACTS
+            WHERE LOWER(email) IN ${sql(normalized)}
+            ORDER BY id DESC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getContractsByEmails: ${error}`);
+            return [];
+        });
+}

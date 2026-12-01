@@ -21,6 +21,18 @@
                     </dd>
                     <dt class="col-sm-3">Amount</dt><dd class="col-sm-9"><%= Number(expense.amount || 0).toFixed(2) %></dd>
                     <dt class="col-sm-3">Loaned</dt><dd class="col-sm-9"><%= expense.loaned ? "Yes" : "No" %></dd>
+                    <dt class="col-sm-3">Non GST purchase</dt>
+                    <dd class="col-sm-9"><%= expense.non_gst_purchase ? "Yes" : "No" %></dd>
+                    <dt class="col-sm-3">Purchase invoice</dt>
+                    <dd class="col-sm-9">
+                        <% if (expense.media_id) { %>
+                            <a href="/api/media/<%= expense.media_id %>" target="_blank" rel="noopener noreferrer">
+                                <%= expense.media_name || "Download invoice" %>
+                            </a>
+                        <% } else { %>
+                            —
+                        <% } %>
+                    </dd>
                     <dt class="col-sm-3">Description</dt><dd class="col-sm-9"><%= expense.description || "—" %></dd>
                 </dl>
             </div>

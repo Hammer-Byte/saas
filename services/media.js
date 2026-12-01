@@ -4,6 +4,7 @@ import { createMedia, getMediaById } from "../db/media.js";
 import { getInternalDocumentByMediaId } from "../db/internal_documents.js";
 import { getGemDocumentByMediaId } from "../db/gem_documents.js";
 import { getJobApplicantByMediaId } from "../db/job_applicants.js";
+import { getExpenseByMediaId } from "../db/expenses.js";
 import { getCurrentUser } from "./authentication.js";
 import { canManageInternalDocuments } from "./internal_documents.js";
 import { canUseGemSection } from "./gem_documents.js";
@@ -56,6 +57,15 @@ export async function getMedia({ params, cookie, set }) {
         if (!canUseGemSection(currentUser)) {
             set.status = 403;
             return { error: "You do not have access to this document" };
+        }
+    }
+
+    const expense = await getExpenseByMediaId({ media_id: media.id });
+    if (expense) {
+        const currentUser = await getCurrentUser({ cookie });
+        if (!currentUser?.id) {
+            set.status = 401;
+            return { error: "Unauthorized" };
         }
     }
 

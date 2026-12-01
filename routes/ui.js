@@ -4,6 +4,7 @@ import { CONSTANTS } from "@hammerbyte/utils";
 import requireSession from "../middlewares/require_session.js";
 import { getCurrentUser } from "../services/authentication.js";
 import { appPage } from "../libs/app_page.js";
+import { isInvoiceOpenForTaskAdd } from "../libs/invoice_open.js";
 import { getAllRoles, getRoleById } from "../db/roles.js";
 import { getRoleAuthoritiesByRoleId } from "../db/role_authorities.js";
 import { getAllAuthorities } from "../db/authorities.js";
@@ -50,7 +51,13 @@ import {
     getInvoicePaymentsByCustomerInvoiceId,
 } from "../db/invoice_payments.js";
 import { getAllUsers, getUserByEmail, getUserById } from "../db/users.js";
-import { getAllContracts, getContractById, getContractBySigningCode } from "../db/contracts.js";
+import { getUserRolesByUserId } from "../db/user_roles.js";
+import {
+    getAllContracts,
+    getContractById,
+    getContractBySigningCode,
+    getContractsByEmails,
+} from "../db/contracts.js";
 import { getContractClausesByContractId } from "../db/contract_clauses.js";
 import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
@@ -589,9 +596,11 @@ export const uiRoutes = new Elysia()
                         (sessionUserId === Number(task.assignee_user_id) ||
                             sessionUserId === Number(task.reviewer_user_id)));
 
-                const projectInvoices = task.project_id
-                    ? await getCustomerInvoicesByProjectId({ project_id: task.project_id })
-                    : [];
+                const projectInvoices = (
+                    task.project_id
+                        ? await getCustomerInvoicesByProjectId({ project_id: task.project_id })
+                        : []
+                ).filter(isInvoiceOpenForTaskAdd);
 
                 const taskSprintWeek = task.sprint_week_start
                     ? String(task.sprint_week_start).slice(0, 10)
@@ -1253,7 +1262,6 @@ export const uiRoutes = new Elysia()
                 render("users", appPage(session, {
                     title: "Users — HammerByte",
                     users: await getAllUsers(),
-                    allRoles: await getAllRoles(),
                     USER_LOGIN_METHODS,
                     USER_LOGIN_METHOD_LABELS,
                     USER_LOGIN_EMAILS,
@@ -1265,9 +1273,19 @@ export const uiRoutes = new Elysia()
                 if (!user) {
                     return redirect("/not-found");
                 }
+                const contracts = await getContractsByEmails({
+                    emails: [user.email, user.personal_email],
+                });
                 return render("user", appPage(session, {
                     title: `${user.full_name} — Users — HammerByte`,
                     user,
+                    contracts,
+                    allRoles: await getAllRoles(),
+                    userRoles: await getUserRolesByUserId({ user_id: user.id }),
+                    USER_LOGIN_METHODS,
+                    USER_LOGIN_METHOD_LABELS,
+                    USER_LOGIN_EMAILS,
+                    USER_LOGIN_EMAIL_LABELS,
                 }));
             })
             .get("/app/roles", async ({ render, session }) =>

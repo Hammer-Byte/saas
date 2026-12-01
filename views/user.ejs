@@ -1,4 +1,20 @@
 <%- include('common/header') %>
+
+<%
+    const loginMethodLabels = USER_LOGIN_METHOD_LABELS || {};
+    const loginMethods = USER_LOGIN_METHODS || {};
+    const loginEmailLabels = USER_LOGIN_EMAIL_LABELS || {};
+    const loginEmails = USER_LOGIN_EMAILS || {};
+    const method = user.login_method || loginMethods.OTP || "otp";
+    const loginEmail = user.login_email || loginEmails.PROFESSIONAL || "professional";
+    const loginActive = user.login_active !== false && user.login_active !== 0;
+    const roleMappingByRoleId = {};
+    (userRoles || []).forEach(function (mapping) {
+        roleMappingByRoleId[Number(mapping.role_id)] = Number(mapping.id);
+    });
+    const canManageRoles = (authorities || []).includes(AUTHORITIES.MANAGE_USER_ROLES);
+%>
+
 <%- include('common/app-navbar') %>
 
 <main class="hb-main">
@@ -9,30 +25,311 @@
             subtitle: user.email,
         }) %>
 
+        <div id="user-alert" class="alert d-none" role="alert"></div>
+
         <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
-                <dl class="row mb-0">
-                    <dt class="col-sm-3">ID</dt><dd class="col-sm-9"><%= user.id %></dd>
-                    <dt class="col-sm-3">Professional email</dt><dd class="col-sm-9"><%= user.email %></dd>
-                    <dt class="col-sm-3">Personal email</dt><dd class="col-sm-9"><%= user.personal_email || "—" %></dd>
-                    <dt class="col-sm-3">Phone</dt><dd class="col-sm-9"><%= user.phone || "—" %></dd>
-                    <dt class="col-sm-3">Rate / hr</dt><dd class="col-sm-9"><%= user.hourly_rate != null ? Number(user.hourly_rate).toFixed(2) : "—" %></dd>
-                    <dt class="col-sm-3">Login</dt>
-                    <dd class="col-sm-9">
-                        <% if (user.login_active !== false && user.login_active !== 0) { %>
-                            <span class="badge text-bg-success">Active</span>
-                        <% } else { %>
-                            <span class="badge text-bg-danger">Blocked</span>
-                        <% } %>
-                    </dd>
-                </dl>
+            <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                <h2 class="h5 mb-3">User details</h2>
+                <ul class="nav nav-tabs card-header-tabs" id="user-detail-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link active"
+                            id="user-basic-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-basic-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-basic-pane"
+                            aria-selected="true"
+                        >
+                            Basic
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link"
+                            id="user-authentication-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-authentication-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-authentication-pane"
+                            aria-selected="false"
+                        >
+                            Authentication
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link"
+                            id="user-contracts-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-contracts-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-contracts-pane"
+                            aria-selected="false"
+                        >
+                            Contracts
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body p-4">
+                <form
+                    id="user-detail-form"
+                    data-user-id="<%= user.id %>"
+                    novalidate
+                >
+                    <div class="tab-content" id="user-detail-tab-content">
+                        <div
+                            class="tab-pane fade show active"
+                            id="user-basic-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-basic-tab"
+                            tabindex="0"
+                        >
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="user-full-name" class="form-label">Full name</label>
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="user-full-name"
+                                        name="full_name"
+                                        maxlength="128"
+                                        value="<%= user.full_name %>"
+                                        required
+                                        disabled
+                                    />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="user-email" class="form-label">Professional email</label>
+                                    <input
+                                        type="email"
+                                        class="form-control"
+                                        id="user-email"
+                                        name="email"
+                                        maxlength="48"
+                                        value="<%= user.email %>"
+                                        required
+                                        disabled
+                                    />
+                                    <div class="form-text">Must be an @hammerbyte.co.in address.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="user-personal-email" class="form-label">Personal email</label>
+                                    <input
+                                        type="email"
+                                        class="form-control"
+                                        id="user-personal-email"
+                                        name="personal_email"
+                                        maxlength="128"
+                                        value="<%= user.personal_email || '' %>"
+                                        required
+                                        disabled
+                                    />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="user-phone" class="form-label">Phone</label>
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="user-phone"
+                                        name="phone"
+                                        maxlength="13"
+                                        value="<%= user.phone || '' %>"
+                                        required
+                                        disabled
+                                    />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="user-hourly-rate" class="form-label">Rate per hour</label>
+                                    <input
+                                        type="number"
+                                        class="form-control"
+                                        id="user-hourly-rate"
+                                        name="hourly_rate"
+                                        min="0"
+                                        step="0.01"
+                                        value="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
+                                        disabled
+                                    />
+                                </div>
+                                <% if (canManageRoles) { %>
+                                    <div class="col-12" id="user-roles-section">
+                                        <label class="form-label">Roles</label>
+                                        <div id="user-roles-list" class="d-flex flex-column gap-2 border rounded p-3 bg-light">
+                                            <% (allRoles || []).forEach(function (role) { %>
+                                                <div class="form-check">
+                                                    <input
+                                                        type="checkbox"
+                                                        class="form-check-input user-role-checkbox"
+                                                        id="user-role-<%= role.id %>"
+                                                        data-role-id="<%= role.id %>"
+                                                        data-mapping-id="<%= roleMappingByRoleId[Number(role.id)] || '' %>"
+                                                        value="<%= role.id %>"
+                                                        <%= roleMappingByRoleId[Number(role.id)] ? 'checked' : '' %>
+                                                        disabled
+                                                    />
+                                                    <label class="form-check-label" for="user-role-<%= role.id %>">
+                                                        <%= role.title %><% if (!role.active) { %> <span class="text-secondary">(inactive)</span><% } %>
+                                                    </label>
+                                                </div>
+                                            <% }) %>
+                                            <% if (!allRoles || !allRoles.length) { %>
+                                                <p class="text-secondary small mb-0">No roles available.</p>
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                <% } %>
+                            </div>
+                        </div>
+
+                        <div
+                            class="tab-pane fade"
+                            id="user-authentication-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-authentication-tab"
+                            tabindex="0"
+                        >
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="user-login-method" class="form-label">Login method</label>
+                                    <select class="form-select" id="user-login-method" name="login_method" required disabled>
+                                        <% Object.keys(loginMethodLabels).forEach(function (value) { %>
+                                            <option value="<%= value %>" <%= value === method ? 'selected' : '' %>>
+                                                <%= loginMethodLabels[value] %>
+                                            </option>
+                                        <% }) %>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <span class="form-label d-block">Login with</span>
+                                    <div class="d-flex flex-column gap-2">
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input"
+                                                type="radio"
+                                                name="login_email"
+                                                id="user-login-email-professional"
+                                                value="<%= loginEmails.PROFESSIONAL || 'professional' %>"
+                                                <%= loginEmail === (loginEmails.PERSONAL || 'personal') ? '' : 'checked' %>
+                                                disabled
+                                            />
+                                            <label class="form-check-label" for="user-login-email-professional">
+                                                <%= loginEmailLabels[loginEmails.PROFESSIONAL] || 'Professional email' %>
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input"
+                                                type="radio"
+                                                name="login_email"
+                                                id="user-login-email-personal"
+                                                value="<%= loginEmails.PERSONAL || 'personal' %>"
+                                                <%= loginEmail === (loginEmails.PERSONAL || 'personal') ? 'checked' : '' %>
+                                                disabled
+                                            />
+                                            <label class="form-check-label" for="user-login-email-personal">
+                                                <%= loginEmailLabels[loginEmails.PERSONAL] || 'Personal email' %>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6" id="user-password-wrap">
+                                    <label for="user-password" class="form-label">Password</label>
+                                    <input
+                                        type="password"
+                                        class="form-control"
+                                        id="user-password"
+                                        name="password"
+                                        maxlength="128"
+                                        autocomplete="new-password"
+                                        disabled
+                                    />
+                                    <div class="form-text" id="user-password-help">
+                                        Leave blank to keep the current password.
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check mt-4">
+                                        <input
+                                            class="form-check-input"
+                                            type="checkbox"
+                                            id="user-login-active"
+                                            name="login_active"
+                                            <%= loginActive ? 'checked' : '' %>
+                                            disabled
+                                        />
+                                        <label class="form-check-label" for="user-login-active">Allow login</label>
+                                    </div>
+                                    <div class="form-text">When unchecked, the user is signed out and cannot log in.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            class="tab-pane fade"
+                            id="user-contracts-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-contracts-tab"
+                            tabindex="0"
+                        >
+                            <% if (!contracts || !contracts.length) { %>
+                                <div class="text-center text-secondary py-4">
+                                    No contracts linked to this user’s emails.
+                                </div>
+                            <% } else { %>
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th scope="col">ID</th>
+                                                <th scope="col">Name</th>
+                                                <th scope="col">Email</th>
+                                                <th scope="col">Company</th>
+                                                <th scope="col">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% contracts.forEach(function (contract) { %>
+                                                <tr class="hb-row-link" data-href="/app/contracts/<%= contract.id %>">
+                                                    <td><%= contract.id %></td>
+                                                    <td><%= contract.full_name %></td>
+                                                    <td><%= contract.email %></td>
+                                                    <td><%= contract.company || "—" %></td>
+                                                    <td>
+                                                        <% if (contract.broken) { %>
+                                                            <span class="badge text-bg-danger">Broken</span>
+                                                        <% } else if (contract.active) { %>
+                                                            <span class="badge text-bg-success">Active</span>
+                                                        <% } else { %>
+                                                            <span class="badge text-bg-secondary">Inactive</span>
+                                                        <% } %>
+                                                    </td>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4 flex-wrap" id="user-detail-actions">
+                        <button type="submit" id="save-user-btn" class="btn btn-primary d-none">Save</button>
+                        <button type="button" id="cancel-edit-user-btn" class="btn btn-outline-secondary d-none">Cancel</button>
+                        <button type="button" id="edit-user-btn" class="btn btn-outline-primary">Edit</button>
+                        <a href="/app/users" class="btn btn-outline-secondary">Back</a>
+                    </div>
+                </form>
             </div>
         </div>
-
-        <a href="/app/users" class="btn btn-outline-secondary btn-sm">Back to users</a>
     </div>
 </main>
 
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
+<script src="/public/user.js" defer></script>
 <%- include('common/footer') %>

@@ -380,6 +380,13 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS MEDIA (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(64) NOT NULL,
+            file VARCHAR(64) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )`,
         `CREATE TABLE IF NOT EXISTS EXPENSES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             title VARCHAR(128) NOT NULL,
@@ -387,15 +394,15 @@ export async function generateDBTables() {
             amount DECIMAL(10, 2) NOT NULL,
             expense_date DATE NOT NULL,
             loaned BOOLEAN NOT NULL DEFAULT FALSE,
+            non_gst_purchase BOOLEAN NOT NULL DEFAULT FALSE,
+            media_id INT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        )`,
-        `CREATE TABLE IF NOT EXISTS MEDIA (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            name VARCHAR(64) NOT NULL,
-            file VARCHAR(64) NOT NULL,
-            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            CONSTRAINT fk_expenses_media
+                FOREIGN KEY (media_id)
+                REFERENCES MEDIA(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
         )`,
         `CREATE TABLE IF NOT EXISTS PROJECT_DOCUMENTS (
             id INT AUTO_INCREMENT PRIMARY KEY,

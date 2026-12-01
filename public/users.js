@@ -2,11 +2,9 @@
     const form = document.getElementById("user-form");
     const formAlert = document.getElementById("user-form-alert");
     const pageAlert = document.getElementById("users-alert");
-    const modalElement = document.getElementById("user-modal");
     const modalLabel = document.getElementById("user-modal-label");
     const openAddButton = document.getElementById("open-add-user-btn");
     const tableBody = document.getElementById("users-tbody");
-    const rolesSection = document.getElementById("user-roles-section");
     const loginMethodSelect = document.getElementById("user-login-method");
     const passwordWrap = document.getElementById("user-password-wrap");
     const passwordInput = document.getElementById("user-password");
@@ -14,9 +12,6 @@
     const passwordToggleButton = document.getElementById("user-password-toggle-btn");
     const passwordEyeOpen = document.getElementById("user-password-eye-open");
     const passwordEyeClosed = document.getElementById("user-password-eye-closed");
-    const loginActiveWrap = document.getElementById("user-login-active-wrap");
-    const loginActiveInput = document.getElementById("user-login-active");
-    const roleCheckboxes = Array.from(document.querySelectorAll(".user-role-checkbox"));
 
     if (!form || !tableBody) {
         return;
@@ -28,27 +23,6 @@
     const phoneInput = form.elements.namedItem("phone");
     const personalEmailInput = form.elements.namedItem("personal_email");
     const hourlyRateInput = form.elements.namedItem("hourly_rate");
-    const userRoleIds = new Map();
-    const canManageRoles =
-        typeof window.hasRequiredAuthority === "function"
-            ? window.hasRequiredAuthority(window.AUTHORITIES?.MANAGE_USER_ROLES)
-            : Boolean(rolesSection);
-
-    function clearRoleCheckboxes() {
-        userRoleIds.clear();
-        for (const checkbox of roleCheckboxes) {
-            checkbox.checked = false;
-            checkbox.disabled = false;
-        }
-    }
-
-    function setRolesSectionVisible(visible) {
-        rolesSection?.classList.toggle("d-none", !visible);
-    }
-
-    function setLoginActiveSectionVisible(visible) {
-        loginActiveWrap?.classList.toggle("d-none", !visible);
-    }
 
     function resetPasswordVisibility() {
         if (!passwordInput) return;
@@ -65,47 +39,17 @@
     function syncPasswordField() {
         const method = loginMethodSelect?.value || "otp";
         const needsPassword = method === "password" || method === "both";
-        const isEdit = Boolean(idInput.value);
         passwordWrap?.classList.toggle("d-none", method === "otp");
         if (passwordInput) {
-            passwordInput.required = needsPassword && !isEdit;
+            passwordInput.required = needsPassword;
             if (method === "otp") {
                 passwordInput.value = "";
                 resetPasswordVisibility();
             }
         }
         if (passwordHelp) {
-            passwordHelp.textContent = isEdit
-                ? "Required for password login methods. Leave blank to keep the current password."
-                : "Required for password or OTP-or-password login.";
+            passwordHelp.textContent = "Required for password or OTP-or-password login.";
         }
-    }
-
-    async function loadUserRoles(userId) {
-        clearRoleCheckboxes();
-        if (!canManageRoles || !rolesSection) {
-            setRolesSectionVisible(false);
-            return;
-        }
-
-        const response = await fetch(`/api/users/${userId}/roles`, {
-            credentials: "same-origin",
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(data.error || "Failed to load user roles.");
-        }
-
-        for (const mapping of data.userRoles || []) {
-            userRoleIds.set(Number(mapping.role_id), Number(mapping.id));
-        }
-
-        for (const checkbox of roleCheckboxes) {
-            const roleId = Number(checkbox.dataset.roleId);
-            checkbox.checked = userRoleIds.has(roleId);
-        }
-
-        setRolesSectionVisible(true);
     }
 
     function setLoginEmailValue(value) {
@@ -126,10 +70,6 @@
         idInput.value = "";
         if (loginMethodSelect) loginMethodSelect.value = "otp";
         setLoginEmailValue("professional");
-        if (loginActiveInput) loginActiveInput.checked = true;
-        clearRoleCheckboxes();
-        setRolesSectionVisible(false);
-        setLoginActiveSectionVisible(false);
         hideAlert(formAlert);
         resetPasswordVisibility();
         syncPasswordField();
@@ -138,38 +78,6 @@
     function openAddModal() {
         resetForm();
         modalLabel.textContent = "Add user";
-    }
-
-    async function openEditModal(row) {
-        hideAlert(formAlert);
-        modalLabel.textContent = "Edit user";
-        idInput.value = row.dataset.id || "";
-        fullNameInput.value = row.dataset.fullName || "";
-        emailInput.value = row.dataset.email || "";
-        if (phoneInput) phoneInput.value = row.dataset.phone || "";
-        if (personalEmailInput) personalEmailInput.value = row.dataset.personalEmail || "";
-        if (hourlyRateInput) hourlyRateInput.value = row.dataset.hourlyRate || "";
-        if (loginMethodSelect) loginMethodSelect.value = row.dataset.loginMethod || "otp";
-        setLoginEmailValue(row.dataset.loginEmail || "professional");
-        if (loginActiveInput) loginActiveInput.checked = row.dataset.loginActive === "1";
-        if (passwordInput) passwordInput.value = "";
-        setLoginActiveSectionVisible(true);
-        resetPasswordVisibility();
-        syncPasswordField();
-
-        const userId = Number(row.dataset.id || 0);
-        if (!userId) {
-            setRolesSectionVisible(false);
-            return;
-        }
-
-        try {
-            await loadUserRoles(userId);
-        } catch (error) {
-            console.error(error);
-            setRolesSectionVisible(false);
-            showAlert(formAlert, error.message || "Failed to load user roles.", "danger");
-        }
     }
 
     openAddButton?.addEventListener("click", openAddModal);
@@ -189,13 +97,6 @@
     tableBody.addEventListener("click", async (event) => {
         const row = event.target.closest("tr[data-id]");
         if (!row) return;
-
-        if (event.target.closest(".user-edit-btn")) {
-            const modal = window.bootstrap?.Modal?.getOrCreateInstance(modalElement);
-            modal?.show();
-            await openEditModal(row);
-            return;
-        }
 
         if (event.target.closest(".user-delete-btn")) {
             const confirmed = await showConfirm({
@@ -231,60 +132,10 @@
         }
     });
 
-    for (const checkbox of roleCheckboxes) {
-        checkbox.addEventListener("change", async () => {
-            const userId = Number(idInput.value || 0);
-            const roleId = Number(checkbox.dataset.roleId || 0);
-            if (!userId || !roleId) return;
-
-            checkbox.disabled = true;
-            hideAlert(formAlert);
-
-            try {
-                if (checkbox.checked) {
-                    const response = await fetch("/api/user-roles", {
-                        method: "POST",
-                        credentials: "same-origin",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ user_id: userId, role_id: roleId }),
-                    });
-                    const data = await response.json().catch(() => ({}));
-                    if (!response.ok) {
-                        checkbox.checked = false;
-                        showAlert(formAlert, data.error || "Failed to assign role.", "danger");
-                        return;
-                    }
-                    userRoleIds.set(roleId, Number(data.userRole?.id));
-                } else {
-                    const mappingId = userRoleIds.get(roleId);
-                    if (!mappingId) return;
-                    const response = await fetch(`/api/user-roles/${mappingId}`, {
-                        method: "DELETE",
-                        credentials: "same-origin",
-                    });
-                    if (!response.ok && response.status !== 204) {
-                        checkbox.checked = true;
-                        const data = await response.json().catch(() => ({}));
-                        showAlert(formAlert, data.error || "Failed to remove role.", "danger");
-                        return;
-                    }
-                    userRoleIds.delete(roleId);
-                }
-            } catch (error) {
-                console.error(error);
-                checkbox.checked = !checkbox.checked;
-                showAlert(formAlert, "Failed to update user role.", "danger");
-            } finally {
-                checkbox.disabled = false;
-            }
-        });
-    }
-
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         hideAlert(formAlert);
 
-        const id = idInput.value ? Number(idInput.value) : null;
         const loginMethod = loginMethodSelect?.value || "otp";
         const password = passwordInput?.value || "";
         const phone = (phoneInput?.value || "").trim();
@@ -334,7 +185,7 @@
             payload.hourly_rate = hourlyRate;
         }
 
-        if ((loginMethod === "password" || loginMethod === "both") && !id && password.length < 8) {
+        if ((loginMethod === "password" || loginMethod === "both") && password.length < 8) {
             showAlert(formAlert, "Password must be at least 8 characters.", "danger");
             return;
         }
@@ -343,19 +194,15 @@
             payload.password = password;
         }
 
-        if (id) {
-            payload.login_active = loginActiveInput?.checked === true;
-        }
-
         const submitButton = document.getElementById("user-submit-btn");
         if (submitButton) submitButton.disabled = true;
 
         try {
             const response = await fetch("/api/users", {
-                method: id ? "PATCH" : "POST",
+                method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(id ? { id, ...payload } : payload),
+                body: JSON.stringify(payload),
             });
 
             const data = await response.json().catch(() => ({}));
@@ -436,7 +283,13 @@
             if (sortState.key === key) {
                 sortState.direction = sortState.direction === "asc" ? "desc" : "asc";
             } else {
-                sortState = { key, direction: key === "hourlyRate" || key === "loginActive" || key === "lastLogin" ? "desc" : "asc" };
+                sortState = {
+                    key,
+                    direction:
+                        key === "hourlyRate" || key === "loginActive" || key === "lastLogin"
+                            ? "desc"
+                            : "asc",
+                };
             }
             applySort();
         });
@@ -448,5 +301,4 @@
         emptyElement: "#users-empty",
         tableWrap: "#users-table-wrap",
     });
-
 })();
