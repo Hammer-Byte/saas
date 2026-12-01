@@ -35,7 +35,7 @@ import {
     getCustomerProjectsByCustomerId,
 } from "../db/customer_projects.js";
 import { getProjectDocumentsByProjectId } from "../db/project_documents.js";
-import { getAllInternalDocuments, getInternalDocumentById } from "../db/internal_documents.js";
+import { getAllInternalDocuments } from "../db/internal_documents.js";
 import { getAllGemDocuments } from "../db/gem_documents.js";
 import { getServerById } from "../db/servers.js";
 import { buildServerPageData } from "../libs/server_pages.js";
@@ -1330,16 +1330,6 @@ export const uiRoutes = new Elysia()
                 return render("expense", appPage(session, {
                     title: `${expense.title} — Expenses — HammerByte`,
                     expense,
-                }));
-            })
-            .get("/app/internal-documents/:id", async ({ render, session, params, redirect }) => {
-                const document = await getInternalDocumentById({ id: Number(params.id) });
-                if (!document) {
-                    return redirect("/not-found");
-                }
-                return render("internal-document", appPage(session, {
-                    title: `${document.media_name || "Document"} — Internal documents — HammerByte`,
-                    document,
                 }));
             })
             .get("/app/gem-tenders", ({ render, session }) =>

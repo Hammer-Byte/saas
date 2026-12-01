@@ -58,7 +58,7 @@
                         type="search"
                         class="form-control"
                         id="documents-search"
-                        placeholder="Search by file name or description…"
+                        placeholder="Search by title or file name…"
                         autocomplete="off"
                     />
                 </div>
@@ -84,15 +84,14 @@
                                             aria-label="Select all visible documents"
                                         />
                                     </th>
-                                    <th scope="col">File name</th>
-                                    <th scope="col">Description</th>
+                                    <th scope="col">Title</th>
                                     <th scope="col">Created On</th>
                                     <th scope="col" class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="documents-tbody">
                                 <% documents.forEach(function (document) { %>
-                                    <tr class="hb-row-link" data-href="/app/internal-documents/<%= document.id %>"
+                                    <tr
                                         data-id="<%= document.id %>"
                                         data-name="<%= document.media_name || '' %>"
                                         data-description="<%= document.description || '' %>"
@@ -105,21 +104,20 @@
                                                 aria-label="Select document"
                                             />
                                         </td>
-                                        <td><%= document.media_name || "—" %></td>
                                         <td><%= document.description || "—" %></td>
                                         <td
                                             data-readable-date="<%= document.created_on || '' %>"
                                             data-date-format="DD/MM/YYYY HH:mm:ss"
                                         ></td>
                                         <td class="text-end">
-                                            <div class="d-inline-flex gap-1 justify-content-end">
+                                            <div class="d-inline-flex gap-1 justify-content-end hb-icon-actions">
                                                 <a
                                                     href="/api/media/<%= document.media_id %>"
                                                     class="btn btn-sm btn-outline-primary hb-icon-btn"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    title="View"
-                                                    aria-label="View"
+                                                    title="View file"
+                                                    aria-label="View file"
                                                 >
                                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
                                                         <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/>
