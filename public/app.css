@@ -351,3 +351,38 @@
     color: #9b1c1c;
     background: #fee2e2;
 }
+
+.hb-task-meta,
+.hb-task-invoice {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hb-task-meta {
+    color: #334155;
+    background: #eef2f6;
+}
+
+.hb-task-invoice--pending {
+    color: #9a3412;
+    background: #ffedd5;
+}
+
+.hb-task-invoice--added {
+    color: #1f6b3a;
+    background: #d8f0e0;
+}
+
+.task-board-card .hb-icon-actions {
+    position: relative;
+    z-index: 1;
+}

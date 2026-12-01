@@ -29,6 +29,7 @@
     const priorityFilter = document.getElementById("tasks-filter-priority");
     const overdueFilter = document.getElementById("tasks-filter-overdue");
     const dueSoonFilter = document.getElementById("tasks-filter-due-soon");
+    const notInvoicedFilter = document.getElementById("tasks-filter-not-invoiced");
     const viewTableInput = document.getElementById("tasks-view-table");
     const viewBoardInput = document.getElementById("tasks-view-board");
     const filterStatus = document.getElementById("tasks-filter-status");
@@ -144,6 +145,7 @@
             priority: priorityFilter?.value || "",
             overdue: !!overdueFilter?.checked,
             dueSoon: !!dueSoonFilter?.checked,
+            notInvoiced: !!notInvoicedFilter?.checked,
             sprintWeek: selectedSprintWeek,
         };
     }
@@ -176,6 +178,9 @@
         }
         if (dueSoonFilter && typeof filters.dueSoon === "boolean") {
             dueSoonFilter.checked = filters.dueSoon;
+        }
+        if (notInvoicedFilter && typeof filters.notInvoiced === "boolean") {
+            notInvoicedFilter.checked = filters.notInvoiced;
         }
         if (filters.sprintWeek) {
             selectedSprintWeek =
@@ -226,6 +231,7 @@
         const priorityValue = (priorityFilter?.value || "").trim();
         const overdueOnly = !!overdueFilter?.checked;
         const dueSoonOnly = !!dueSoonFilter?.checked;
+        const notInvoicedOnly = !!notInvoicedFilter?.checked;
 
         let description = "";
         try {
@@ -261,6 +267,8 @@
         const matchesPriority = !priorityValue || itemPriority === priorityValue;
         const matchesOverdue = !overdueOnly || isItemOverdue(item);
         const matchesDueSoon = !dueSoonOnly || isItemDueSoon(item);
+        const matchesNotInvoiced =
+            !notInvoicedOnly || !(item.dataset.customerInvoiceId || "").trim();
 
         const itemSprint = (item.dataset.sprintWeekStart || "").slice(0, 10);
         const matchesSprint = itemSprint === selectedSprintWeek;
@@ -273,6 +281,7 @@
             matchesPriority &&
             matchesOverdue &&
             matchesDueSoon &&
+            matchesNotInvoiced &&
             matchesSprint
         );
     }
@@ -589,6 +598,13 @@
                 dragTaskId = null;
             });
             card.addEventListener("click", (event) => {
+                if (
+                    event.target.closest(
+                        "a, button, input, select, textarea, label, .hb-icon-actions",
+                    )
+                ) {
+                    return;
+                }
                 if (dragMoved) {
                     event.preventDefault();
                     dragMoved = false;
@@ -673,6 +689,7 @@
     priorityFilter?.addEventListener("change", applyFilters);
     overdueFilter?.addEventListener("change", applyFilters);
     dueSoonFilter?.addEventListener("change", applyFilters);
+    notInvoicedFilter?.addEventListener("change", applyFilters);
     viewTableInput?.addEventListener("change", () => {
         syncViewMode();
         applyFilters();
@@ -689,6 +706,7 @@
         if (priorityFilter) priorityFilter.value = "";
         if (overdueFilter) overdueFilter.checked = false;
         if (dueSoonFilter) dueSoonFilter.checked = false;
+        if (notInvoicedFilter) notInvoicedFilter.checked = false;
         applyFilters();
     });
     sprintPrevButton?.addEventListener("click", () => shiftSprintWeek(-7));
@@ -697,6 +715,54 @@
         selectedSprintWeek = window.getMondayDate?.(new Date()) || selectedSprintWeek;
         syncSprintLabel();
         applyFilters();
+    });
+
+    async function deleteTaskById(taskId, triggerButton) {
+        const id = Number(taskId || 0);
+        if (!(id >= 1)) return;
+
+        const confirmed = await window.showConfirm?.({
+            title: "Delete task?",
+            description: "This will permanently remove the task.",
+            choices: [
+                { label: "Cancel", variant: "secondary", value: false },
+                { label: "Delete", variant: "danger", value: true },
+            ],
+        });
+        if (!confirmed) return;
+
+        if (triggerButton) triggerButton.disabled = true;
+        try {
+            const response = await fetch(`/api/tasks/${id}`, {
+                method: "DELETE",
+                credentials: "same-origin",
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to delete task.", "danger");
+                if (triggerButton) triggerButton.disabled = false;
+                return;
+            }
+            for (const item of allTaskItems()) {
+                if (String(item.dataset.id) === String(id)) {
+                    item.remove();
+                }
+            }
+            applyFilters();
+            showAlert(pageAlert, "Task deleted.", "success");
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to delete task.", "danger");
+            if (triggerButton) triggerButton.disabled = false;
+        }
+    }
+
+    pageElement.addEventListener("click", (event) => {
+        const deleteButton = event.target.closest(".task-delete-btn");
+        if (!deleteButton) return;
+        event.preventDefault();
+        event.stopPropagation();
+        deleteTaskById(deleteButton.dataset.taskId, deleteButton);
     });
 
     selectAllCheckbox?.addEventListener("change", () => {

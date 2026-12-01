@@ -1045,6 +1045,10 @@ export async function deleteTask({ params, cookie, set }) {
         set.status = 404;
         return { error: "Task not found" };
     }
+    if (existingTask.customer_invoice_id) {
+        set.status = 400;
+        return { error: "Cannot delete a task that is added to an invoice" };
+    }
 
     await deleteTaskById({ id: existingTask.id });
     set.status = 200;
