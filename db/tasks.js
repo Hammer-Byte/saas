@@ -276,6 +276,36 @@ export async function updateTaskInvoiceLinkById({
     });
 }
 
+export async function getTaskByInvoiceItemId({ invoice_item_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id, title, invoice_item_id, customer_invoice_id
+            FROM TASKS
+            WHERE invoice_item_id = ${invoice_item_id}
+            LIMIT 1
+        `,
+    )
+        .then((result) => (result.length ? result[0] : null))
+        .catch((error) => {
+            logger.error(`getTaskByInvoiceItemId: ${error}`);
+            return null;
+        });
+}
+
+export async function clearTaskInvoiceLinkByInvoiceItemId({ invoice_item_id }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE TASKS
+            SET
+                customer_invoice_id = NULL,
+                invoice_item_id = NULL
+            WHERE invoice_item_id = ${invoice_item_id}
+        `,
+    ).catch((error) => {
+        logger.error(`clearTaskInvoiceLinkByInvoiceItemId: ${error}`);
+    });
+}
+
 export async function updateTaskStateById({
     id,
     state,

@@ -9,9 +9,9 @@
     const assigneeUserId = task.assignee_user_id ? Number(task.assignee_user_id) : null;
     const reviewerUserId = task.reviewer_user_id ? Number(task.reviewer_user_id) : null;
     const projectId = task.project_id ? Number(task.project_id) : null;
-    const canEditTask = !!canMoveTask;
-    const taskAdmin = !!isTaskAdmin;
     const invoiced = !!(task.customer_invoice_id);
+    const canEditTask = !!canMoveTask && !invoiced;
+    const taskAdmin = !!isTaskAdmin;
     const invoices = projectInvoices || [];
     const selectedSprintWeek = task.sprint_week_start
         ? String(task.sprint_week_start).slice(0, 10)
@@ -91,10 +91,11 @@
 
         <% if (invoiced) { %>
             <div class="alert alert-info" role="status">
-                Added to invoice
+                Locked — added to invoice
                 <a href="/app/invoices/<%= task.customer_invoice_id %>" class="alert-link">
                     #<%= task.customer_invoice_id %><% if (task.invoice_hbt_sequence) { %> (HBT-<%= task.invoice_hbt_sequence %>)<% } %>
                 </a>.
+                Remove the invoice item to unlock editing.
             </div>
         <% } %>
 

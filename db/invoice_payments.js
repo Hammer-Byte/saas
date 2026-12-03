@@ -109,10 +109,18 @@ export async function getInvoicePaymentsByCreatedOnRange({ start, end }) {
         (sql) => sql`
             SELECT
                 INVOICE_PAYMENTS.*,
-                CUSTOMER_INVOICES.hbt_sequence
+                CUSTOMER_INVOICES.hbt_sequence,
+                CUSTOMER_INVOICES.project_id,
+                CUSTOMERS.full_name AS customer_name,
+                CUSTOMERS.company AS customer_company,
+                CUSTOMER_PROJECTS.title AS project_title
             FROM INVOICE_PAYMENTS
             INNER JOIN CUSTOMER_INVOICES
                 ON CUSTOMER_INVOICES.id = INVOICE_PAYMENTS.customer_invoice_id
+            INNER JOIN CUSTOMERS
+                ON CUSTOMERS.id = CUSTOMER_INVOICES.customer_id
+            INNER JOIN CUSTOMER_PROJECTS
+                ON CUSTOMER_PROJECTS.id = CUSTOMER_INVOICES.project_id
             WHERE DATE(INVOICE_PAYMENTS.created_on) >= ${start}
               AND DATE(INVOICE_PAYMENTS.created_on) <= ${end}
             ORDER BY INVOICE_PAYMENTS.created_on DESC, INVOICE_PAYMENTS.id DESC

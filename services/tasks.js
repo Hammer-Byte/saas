@@ -382,6 +382,10 @@ export async function updateTask({ body, cookie, set }) {
         set.status = 404;
         return { error: "Task not found" };
     }
+    if (existingTask.customer_invoice_id) {
+        set.status = 400;
+        return { error: "This task is locked because it is added to an invoice" };
+    }
 
     const title = String(body.title || "").trim();
     if (!title) {
@@ -741,6 +745,10 @@ export async function updateTaskState({ params, body, cookie, set }) {
         set.status = 404;
         return { error: "Task not found" };
     }
+    if (existingTask.customer_invoice_id) {
+        set.status = 400;
+        return { error: "This task is locked because it is added to an invoice" };
+    }
 
     let state = body.state;
     if (!STATE_VALUES.has(state)) {
@@ -916,6 +924,14 @@ export async function bulkUpdateTaskState({ body, cookie, set }) {
     for (const taskId of ids) {
         const existingTask = await getTaskById({ id: taskId });
         if (!existingTask) {
+            continue;
+        }
+        if (existingTask.customer_invoice_id) {
+            failures.push({
+                id: taskId,
+                error: "This task is locked because it is added to an invoice",
+                code: "invoiced_locked",
+            });
             continue;
         }
 

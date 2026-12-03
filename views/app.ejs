@@ -178,6 +178,20 @@
             </div>
             <% } %>
 
+            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_WHATSAPP) || super_admin) { %>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/app/whatsapp" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">W</div>
+                            <h2 class="h5 text-dark mb-2">WhatsApp test</h2>
+                            <p class="text-secondary small mb-0">Send a Cloud API template message to one phone number.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <% } %>
+
             <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_GEM_TENDERS)) { %>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/app/gem-tenders" class="text-decoration-none">
@@ -197,28 +211,17 @@
         <hr class="my-5" />
 
         <div class="row g-4">
-            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_APPLICATIONS)) { %>
+            <% if (
+                (authorities || []).includes(AUTHORITIES.USE_PAGE_APPLICATIONS) ||
+                (authorities || []).includes(AUTHORITIES.USE_PAGE_SERVICES)
+            ) { %>
             <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/applications" class="text-decoration-none">
-                    <div class="card border-0 shadow-sm h-100 app-section-card">
-                        <div class="card-body p-4">
-                            <div class="app-section-icon mb-3">A</div>
-                            <h2 class="h5 text-dark mb-2">Applications</h2>
-                            <p class="text-secondary small mb-0">View project applications, tokens, and services.</p>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <% } %>
-
-            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_SERVICES)) { %>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/services" class="text-decoration-none">
+                <a href="/app/saas" class="text-decoration-none">
                     <div class="card border-0 shadow-sm h-100 app-section-card">
                         <div class="card-body p-4">
                             <div class="app-section-icon mb-3">S</div>
-                            <h2 class="h5 text-dark mb-2">Services</h2>
-                            <p class="text-secondary small mb-0">Configure mailer, bucketizer, and other platform services.</p>
+                            <h2 class="h5 text-dark mb-2">SaaS</h2>
+                            <p class="text-secondary small mb-0">Applications and platform services.</p>
                         </div>
                     </div>
                 </a>
@@ -239,28 +242,17 @@
             </div>
             <% } %>
 
-            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_ROLES)) { %>
+            <% if (
+                (authorities || []).includes(AUTHORITIES.USE_PAGE_ROLES) ||
+                (authorities || []).includes(AUTHORITIES.USE_PAGE_AUTHORITIES)
+            ) { %>
             <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/roles" class="text-decoration-none">
+                <a href="/app/configuration" class="text-decoration-none">
                     <div class="card border-0 shadow-sm h-100 app-section-card">
                         <div class="card-body p-4">
-                            <div class="app-section-icon mb-3">R</div>
-                            <h2 class="h5 text-dark mb-2">Roles</h2>
-                            <p class="text-secondary small mb-0">Manage roles and assign authorities to them.</p>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <% } %>
-
-            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_AUTHORITIES)) { %>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/authorities" class="text-decoration-none">
-                    <div class="card border-0 shadow-sm h-100 app-section-card">
-                        <div class="card-body p-4">
-                            <div class="app-section-icon mb-3">A</div>
-                            <h2 class="h5 text-dark mb-2">Authorities</h2>
-                            <p class="text-secondary small mb-0">Manage authority catalog used for UI access.</p>
+                            <div class="app-section-icon mb-3">C</div>
+                            <h2 class="h5 text-dark mb-2">Configuration</h2>
+                            <p class="text-secondary small mb-0">Roles and authorities for access control.</p>
                         </div>
                     </div>
                 </a>

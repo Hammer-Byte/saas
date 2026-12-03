@@ -9,7 +9,7 @@
 
 <%- include('common/app-navbar') %>
 
-<main class="hb-main">
+<main class="hb-main" id="users-page">
     <div class="container hb-page">
         <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
@@ -19,131 +19,158 @@
                 <h1 class="h3 mb-1">Users</h1>
                 <p class="text-secondary mb-0">Create users and choose OTP, password, or both login methods.</p>
             </div>
-            <button
-                type="button"
-                class="btn btn-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#user-modal"
-                id="open-add-user-btn"
-            >
-                Add user
-            </button>
+            <div class="d-flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#users-filters-panel"
+                    aria-controls="users-filters-panel"
+                >
+                    Filters
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#user-modal"
+                    id="open-add-user-btn"
+                >
+                    Add user
+                </button>
+            </div>
         </div>
 
         <div id="users-alert" class="alert d-none" role="alert"></div>
+        <p class="text-secondary small mb-3" id="users-filter-status" role="status"></p>
 
-        <%- include('common/table-filters', { searchId: "users-search", searchPlaceholder: "Search users…" }) %>
+        <div id="users-empty" class="p-4 p-md-5 text-center text-secondary <%= users && users.length ? 'd-none' : '' %>">
+            No users match the current filters.
+        </div>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-0">
-                <div id="users-empty" class="p-4 p-md-5 text-center text-secondary <%= users && users.length ? 'd-none' : '' %>">
-                    No users found.
-                </div>
-                <div class="table-responsive <%= !users || !users.length ? 'd-none' : '' %>" id="users-table-wrap">
-                    <table class="table table-hover align-middle mb-0" id="users-table">
-                        <thead class="table-light">
-                                <tr>
-                                <th scope="col">ID</th>
-                                <th scope="col">Full name</th>
-                                <th scope="col">Professional email</th>
-                                <th scope="col">Phone</th>
-                                <th scope="col">Personal email</th>
-                                <th
-                                    scope="col"
-                                    class="hb-sortable users-sortable"
-                                    data-sort-key="hourlyRate"
-                                    aria-sort="none"
-                                >
-                                    Rate / hr <span class="users-sort-indicator" aria-hidden="true"></span>
-                                </th>
-                                <th scope="col">Login method</th>
-                                <th
-                                    scope="col"
-                                    class="hb-sortable users-sortable"
-                                    data-sort-key="loginActive"
-                                    aria-sort="descending"
-                                >
-                                    Login <span class="users-sort-indicator" aria-hidden="true"></span>
-                                </th>
-                                <th
-                                    scope="col"
-                                    class="hb-sortable users-sortable"
-                                    data-sort-key="lastLogin"
-                                    aria-sort="none"
-                                >
-                                    Last login <span class="users-sort-indicator" aria-hidden="true"></span>
-                                </th>
-                                <th scope="col">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="users-tbody">
-                            <% (users || []).forEach(function (user) { %>
-                                <% const method = user.login_method || loginMethods.OTP || "otp"; %>
-                                <% const loginActive = user.login_active !== false && user.login_active !== 0; %>
-                                <tr
-                                    class="hb-row-link"
-                                    data-href="/app/users/<%= user.id %>"
-                                    data-id="<%= user.id %>"
-                                    data-full-name="<%= user.full_name %>"
-                                    data-email="<%= user.email %>"
-                                    data-phone="<%= user.phone || '' %>"
-                                    data-personal-email="<%= user.personal_email || '' %>"
-                                    data-hourly-rate="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
-                                    data-login-method="<%= method %>"
-                                    data-login-email="<%= user.login_email || loginEmails.PROFESSIONAL || 'professional' %>"
-                                    data-login-active="<%= loginActive ? '1' : '0' %>"
-                                    data-last-login="<%= user.last_login || '' %>"
-                                >
-                                    <td class="user-id"><%= user.id %></td>
-                                    <td class="user-full-name"><%= user.full_name %></td>
-                                    <td class="user-email"><%= user.email %></td>
-                                    <td class="user-phone"><%= user.phone || "-" %></td>
-                                    <td class="user-personal-email"><%= user.personal_email || "-" %></td>
-                                    <td class="user-hourly-rate">
-                                        <%= user.hourly_rate != null ? Number(user.hourly_rate).toFixed(2) : "—" %>
-                                    </td>
-                                    <td class="user-login-method"><%= loginMethodLabels[method] || method %></td>
-                                    <td class="user-login-status">
+        <div class="row g-3 <%= !users || !users.length ? 'd-none' : '' %>" id="users-grid">
+            <% (users || []).forEach(function (user) { %>
+                <% const method = user.login_method || loginMethods.OTP || "otp"; %>
+                <% const loginActive = user.login_active !== false && user.login_active !== 0; %>
+                <div
+                    class="col-12 col-md-6 col-xl-4 user-item"
+                    data-id="<%= user.id %>"
+                    data-full-name="<%= user.full_name %>"
+                    data-email="<%= user.email %>"
+                    data-phone="<%= user.phone || '' %>"
+                    data-personal-email="<%= user.personal_email || '' %>"
+                    data-hourly-rate="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
+                    data-login-method="<%= method %>"
+                    data-login-email="<%= user.login_email || loginEmails.PROFESSIONAL || 'professional' %>"
+                    data-login-active="<%= loginActive ? '1' : '0' %>"
+                    data-last-login="<%= user.last_login || '' %>"
+                >
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <div>
+                                    <h2 class="h5 mb-1"><%= user.full_name %></h2>
+                                    <div class="d-flex flex-wrap gap-1">
                                         <% if (loginActive) { %>
                                             <span class="badge text-bg-success">Active</span>
                                         <% } else { %>
                                             <span class="badge text-bg-danger">Blocked</span>
                                         <% } %>
-                                    </td>
-                                    <td class="user-last-login">
-                                        <% if (user.last_login) { %>
-                                            <span
-                                                data-readable-date="<%= user.last_login %>"
-                                                data-date-format="DD/MM/YYYY HH:mm"
-                                            ><%= user.last_login %></span>
-                                        <% } else { %>
-                                            —
-                                        <% } %>
-                                    </td>
-                                    <td class="text-end">
-                                        <div class="d-inline-flex gap-1 justify-content-end hb-icon-actions">
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-danger user-delete-btn hb-icon-btn"
-                                                title="Delete"
-                                                aria-label="Delete"
-                                            >
-                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                                                    <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
-                                                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            <% }) %>
-                        </tbody>
-                    </table>
+                                        <span class="badge text-bg-secondary"><%= loginMethodLabels[method] || method %></span>
+                                    </div>
+                                </div>
+                                <div class="d-inline-flex gap-1 flex-shrink-0 hb-icon-actions">
+                                    <a
+                                        href="/app/users/<%= user.id %>"
+                                        class="btn btn-sm btn-outline-primary hb-icon-btn"
+                                        title="View"
+                                        aria-label="View"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z"/>
+                                            <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0"/>
+                                        </svg>
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-danger user-delete-btn hb-icon-btn"
+                                        title="Delete"
+                                        aria-label="Delete"
+                                        data-user-id="<%= user.id %>"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                                            <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="small mb-1 text-secondary"><%= user.email %></p>
+                            <p class="small mb-1"><%= user.phone || "—" %></p>
+                            <p class="small mb-1 text-secondary"><%= user.personal_email || "—" %></p>
+                            <p class="small mb-1">
+                                Rate / hr:
+                                <span class="fw-semibold"><%= user.hourly_rate != null ? Number(user.hourly_rate).toFixed(2) : "—" %></span>
+                            </p>
+                            <p class="small mb-0 mt-auto">
+                                Last login:
+                                <% if (user.last_login) { %>
+                                    <span data-readable-date="<%= user.last_login %>" data-date-format="DD/MM/YYYY HH:mm"></span>
+                                <% } else { %>
+                                    —
+                                <% } %>
+                            </p>
+                        </div>
+                    </div>
                 </div>
-            </div>
+            <% }) %>
         </div>
     </div>
 </main>
+
+<div
+    class="offcanvas offcanvas-end hb-filter-offcanvas"
+    tabindex="-1"
+    id="users-filters-panel"
+    aria-labelledby="users-filters-panel-label"
+>
+    <div class="offcanvas-header border-bottom">
+        <h2 class="offcanvas-title h5 mb-0" id="users-filters-panel-label">Filters</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="mb-3">
+            <label for="users-search" class="form-label">Search</label>
+            <input
+                type="search"
+                class="form-control form-control-sm"
+                id="users-search"
+                placeholder="Name, email, or phone"
+                autocomplete="off"
+            />
+        </div>
+        <div class="mb-3">
+            <label for="users-filter-login-status" class="form-label">Login status</label>
+            <select class="form-select form-select-sm" id="users-filter-login-status">
+                <option value="active">Active</option>
+                <option value="blocked">Blocked</option>
+                <option value="all">All</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="users-filter-method" class="form-label">Login method</label>
+            <select class="form-select form-select-sm" id="users-filter-method">
+                <option value="">All</option>
+                <% Object.keys(loginMethodLabels).forEach(function (value) { %>
+                    <option value="<%= value %>"><%= loginMethodLabels[value] %></option>
+                <% }) %>
+            </select>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="users-clear-filters-btn">
+            Clear filters
+        </button>
+    </div>
+</div>
 
 <div class="modal fade" id="user-modal" tabindex="-1" aria-labelledby="user-modal-label" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable">
@@ -294,36 +321,6 @@
         </div>
     </div>
 </div>
-
-<style>
-    #users-table thead th.users-sortable {
-        cursor: pointer;
-        user-select: none;
-        white-space: nowrap;
-    }
-
-    #users-table thead th.users-sortable:hover,
-    #users-table thead th.users-sortable:focus-visible {
-        color: #0d6efd;
-    }
-
-    .users-sort-indicator::before {
-        content: "↕";
-        margin-left: 0.25rem;
-        opacity: 0.45;
-        font-size: 0.75em;
-    }
-
-    th.users-sortable[aria-sort="ascending"] .users-sort-indicator::before {
-        content: "↑";
-        opacity: 1;
-    }
-
-    th.users-sortable[aria-sort="descending"] .users-sort-indicator::before {
-        content: "↓";
-        opacity: 1;
-    }
-</style>
 
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>

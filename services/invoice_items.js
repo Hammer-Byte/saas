@@ -1,4 +1,5 @@
 import { getCustomerInvoiceById } from "../db/customer_invoices.js";
+import { clearTaskInvoiceLinkByInvoiceItemId } from "../db/tasks.js";
 import { updateCustomerInvoiceTotal } from "./customer_invoices.js";
 import {
     createInvoiceItem,
@@ -58,6 +59,7 @@ export async function deleteInvoiceItem({ params, set }) {
         return { error: "Invoice item not found" };
     }
 
+    await clearTaskInvoiceLinkByInvoiceItemId({ invoice_item_id: existingItem.id });
     await deleteInvoiceItemById({ id: existingItem.id });
     await updateCustomerInvoiceTotal({ id: existingItem.customer_invoice_id });
 

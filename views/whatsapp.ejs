@@ -1,0 +1,92 @@
+<%- include('common/header') %>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page" style="max-width: 720px;">
+        <div class="mb-3">
+            <p class="text-secondary small mb-1">
+                <a href="/app" class="text-decoration-none">App</a> /
+                WhatsApp test
+            </p>
+            <h1 class="h3 mb-1">WhatsApp test</h1>
+            <p class="text-secondary mb-0">Send an approved Meta Cloud API template message to one recipient.</p>
+        </div>
+
+        <div id="whatsapp-alert" class="alert d-none" role="alert"></div>
+
+        <% if (!whatsappConfigured) { %>
+        <div class="alert alert-warning" role="alert">
+            WhatsApp Cloud API is not configured. Set
+            <code>WHATSAPP_ACCESS_TOKEN</code>,
+            <code>WHATSAPP_PHONE_NUMBER_ID</code>, and
+            <code>WHATSAPP_BUSINESS_ACCOUNT_ID</code> in
+            <code>.env</code>, then restart the server.
+        </div>
+        <% } %>
+
+        <form id="whatsapp-test-form" class="card border-0 shadow-sm" novalidate>
+            <div class="card-body p-4">
+                <div class="mb-3">
+                    <label for="whatsapp-phone" class="form-label">Phone number</label>
+                    <input
+                        type="tel"
+                        class="form-control"
+                        id="whatsapp-phone"
+                        maxlength="32"
+                        placeholder="919876543210"
+                        required
+                        <%= whatsappConfigured ? "" : "disabled" %>
+                    />
+                    <div class="form-text">Digits with country code, no plus sign (E.164).</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="whatsapp-template" class="form-label">Template</label>
+                    <select
+                        class="form-select"
+                        id="whatsapp-template"
+                        required
+                        <%= whatsappConfigured ? "" : "disabled" %>
+                    >
+                        <option value="">Loading templates…</option>
+                    </select>
+                </div>
+
+                <div id="whatsapp-template-preview" class="mb-3 d-none">
+                    <label class="form-label">Template preview</label>
+                    <pre id="whatsapp-template-preview-text" class="bg-light border rounded p-3 small mb-0" style="white-space: pre-wrap;"></pre>
+                </div>
+
+                <div id="whatsapp-header-variables" class="mb-3 d-none"></div>
+                <div id="whatsapp-body-variables" class="mb-0 d-none"></div>
+            </div>
+            <div class="card-footer bg-white border-0 px-4 pb-4 d-flex gap-2">
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id="whatsapp-send-btn"
+                    <%= whatsappConfigured ? "" : "disabled" %>
+                >
+                    Send
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    id="whatsapp-refresh-templates-btn"
+                    <%= whatsappConfigured ? "" : "disabled" %>
+                >
+                    Refresh templates
+                </button>
+            </div>
+        </form>
+    </div>
+</main>
+
+<script>
+    window.__WHATSAPP_CONFIGURED__ = <%= whatsappConfigured ? "true" : "false" %>;
+</script>
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/whatsapp.js" defer></script>
+<%- include('common/footer') %>

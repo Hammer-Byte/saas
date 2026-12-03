@@ -184,7 +184,15 @@
                                         <td><%= Number(row.quantity).toFixed(2) %></td>
                                         <td><%= Number(row.amount).toFixed(2) %></td>
                                         <td>
-                                            <div class="d-flex gap-2">
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <% if (row.task_id) { %>
+                                                    <a
+                                                        href="/app/tasks/<%= row.task_id %>"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                    >
+                                                        Open task
+                                                    </a>
+                                                <% } %>
                                                 <button
                                                     type="button"
                                                     class="btn btn-sm btn-outline-primary invoice-item-edit-btn"

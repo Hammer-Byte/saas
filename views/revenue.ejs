@@ -71,6 +71,45 @@
             <div class="col-lg-6">
                 <div class="card border-0 shadow-sm h-100">
                     <div class="card-header bg-white border-0 pt-4 px-4">
+                        <h2 class="h5 mb-0">Revenue by client</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="revenue-chart-box">
+                            <canvas id="revenue-by-client-chart" aria-label="Revenue by client"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0 pt-4 px-4">
+                        <h2 class="h5 mb-0">Revenue by project</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="revenue-chart-box">
+                            <canvas id="revenue-by-project-chart" aria-label="Revenue by project"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-white border-0 pt-4 px-4">
+                        <h2 class="h5 mb-0">Monthly payments, expenses, and loaned</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="revenue-chart-box revenue-chart-box-bar">
+                            <canvas id="revenue-monthly-chart" aria-label="Monthly revenue and expenses"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-white border-0 pt-4 px-4">
                         <h2 class="h5 mb-0">Invoice payments</h2>
                     </div>
                     <div class="card-body p-0">
@@ -166,6 +205,44 @@
     </div>
 </main>
 
+<style>
+    .revenue-chart-box {
+        height: 260px;
+        max-height: 260px;
+        overflow: hidden;
+    }
+    .revenue-chart-box-bar {
+        height: 320px;
+        max-height: 320px;
+    }
+    .revenue-chart-box canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100%;
+    }
+</style>
+<script id="revenue-chart-data" type="application/json">
+<%- JSON.stringify({
+    payments: (payments || []).map(function (row) {
+        return {
+            created_on: row.created_on,
+            amount: Number(row.amount || 0) + Number(row.gst || 0),
+            customer: row.customer_company || row.customer_name || ("Customer #" + (row.customer_invoice_id || "")),
+            project: row.project_title || ("Project #" + (row.project_id || "")),
+        };
+    }),
+    expenses: (expenses || []).map(function (row) {
+        return {
+            created_on: row.created_on,
+            amount: Number(row.amount || 0),
+            loaned: !!(row.loaned),
+        };
+    }),
+}) %>
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
+<script src="/public/revenue.js" defer></script>
 <%- include('common/footer') %>

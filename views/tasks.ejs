@@ -251,12 +251,14 @@
                                         const boardSprintWeek = task.sprint_week_start ? String(task.sprint_week_start).slice(0, 10) : "";
                                         const cardAssigneeId = task.assignee_user_id ? Number(task.assignee_user_id) : 0;
                                         const cardReviewerId = task.reviewer_user_id ? Number(task.reviewer_user_id) : 0;
-                                        const canMoveCard = taskAdmin ||
+                                        const cardInvoiced = !!(task.customer_invoice_id);
+                                        const canMoveCard = !cardInvoiced && (
+                                            taskAdmin ||
                                             (currentUserId >= 1 && (
                                                 currentUserId === cardAssigneeId ||
                                                 currentUserId === cardReviewerId
-                                            ));
-                                        const cardInvoiced = !!(task.customer_invoice_id);
+                                            ))
+                                        );
                                     %>
                                     <div
                                         class="task-item task-board-card card mb-2 text-body<%= canMoveCard ? '' : ' task-board-card-readonly' %>"

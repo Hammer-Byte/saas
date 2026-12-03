@@ -96,6 +96,10 @@ import {
 } from "../services/servers.js";
 import { getAllServerViewersByServerId } from "../db/server_viewers.js";
 import { canUseCrm } from "../services/crm.js";
+import {
+    canUseWhatsapp,
+    getWhatsappTestPageData,
+} from "../services/whatsapp.js";
 import { getAllLeads } from "../db/leads.js";
 import { getLeadDetail } from "../services/leads.js";
 import { getAllLeadNotesByLeadId } from "../db/lead_notes.js";
@@ -141,7 +145,12 @@ import {
     USER_LOGIN_METHOD_LABELS,
     USER_LOGIN_METHODS,
 } from "../constants.js";
-import { getAllTasks, getTaskById, getTasksByProjectId } from "../db/tasks.js";
+import {
+    getAllTasks,
+    getTaskById,
+    getTaskByInvoiceItemId,
+    getTasksByProjectId,
+} from "../db/tasks.js";
 import { getAllTaskActivitiesByTaskId } from "../db/task_activities.js";
 import { getAllTaskAttachmentsByTaskId } from "../db/task_attachments.js";
 import { getAllTaskCommentsByTaskId } from "../db/task_comments.js";
@@ -330,6 +339,36 @@ export const uiRoutes = new Elysia()
                     title: "App — HammerByte",
                 })),
             )
+            .get("/app/saas", ({ render, session, redirect }) => {
+                const authorities = session?.authorities ?? [];
+                const canSee =
+                    authorities.includes("USE_PAGE_APPLICATIONS") ||
+                    authorities.includes("USE_PAGE_SERVICES");
+                if (!canSee && !session?.super_admin) {
+                    return redirect("/app");
+                }
+                return render(
+                    "saas",
+                    appPage(session, {
+                        title: "SaaS — HammerByte",
+                    }),
+                );
+            })
+            .get("/app/configuration", ({ render, session, redirect }) => {
+                const authorities = session?.authorities ?? [];
+                const canSee =
+                    authorities.includes("USE_PAGE_ROLES") ||
+                    authorities.includes("USE_PAGE_AUTHORITIES");
+                if (!canSee && !session?.super_admin) {
+                    return redirect("/app");
+                }
+                return render(
+                    "configuration",
+                    appPage(session, {
+                        title: "Configuration — HammerByte",
+                    }),
+                );
+            })
             .get("/app/applications", async ({ render, session }) =>
                 render("applications", appPage(session, {
                     title: "Applications — HammerByte",
@@ -740,6 +779,19 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
+            .get("/app/whatsapp", async ({ render, session, redirect }) => {
+                if (!canUseWhatsapp(session)) {
+                    return redirect("/app");
+                }
+                const pageData = await getWhatsappTestPageData({ session });
+                return render(
+                    "whatsapp",
+                    appPage(session, {
+                        title: "WhatsApp test — HammerByte",
+                        whatsappConfigured: pageData.configured,
+                    }),
+                );
+            })
             .get("/app/servers", async ({ render, session, redirect }) => {
                 if (!canUseServers(session)) {
                     return redirect("/app");
@@ -922,11 +974,24 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
+                const invoiceItems = await getInvoiceItemsByCustomerInvoiceId({
+                    customer_invoice_id: invoice.id,
+                });
+                const items = await Promise.all(
+                    invoiceItems.map(async (item) => {
+                        const linkedTask = await getTaskByInvoiceItemId({
+                            invoice_item_id: item.id,
+                        });
+                        return {
+                            ...item,
+                            task_id: linkedTask?.id || null,
+                        };
+                    }),
+                );
+
                 const invoicePage = appPage(session, {
                     invoice,
-                    items: await getInvoiceItemsByCustomerInvoiceId({
-                        customer_invoice_id: invoice.id,
-                    }),
+                    items,
                     payments: await getInvoicePaymentsByCustomerInvoiceId({
                         customer_invoice_id: invoice.id,
                     }),

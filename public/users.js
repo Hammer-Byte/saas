@@ -1,10 +1,18 @@
 (() => {
+    const FILTERS_STORAGE_KEY = "users-filters-v1";
+    const pageElement = document.getElementById("users-page");
     const form = document.getElementById("user-form");
     const formAlert = document.getElementById("user-form-alert");
     const pageAlert = document.getElementById("users-alert");
     const modalLabel = document.getElementById("user-modal-label");
     const openAddButton = document.getElementById("open-add-user-btn");
-    const tableBody = document.getElementById("users-tbody");
+    const usersGrid = document.getElementById("users-grid");
+    const emptyState = document.getElementById("users-empty");
+    const filterStatus = document.getElementById("users-filter-status");
+    const searchInput = document.getElementById("users-search");
+    const statusFilter = document.getElementById("users-filter-login-status");
+    const methodFilter = document.getElementById("users-filter-method");
+    const clearFiltersButton = document.getElementById("users-clear-filters-btn");
     const loginMethodSelect = document.getElementById("user-login-method");
     const passwordWrap = document.getElementById("user-password-wrap");
     const passwordInput = document.getElementById("user-password");
@@ -13,7 +21,7 @@
     const passwordEyeOpen = document.getElementById("user-password-eye-open");
     const passwordEyeClosed = document.getElementById("user-password-eye-closed");
 
-    if (!form || !tableBody) {
+    if (!form || !pageElement) {
         return;
     }
 
@@ -80,6 +88,96 @@
         modalLabel.textContent = "Add user";
     }
 
+    function readStoredFilters() {
+        try {
+            const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && typeof parsed === "object" ? parsed : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function writeStoredFilters(filters) {
+        try {
+            window.localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function collectFilters() {
+        return {
+            search: searchInput?.value || "",
+            status: statusFilter?.value || "active",
+            method: methodFilter?.value || "",
+        };
+    }
+
+    function restoreFilters() {
+        const filters = readStoredFilters();
+        if (searchInput && typeof filters?.search === "string") {
+            searchInput.value = filters.search;
+        }
+        if (statusFilter) {
+            const status = filters?.status;
+            statusFilter.value =
+                status === "blocked" || status === "all" || status === "active" ? status : "active";
+        }
+        if (methodFilter && typeof filters?.method === "string") {
+            methodFilter.value = filters.method;
+        }
+        if (!filters && statusFilter) {
+            statusFilter.value = "active";
+        }
+    }
+
+    function allUserItems() {
+        return Array.from(document.querySelectorAll(".user-item"));
+    }
+
+    function matchesFilters(item) {
+        const query = (searchInput?.value || "").trim().toLowerCase();
+        const statusValue = (statusFilter?.value || "active").trim();
+        const methodValue = (methodFilter?.value || "").trim();
+
+        const haystack = [
+            item.dataset.fullName || "",
+            item.dataset.email || "",
+            item.dataset.personalEmail || "",
+            item.dataset.phone || "",
+        ]
+            .join(" ")
+            .toLowerCase();
+        if (query && !haystack.includes(query)) return false;
+
+        const loginActive = (item.dataset.loginActive || "0") === "1";
+        if (statusValue === "active" && !loginActive) return false;
+        if (statusValue === "blocked" && loginActive) return false;
+
+        if (methodValue && (item.dataset.loginMethod || "") !== methodValue) return false;
+
+        return true;
+    }
+
+    function applyFilters() {
+        const items = allUserItems();
+        let visible = 0;
+        for (const item of items) {
+            const show = matchesFilters(item);
+            item.classList.toggle("d-none", !show);
+            if (show) visible += 1;
+        }
+        const total = items.length;
+        emptyState?.classList.toggle("d-none", total === 0 ? false : visible > 0);
+        usersGrid?.classList.toggle("d-none", total === 0 || visible === 0);
+        if (filterStatus) {
+            filterStatus.textContent = total ? `Showing ${visible} of ${total} users` : "";
+        }
+        writeStoredFilters(collectFilters());
+    }
+
     openAddButton?.addEventListener("click", openAddModal);
     loginMethodSelect?.addEventListener("change", syncPasswordField);
 
@@ -94,41 +192,42 @@
         passwordToggleButton.setAttribute("aria-pressed", showing ? "false" : "true");
     });
 
-    tableBody.addEventListener("click", async (event) => {
-        const row = event.target.closest("tr[data-id]");
-        if (!row) return;
+    pageElement.addEventListener("click", async (event) => {
+        const deleteButton = event.target.closest(".user-delete-btn");
+        if (!deleteButton) return;
+        event.preventDefault();
+        event.stopPropagation();
 
-        if (event.target.closest(".user-delete-btn")) {
-            const confirmed = await showConfirm({
-                title: "Delete user?",
-                description: "This cannot be undone.",
-                choices: [
-                    { label: "Cancel", variant: "secondary", value: false },
-                    { label: "Delete", variant: "danger", value: true },
-                ],
+        const userId = deleteButton.dataset.userId || deleteButton.closest(".user-item")?.dataset.id;
+        if (!userId) return;
+
+        const confirmed = await window.showConfirm?.({
+            title: "Delete user?",
+            description: "This cannot be undone.",
+            choices: [
+                { label: "Cancel", variant: "secondary", value: false },
+                { label: "Delete", variant: "danger", value: true },
+            ],
+        });
+        if (!confirmed) return;
+
+        hideAlert(pageAlert);
+        try {
+            const response = await fetch(`/api/users/${userId}`, {
+                method: "DELETE",
+                credentials: "same-origin",
             });
-            if (!confirmed) {
+
+            if (!response.ok && response.status !== 204) {
+                const data = await response.json().catch(() => ({}));
+                showAlert(pageAlert, data.error || "Failed to delete user.", "danger");
                 return;
             }
 
-            hideAlert(pageAlert);
-            try {
-                const response = await fetch(`/api/users/${row.dataset.id}`, {
-                    method: "DELETE",
-                    credentials: "same-origin",
-                });
-
-                if (!response.ok && response.status !== 204) {
-                    const data = await response.json().catch(() => ({}));
-                    showAlert(pageAlert, data.error || "Failed to delete user.", "danger");
-                    return;
-                }
-
-                window.location.reload();
-            } catch (error) {
-                console.error(error);
-                showAlert(pageAlert, "Failed to delete user.", "danger");
-            }
+            window.location.reload();
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to delete user.", "danger");
         }
     });
 
@@ -221,84 +320,17 @@
         }
     });
 
-    syncPasswordField();
-
-    const sortableHeaders = Array.from(
-        document.querySelectorAll("#users-table thead th.users-sortable"),
-    );
-    let sortState = { key: "loginActive", direction: "desc" };
-
-    function sortValue(row, key) {
-        if (key === "loginActive") {
-            return Number(row.dataset.loginActive || 0);
-        }
-        if (key === "hourlyRate") {
-            const rate = row.dataset.hourlyRate;
-            return rate === "" || rate == null ? Number.NEGATIVE_INFINITY : Number(rate);
-        }
-        if (key === "lastLogin") {
-            return String(row.dataset.lastLogin || "");
-        }
-        return String(row.dataset[key] || "").toLowerCase();
-    }
-
-    function compareRows(left, right, key, direction) {
-        const leftValue = sortValue(left, key);
-        const rightValue = sortValue(right, key);
-        let result = 0;
-        if (typeof leftValue === "number" && typeof rightValue === "number") {
-            result = leftValue - rightValue;
-        } else {
-            result = String(leftValue).localeCompare(String(rightValue), undefined, {
-                numeric: true,
-                sensitivity: "base",
-            });
-        }
-        return direction === "asc" ? result : -result;
-    }
-
-    function applySort() {
-        if (!tableBody || !sortState.key) return;
-        const rows = Array.from(tableBody.querySelectorAll("tr[data-id]"));
-        rows.sort((left, right) => compareRows(left, right, sortState.key, sortState.direction));
-        for (const row of rows) {
-            tableBody.appendChild(row);
-        }
-        for (const header of sortableHeaders) {
-            if (header.dataset.sortKey === sortState.key) {
-                header.setAttribute(
-                    "aria-sort",
-                    sortState.direction === "asc" ? "ascending" : "descending",
-                );
-            } else {
-                header.setAttribute("aria-sort", "none");
-            }
-        }
-    }
-
-    for (const header of sortableHeaders) {
-        header.addEventListener("click", () => {
-            const key = header.dataset.sortKey;
-            if (!key) return;
-            if (sortState.key === key) {
-                sortState.direction = sortState.direction === "asc" ? "desc" : "asc";
-            } else {
-                sortState = {
-                    key,
-                    direction:
-                        key === "hourlyRate" || key === "loginActive" || key === "lastLogin"
-                            ? "desc"
-                            : "asc",
-                };
-            }
-            applySort();
-        });
-    }
-
-    bindClientSearch({
-        input: "#users-search",
-        rows: "#users-table tbody tr",
-        emptyElement: "#users-empty",
-        tableWrap: "#users-table-wrap",
+    searchInput?.addEventListener("input", applyFilters);
+    statusFilter?.addEventListener("change", applyFilters);
+    methodFilter?.addEventListener("change", applyFilters);
+    clearFiltersButton?.addEventListener("click", () => {
+        if (searchInput) searchInput.value = "";
+        if (statusFilter) statusFilter.value = "active";
+        if (methodFilter) methodFilter.value = "";
+        applyFilters();
     });
+
+    syncPasswordField();
+    restoreFilters();
+    applyFilters();
 })();

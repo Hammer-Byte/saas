@@ -20,6 +20,7 @@ import consultationSlots from "./apps/consultation_slots.js";
 import consultationBookings from "./apps/consultation_bookings.js";
 import consultationSettings from "./apps/consultation_settings.js";
 import { publicConsultation } from "./apps/consultation_public.js";
+import whatsapp from "./apps/whatsapp.js";
 import authentication from "./apps/authentication.js";
 import userAuthenticationTokens from "./apps/user_authentication_tokens.js";
 import customers from "./apps/customers.js";
@@ -134,6 +135,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/consultation-slots", consultationSlots)
             .group("/consultation-bookings", consultationBookings)
             .group("/consultation-settings", consultationSettings)
+            .group("/whatsapp", whatsapp)
             .group("/tasks", tasks)
             .group("/task-comments", taskComments)
             .group("/entity-comments", entityComments)
