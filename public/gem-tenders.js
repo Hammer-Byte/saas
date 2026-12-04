@@ -35,7 +35,6 @@
     const assigneeUnassignedWrap = document.getElementById(
         "gem-filter-assignee-unassigned-wrap",
     );
-    const sortSelect = document.getElementById("gem-filter-sort");
     const multiFilters = [
         statusCategoryFilter,
         categoryFilter,
@@ -443,7 +442,7 @@
             from: normalizeDateInput(fromInput?.value || "", pageFrom),
             to: normalizeDateInput(toInput?.value || "", pageTo),
             assignmentMode,
-            sort: normalizeSort(sortSelect?.value),
+            sort: normalizeSort(appliedFilters.sort),
             categories: selectedMultiValues(categoryFilter),
             statusCategories,
             pipelineStages:
@@ -476,8 +475,6 @@
             filters.statusCategories,
             assignmentMode,
         );
-        const sort = normalizeSort(filters.sort);
-        if (sortSelect) sortSelect.value = sort;
         syncAssignmentModeUi(assignmentMode);
         setSelectedMultiValues(statusCategoryFilter, statusCategories);
         syncStatusDependentFilters(statusCategories, assignmentMode);
@@ -1079,16 +1076,13 @@
         }
     }
 
-    function syncSortSelectFromState() {
+    function syncStoredSortFromState() {
         if (sortState.key !== "endAt") return;
-        const sort = sortFilterFromState(sortState);
-        if (sortSelect) sortSelect.value = sort;
-        if (appliedFilters) appliedFilters.sort = sort;
+        if (appliedFilters) appliedFilters.sort = sortFilterFromState(sortState);
     }
 
     function applySortFromFilter(sort, { persist = true } = {}) {
         sortState = sortStateFromFilter(sort);
-        if (sortSelect) sortSelect.value = normalizeSort(sort);
         if (appliedFilters) appliedFilters.sort = normalizeSort(sort);
         applySort();
         syncBulkBar();
@@ -1102,7 +1096,7 @@
         } else {
             sortState = { key, direction: "asc" };
         }
-        syncSortSelectFromState();
+        syncStoredSortFromState();
         applySort();
         syncBulkBar();
         if (sortState.key === "endAt") writeStoredFilters(appliedFilters);
@@ -1888,10 +1882,6 @@
             void commitFilters();
         });
     }
-
-    sortSelect?.addEventListener("change", () => {
-        applySortFromFilter(sortSelect.value);
-    });
 
     appliedFilters = normalizeStoredFilters({
         ...emptyFilters(),

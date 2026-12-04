@@ -823,13 +823,6 @@
         </div>
 
         <div class="card border-0 shadow-sm gem-tenders-list-card position-relative">
-            <div class="d-flex justify-content-end align-items-center gap-2 px-3 pt-3 gem-tenders-list-toolbar">
-                <label for="gem-filter-sort" class="form-label mb-0 small text-secondary">Sort</label>
-                <select class="form-select form-select-sm gem-tenders-list-sort" id="gem-filter-sort" style="width: auto; min-width: 11rem;">
-                    <option value="end_date_asc">End date ascending</option>
-                    <option value="end_date_desc">End date descending</option>
-                </select>
-            </div>
             <div
                 id="gem-tenders-loading"
                 class="gem-tenders-loading <%= !tenders || !tenders.length ? 'd-none' : '' %>"
