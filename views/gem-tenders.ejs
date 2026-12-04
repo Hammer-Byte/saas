@@ -465,20 +465,20 @@
                             </div>
                         </div>
 
-                        <div class="mb-3" id="gem-filter-assignment-mode" role="radiogroup" aria-label="Assignment mode">
-                            <span class="form-label d-block">Assignment</span>
+                        <div class="mb-3" id="gem-filter-assignment-mode" role="radiogroup" aria-label="Touch mode">
+                            <span class="form-label d-block">Touch</span>
                             <div class="d-flex flex-wrap gap-3">
                                 <div class="form-check">
                                     <input
                                         class="form-check-input"
                                         type="radio"
                                         name="gem-assignment-mode"
-                                        id="gem-assignment-mode-unassigned"
-                                        value="unassigned"
+                                        id="gem-assignment-mode-untouched"
+                                        value="untouched"
                                         checked
                                     />
-                                    <label class="form-check-label" for="gem-assignment-mode-unassigned">
-                                        Unassigned
+                                    <label class="form-check-label" for="gem-assignment-mode-untouched">
+                                        Untouched
                                     </label>
                                 </div>
                                 <div class="form-check">
@@ -486,23 +486,15 @@
                                         class="form-check-input"
                                         type="radio"
                                         name="gem-assignment-mode"
-                                        id="gem-assignment-mode-assigned"
-                                        value="assigned"
+                                        id="gem-assignment-mode-touched"
+                                        value="touched"
                                     />
-                                    <label class="form-check-label" for="gem-assignment-mode-assigned">
-                                        Assigned
+                                    <label class="form-check-label" for="gem-assignment-mode-touched">
+                                        Touched
                                     </label>
                                 </div>
                             </div>
-                            <div class="form-text">Changes require an assignee. Unassigned lists tenders with no owner yet.</div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="gem-filter-sort" class="form-label">Sort</label>
-                            <select class="form-select form-select-sm" id="gem-filter-sort">
-                                <option value="end_date_asc">End date ascending</option>
-                                <option value="end_date_desc">End date descending</option>
-                            </select>
+                            <div class="form-text">Touched tenders have an assignee. Untouched lists tenders with no owner yet.</div>
                         </div>
 
                         <div class="row g-2 mb-3">
@@ -527,17 +519,18 @@
                                     <div class="dropdown-menu p-2 shadow">
                                         <%
                                             const statusCategoryOptions = [
-                                                ["out_of_scope", "Out of scope"],
-                                                ["ineligible", "Not eligible"],
-                                                ["eligible", "Eligible"],
-                                                ["requires_review", "Requires review"],
-                                                ["filed", "Filed"],
-                                                ["unattended", "Unattended"],
-                                                ["missed", "Missed"],
+                                                ["unassigned", "Unassigned", "untouched"],
+                                                ["unattended", "Unattended", "both"],
+                                                ["out_of_scope", "Out of scope", "touched"],
+                                                ["ineligible", "Not eligible", "touched"],
+                                                ["eligible", "Eligible", "touched"],
+                                                ["requires_review", "Requires review", "touched"],
+                                                ["filed", "Filed", "touched"],
+                                                ["missed", "Missed", "touched"],
                                             ];
                                             statusCategoryOptions.forEach(function (item) {
                                         %>
-                                            <div class="form-check">
+                                            <div class="form-check" data-status-mode="<%= item[2] %>">
                                                 <input
                                                     class="form-check-input gem-multi-filter-option"
                                                     type="checkbox"
@@ -830,6 +823,13 @@
         </div>
 
         <div class="card border-0 shadow-sm gem-tenders-list-card position-relative">
+            <div class="d-flex justify-content-end align-items-center gap-2 px-3 pt-3 gem-tenders-list-toolbar">
+                <label for="gem-filter-sort" class="form-label mb-0 small text-secondary">Sort</label>
+                <select class="form-select form-select-sm gem-tenders-list-sort" id="gem-filter-sort" style="width: auto; min-width: 11rem;">
+                    <option value="end_date_asc">End date ascending</option>
+                    <option value="end_date_desc">End date descending</option>
+                </select>
+            </div>
             <div
                 id="gem-tenders-loading"
                 class="gem-tenders-loading <%= !tenders || !tenders.length ? 'd-none' : '' %>"

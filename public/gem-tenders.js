@@ -1,6 +1,6 @@
 (() => {
     // Bumped when a filter default changes so old saved filters don't override it.
-    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v10";
+    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v11";
     const COLUMNS_STORAGE_KEY = "gem-tenders-columns";
     const ALWAYS_VISIBLE_COLUMNS = new Set(["select", "tenderId"]);
     const DEFAULT_VISIBLE_COLUMNS = [
@@ -43,7 +43,7 @@
         assigneeFilter,
     ].filter(Boolean);
     const quantityUptoFilter = document.getElementById("gem-filter-quantity-upto");
-    const STATUS_CATEGORY_VALUES = new Set([
+    const TOUCHED_STATUS_VALUES = new Set([
         "out_of_scope",
         "ineligible",
         "eligible",
@@ -51,6 +51,11 @@
         "filed",
         "unattended",
         "missed",
+    ]);
+    const UNTOUCHED_STATUS_VALUES = new Set(["unassigned", "unattended"]);
+    const STATUS_CATEGORY_VALUES = new Set([
+        ...TOUCHED_STATUS_VALUES,
+        ...UNTOUCHED_STATUS_VALUES,
     ]);
     const HIDDEN_STATUS_CATEGORIES = new Set([
         "out_of_scope",
@@ -66,7 +71,7 @@
         "preparing_docs",
         "documents_ready",
     ]);
-    const ASSIGNED_QUICK_VIEWS = new Set([
+    const TOUCHED_QUICK_VIEWS = new Set([
         "requires_review",
         "in_progress",
         "filed",
@@ -85,7 +90,8 @@
     }
 
     function normalizeAssignmentMode(raw) {
-        return raw === "assigned" ? "assigned" : "unassigned";
+        if (raw === "touched" || raw === "assigned" || raw === "processed") return "touched";
+        return "untouched";
     }
 
     function normalizeSort(raw) {
@@ -116,10 +122,17 @@
         return fallbackToCurrentUser ? defaultAssignedAssignees() : [];
     }
 
-    function normalizeStatusCategories(values) {
+    function statusValuesForMode(mode) {
+        return normalizeAssignmentMode(mode) === "touched"
+            ? TOUCHED_STATUS_VALUES
+            : UNTOUCHED_STATUS_VALUES;
+    }
+
+    function normalizeStatusCategories(values, assignmentMode) {
+        const allowed = statusValuesForMode(assignmentMode);
         return (Array.isArray(values) ? values : [])
             .map((value) => String(value || "").trim())
-            .filter((value) => STATUS_CATEGORY_VALUES.has(value));
+            .filter((value) => allowed.has(value));
     }
 
     function statusCategoriesNeedPipeline(statusCategories) {
@@ -127,13 +140,28 @@
         return statusCategories.includes("eligible");
     }
 
+    function syncStatusOptionVisibility(assignmentMode) {
+        const mode = normalizeAssignmentMode(assignmentMode);
+        const options = statusCategoryFilter?.querySelectorAll("[data-status-mode]") || [];
+        for (const option of options) {
+            const visibility = option.dataset.statusMode || "touched";
+            const visible = visibility === "both" || visibility === mode;
+            option.classList.toggle("d-none", !visible);
+            if (!visible) {
+                const input = option.querySelector(".gem-multi-filter-option");
+                if (input) input.checked = false;
+            }
+        }
+        updateMultiFilterLabel(statusCategoryFilter);
+    }
+
     function syncStatusDependentFilters(statusCategories, assignmentMode) {
         const mode = normalizeAssignmentMode(
             assignmentMode ??
                 assignmentModeRadios.find((radio) => radio.checked)?.value ??
-                "unassigned",
+                "untouched",
         );
-        if (mode !== "assigned") {
+        if (mode !== "touched") {
             pipelineStageWrap?.classList.add("d-none");
             assigneeFilterWrap?.classList.add("d-none");
             setSelectedMultiValues(pipelineStageFilter, []);
@@ -143,8 +171,8 @@
 
         const selected =
             statusCategories != null
-                ? normalizeStatusCategories(statusCategories)
-                : selectedMultiValues(statusCategoryFilter);
+                ? normalizeStatusCategories(statusCategories, mode)
+                : normalizeStatusCategories(selectedMultiValues(statusCategoryFilter), mode);
 
         const showPipeline = statusCategoriesNeedPipeline(selected);
         pipelineStageWrap?.classList.toggle("d-none", !showPipeline);
@@ -157,24 +185,34 @@
 
     function syncAssignmentModeUi(assignmentMode, { defaultAssignee = false } = {}) {
         const mode = normalizeAssignmentMode(assignmentMode);
-        const assigned = mode === "assigned";
+        const touched = mode === "touched";
         for (const radio of assignmentModeRadios) {
             radio.checked = radio.value === mode;
         }
         statusCategoryWrap?.classList.remove("d-none");
-        lockedFilterWrap?.classList.toggle("d-none", !assigned);
-        assigneeUnassignedWrap?.classList.toggle("d-none", assigned);
-        if (!assigned) {
+        lockedFilterWrap?.classList.toggle("d-none", !touched);
+        assigneeUnassignedWrap?.classList.toggle("d-none", touched);
+        syncStatusOptionVisibility(mode);
+        if (!touched) {
+            const kept = normalizeStatusCategories(
+                selectedMultiValues(statusCategoryFilter),
+                mode,
+            );
+            setSelectedMultiValues(statusCategoryFilter, kept);
             setSelectedMultiValues(pipelineStageFilter, []);
             setSelectedMultiValues(assigneeFilter, []);
             if (lockedFilter) lockedFilter.value = "";
             pipelineStageWrap?.classList.add("d-none");
             assigneeFilterWrap?.classList.add("d-none");
-            updateMultiFilterLabel(statusCategoryFilter);
             return;
         }
         const unassignedInput = document.getElementById("gem-filter-assignee-unassigned");
         if (unassignedInput?.checked) unassignedInput.checked = false;
+        const kept = normalizeStatusCategories(
+            selectedMultiValues(statusCategoryFilter),
+            mode,
+        );
+        setSelectedMultiValues(statusCategoryFilter, kept);
         if (
             defaultAssignee &&
             currentUserId > 0 &&
@@ -268,7 +306,7 @@
         return {
             from: from || "",
             to: to || "",
-            assignmentMode: "unassigned",
+            assignmentMode: "untouched",
             sort: "end_date_asc",
             categories: [],
             statusCategories: [],
@@ -399,6 +437,7 @@
         );
         const statusCategories = normalizeStatusCategories(
             selectedMultiValues(statusCategoryFilter),
+            assignmentMode,
         );
         return {
             from: normalizeDateInput(fromInput?.value || "", pageFrom),
@@ -408,19 +447,19 @@
             categories: selectedMultiValues(categoryFilter),
             statusCategories,
             pipelineStages:
-                assignmentMode === "assigned" && statusCategoriesNeedPipeline(statusCategories)
+                assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
                     ? selectedMultiValues(pipelineStageFilter).filter((stage) =>
                           WORKABLE_PIPELINE_STAGES.has(stage),
                       )
                     : [],
             assignees:
-                assignmentMode === "assigned"
+                assignmentMode === "touched"
                     ? normalizeAssignedAssignees(selectedMultiValues(assigneeFilter))
                     : [],
             search: String(searchInput?.value || "").trim(),
             quantityUpto: normalizePositiveNumber(quantityUptoFilter?.value),
             locked:
-                assignmentMode === "assigned"
+                assignmentMode === "touched"
                     ? normalizeLockedFilter(String(lockedFilter?.value || ""))
                     : "",
             view: QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all",
@@ -433,7 +472,10 @@
         if (fromInput && filters.from) fromInput.value = filters.from;
         if (toInput && filters.to) toInput.value = filters.to;
         const assignmentMode = normalizeAssignmentMode(filters.assignmentMode);
-        const statusCategories = normalizeStatusCategories(filters.statusCategories);
+        const statusCategories = normalizeStatusCategories(
+            filters.statusCategories,
+            assignmentMode,
+        );
         const sort = normalizeSort(filters.sort);
         if (sortSelect) sortSelect.value = sort;
         syncAssignmentModeUi(assignmentMode);
@@ -442,13 +484,13 @@
         setSelectedMultiValues(categoryFilter, filters.categories || []);
         setSelectedMultiValues(
             pipelineStageFilter,
-            assignmentMode === "assigned" && statusCategoriesNeedPipeline(statusCategories)
+            assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
                 ? filters.pipelineStages || []
                 : [],
         );
         setSelectedMultiValues(
             assigneeFilter,
-            assignmentMode === "assigned"
+            assignmentMode === "touched"
                 ? normalizeAssignedAssignees(filters.assignees || [])
                 : [],
         );
@@ -458,7 +500,7 @@
         }
         if (lockedFilter) {
             lockedFilter.value =
-                assignmentMode === "assigned" ? normalizeLockedFilter(filters.locked) : "";
+                assignmentMode === "touched" ? normalizeLockedFilter(filters.locked) : "";
         }
         const columns =
             filters.columns && typeof filters.columns === "object" ? filters.columns : {};
@@ -1398,15 +1440,15 @@
 
     function setQuickView(view) {
         const nextView = QUICK_VIEWS.has(view) ? view : "all";
-        if (ASSIGNED_QUICK_VIEWS.has(nextView) && appliedFilters.assignmentMode !== "assigned") {
+        if (TOUCHED_QUICK_VIEWS.has(nextView) && appliedFilters.assignmentMode !== "touched") {
             appliedFilters = {
                 ...appliedFilters,
-                assignmentMode: "assigned",
+                assignmentMode: "touched",
                 assignees: defaultAssignedAssignees(),
                 view: nextView,
             };
             writeFiltersToDom(appliedFilters);
-            syncAssignmentModeUi("assigned", { defaultAssignee: true });
+            syncAssignmentModeUi("touched", { defaultAssignee: true });
             syncViewInUrl(nextView);
             writeStoredFilters(appliedFilters);
             void commitFilters();
@@ -1442,19 +1484,20 @@
         const assignmentMode = normalizeAssignmentMode(appliedFilters.assignmentMode);
         const statusCategories = normalizeStatusCategories(
             appliedFilters.statusCategories,
+            assignmentMode,
         );
         const multiChipSpecs = [
             [statusCategoryFilter, statusCategories],
             [categoryFilter, appliedFilters.categories],
             [
                 pipelineStageFilter,
-                assignmentMode === "assigned" && statusCategoriesNeedPipeline(statusCategories)
+                assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
                     ? appliedFilters.pipelineStages
                     : [],
             ],
             [
                 assigneeFilter,
-                assignmentMode === "assigned" ? appliedFilters.assignees : [],
+                assignmentMode === "touched" ? appliedFilters.assignees : [],
             ],
         ];
         for (const [root, values] of multiChipSpecs) {
@@ -1496,7 +1539,7 @@
                 },
             });
         }
-        if (assignmentMode === "assigned" && appliedFilters.locked) {
+        if (assignmentMode === "touched" && appliedFilters.locked) {
             chips.push({
                 label: appliedFilters.locked === "locked" ? "Locked only" : "Not locked only",
                 clear: () => {
@@ -1572,19 +1615,20 @@
         const selectedCategories = (appliedFilters.categories || []).map(String);
         const selectedStatusCategories = normalizeStatusCategories(
             appliedFilters.statusCategories,
+            assignmentMode,
         );
         const selectedPipelineStages =
-            assignmentMode === "assigned"
+            assignmentMode === "touched"
                 ? (appliedFilters.pipelineStages || [])
                       .map(String)
                       .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage))
                 : [];
         const selectedAssignees =
-            assignmentMode === "assigned"
+            assignmentMode === "touched"
                 ? normalizeAssignedAssignees(appliedFilters.assignees || [])
                 : [];
         const lockedMode =
-            assignmentMode === "assigned" ? String(appliedFilters.locked || "") : "";
+            assignmentMode === "touched" ? String(appliedFilters.locked || "") : "";
         const view = QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all";
         const quantityUptoRaw = String(appliedFilters.quantityUpto ?? "").trim();
         const quantityUpto = quantityUptoRaw === "" ? null : Number(quantityUptoRaw);
@@ -1608,11 +1652,19 @@
         for (const row of rows) {
             const rowStage = String(row.dataset.stage || "unassigned");
             const rowStatusCategory = rowFilterCategory(row);
+            const untouchedStatusKey =
+                rowStage === "unattended"
+                    ? "unattended"
+                    : rowStage === "unassigned"
+                      ? "unassigned"
+                      : rowStage;
+            const statusMatchKey =
+                assignmentMode === "untouched" ? untouchedStatusKey : rowStatusCategory;
             const rowAssigneeId = String(row.dataset.assigneeUserId || "");
             const isAssignedRow = Boolean(rowAssigneeId);
 
             const matchesAssignment =
-                assignmentMode === "assigned" ? isAssignedRow : !isAssignedRow;
+                assignmentMode === "touched" ? isAssignedRow : !isAssignedRow;
 
             const rowCategoryId = String(row.dataset.tenderCategoryId || "");
             const matchesCategory =
@@ -1625,10 +1677,10 @@
             if (!selectedStatusCategories.length) {
                 matchesStatus = true;
             } else {
-                matchesStatus = selectedStatusCategories.includes(rowStatusCategory);
+                matchesStatus = selectedStatusCategories.includes(statusMatchKey);
             }
             if (
-                assignmentMode === "assigned" &&
+                assignmentMode === "touched" &&
                 matchesStatus &&
                 selectedPipelineStages.length &&
                 rowStatusCategory === "eligible"
@@ -1637,7 +1689,7 @@
             }
 
             const matchesAssignee =
-                assignmentMode !== "assigned" ||
+                assignmentMode !== "touched" ||
                 !selectedAssignees.length ||
                 selectedAssignees.includes(rowAssigneeId);
 
@@ -1677,18 +1729,18 @@
             // Hidden closed tenders appear when their status category is selected (or search mode).
             const isHiddenRow = row.dataset.hidden === "1";
             const hiddenStatusSelected =
-                HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory) &&
+                HIDDEN_STATUS_CATEGORIES.has(statusMatchKey) &&
                 (!selectedStatusCategories.length ||
-                    selectedStatusCategories.includes(rowStatusCategory));
+                    selectedStatusCategories.includes(statusMatchKey));
             const hiddenExplicitlySelected =
                 selectedStatusCategories.length > 0 &&
-                HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory) &&
-                selectedStatusCategories.includes(rowStatusCategory);
+                HIDDEN_STATUS_CATEGORIES.has(statusMatchKey) &&
+                selectedStatusCategories.includes(statusMatchKey);
             const hiddenAllowed =
                 !!searchMode ||
                 !isHiddenRow ||
-                (assignmentMode === "assigned" && hiddenStatusSelected) ||
-                (assignmentMode === "unassigned" && hiddenExplicitlySelected);
+                (assignmentMode === "touched" && hiddenStatusSelected) ||
+                (assignmentMode === "untouched" && hiddenExplicitlySelected);
             const showableIn = (key) =>
                 matchesBase &&
                 (hiddenAllowed || HIDDEN_VIEWS.has(key)) &&
@@ -1748,12 +1800,15 @@
         if (!filters || typeof filters !== "object") return emptyFilters();
         const assignmentMode = normalizeAssignmentMode(
             filters.assignmentMode ??
-                (filters.processMode === "processed" ? "assigned" : "unassigned"),
+                (filters.processMode === "processed" ? "touched" : "untouched"),
         );
         const categories = Array.isArray(filters.categories)
             ? filters.categories
             : [];
-        const statusCategories = normalizeStatusCategories(filters.statusCategories);
+        const statusCategories = normalizeStatusCategories(
+            filters.statusCategories,
+            assignmentMode,
+        );
         const pipelineStages = Array.isArray(filters.pipelineStages)
             ? filters.pipelineStages
             : [];
@@ -1779,19 +1834,19 @@
             categories: categories.map(String).filter(Boolean),
             statusCategories,
             pipelineStages:
-                assignmentMode === "assigned" && statusCategoriesNeedPipeline(statusCategories)
+                assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
                     ? pipelineStages
                           .map(String)
                           .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage))
                     : [],
             assignees:
-                assignmentMode === "assigned"
+                assignmentMode === "touched"
                     ? normalizeAssignedAssignees(assignees)
                     : [],
             search: String(filters.search || "").trim(),
             quantityUpto: normalizePositiveNumber(filters.quantityUpto),
             locked:
-                assignmentMode === "assigned" ? normalizeLockedFilter(filters.locked) : "",
+                assignmentMode === "touched" ? normalizeLockedFilter(filters.locked) : "",
             view: QUICK_VIEWS.has(filters.view) ? filters.view : "all",
             columns: normalizedColumns,
         };
@@ -1847,8 +1902,8 @@
     const urlView = new URL(window.location.href).searchParams.get("view");
     if (QUICK_VIEWS.has(urlView)) {
         appliedFilters.view = urlView;
-        if (ASSIGNED_QUICK_VIEWS.has(urlView)) {
-            appliedFilters.assignmentMode = "assigned";
+        if (TOUCHED_QUICK_VIEWS.has(urlView)) {
+            appliedFilters.assignmentMode = "touched";
             if (!normalizeAssignedAssignees(appliedFilters.assignees).length) {
                 appliedFilters.assignees = defaultAssignedAssignees();
             }
