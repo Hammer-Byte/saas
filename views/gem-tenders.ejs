@@ -465,36 +465,44 @@
                             </div>
                         </div>
 
-                        <div class="mb-3" id="gem-filter-process-mode" role="radiogroup" aria-label="Process mode">
-                            <span class="form-label d-block">Process</span>
+                        <div class="mb-3" id="gem-filter-assignment-mode" role="radiogroup" aria-label="Assignment mode">
+                            <span class="form-label d-block">Assignment</span>
                             <div class="d-flex flex-wrap gap-3">
                                 <div class="form-check">
                                     <input
                                         class="form-check-input"
                                         type="radio"
-                                        name="gem-process-mode"
-                                        id="gem-process-mode-unprocessed"
-                                        value="unprocessed"
+                                        name="gem-assignment-mode"
+                                        id="gem-assignment-mode-unassigned"
+                                        value="unassigned"
                                         checked
                                     />
-                                    <label class="form-check-label" for="gem-process-mode-unprocessed">
-                                        Unprocessed
+                                    <label class="form-check-label" for="gem-assignment-mode-unassigned">
+                                        Unassigned
                                     </label>
                                 </div>
                                 <div class="form-check">
                                     <input
                                         class="form-check-input"
                                         type="radio"
-                                        name="gem-process-mode"
-                                        id="gem-process-mode-processed"
-                                        value="processed"
+                                        name="gem-assignment-mode"
+                                        id="gem-assignment-mode-assigned"
+                                        value="assigned"
                                     />
-                                    <label class="form-check-label" for="gem-process-mode-processed">
-                                        Processed
+                                    <label class="form-check-label" for="gem-assignment-mode-assigned">
+                                        Assigned
                                     </label>
                                 </div>
                             </div>
-                            <div class="form-text">Unprocessed tenders have no eligibility decision yet.</div>
+                            <div class="form-text">Changes require an assignee. Unassigned lists tenders with no owner yet.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="gem-filter-sort" class="form-label">Sort</label>
+                            <select class="form-select form-select-sm" id="gem-filter-sort">
+                                <option value="end_date_asc">End date ascending</option>
+                                <option value="end_date_desc">End date descending</option>
+                            </select>
                         </div>
 
                         <div class="row g-2 mb-3">
@@ -600,7 +608,7 @@
                                         <span class="gem-multi-filter-label">All assignees</span>
                                     </button>
                                     <div class="dropdown-menu p-2 shadow">
-                                        <div class="form-check">
+                                        <div class="form-check" id="gem-filter-assignee-unassigned-wrap">
                                             <input
                                                 class="form-check-input gem-multi-filter-option"
                                                 type="checkbox"

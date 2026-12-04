@@ -194,6 +194,12 @@
     min-height: 0;
 }
 
+/* Slightly tighter table type to reduce horizontal overflow */
+.table,
+.hb-table-scroll .table {
+    font-size: 0.875rem;
+}
+
 .hb-table-sticky thead th {
     position: sticky;
     top: 0;
@@ -206,20 +212,33 @@
     width: min(24rem, 100vw);
 }
 
+.hb-filter-offcanvas .offcanvas-header {
+    flex-shrink: 0;
+}
+
+/* Simple sidebars: body itself scrolls (Bootstrap default restored) */
 .hb-filter-offcanvas .offcanvas-body {
-    display: flex;
-    flex-direction: column;
-    overflow: visible;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Structured sidebars (tabs + scroll region + footer): pin chrome, scroll inner region */
+.hb-filter-offcanvas .offcanvas-body.d-flex.flex-column {
+    overflow: hidden;
+}
+
+.hb-filter-offcanvas .offcanvas-body > .nav-tabs,
+.hb-filter-offcanvas .offcanvas-body > .border-top {
+    flex-shrink: 0;
 }
 
 .hb-filter-offcanvas .hb-filter-offcanvas-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-}
-
-.hb-filter-offcanvas .hb-multi-filter {
-    overflow: visible;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 /* Floating Popper menus (strategy: fixed on toggles) — avoid clipping inside the scroll region. */
@@ -238,6 +257,16 @@
 
 .hb-filter-offcanvas .hb-multi-filter .form-check {
     margin-bottom: 0.25rem;
+}
+
+/* Compact date range quick-select chips */
+.gem-date-quick-btn,
+.inquiries-date-quick-btn {
+    --bs-btn-padding-y: 0.1rem;
+    --bs-btn-padding-x: 0.4rem;
+    --bs-btn-font-size: 0.7rem;
+    --bs-btn-border-radius: 0.25rem;
+    line-height: 1.2;
 }
 
 /* Scrollable modals whose <form> wraps header/body/footer */
