@@ -13,6 +13,7 @@ import { getGemTenderById } from "../db/gem_tenders.js";
 import { getCurrentUser } from "./authentication.js";
 import {
     canOperateAssignedTender,
+    canUseGemTenders,
     logGemTenderActivity,
 } from "./gem_tenders.js";
 
@@ -56,6 +57,10 @@ export async function addGemTenderComment({ body, cookie, set }) {
     if (!currentUser?.id) {
         set.status = 401;
         return { error: "Unauthorized" };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
     }
 
     const gemTender = await getGemTenderById({
@@ -154,6 +159,10 @@ export async function updateGemTenderComment({ params, body, cookie, set }) {
         set.status = 401;
         return { error: "Unauthorized" };
     }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
+    }
 
     const existingComment = await getGemTenderCommentById({ id: params.id });
     if (!existingComment) {
@@ -210,6 +219,10 @@ export async function deleteGemTenderComment({ params, cookie, set }) {
     if (!currentUser?.id) {
         set.status = 401;
         return { error: "Unauthorized" };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
     }
 
     const existingComment = await getGemTenderCommentById({ id: params.id });

@@ -8,19 +8,22 @@ const ACTION_TYPES = [
     { key: "assignment", label: "Assignments", color: "#6c757d" },
     { key: "category", label: "Category changes", color: "#0dcaf0" },
     { key: "eligible", label: "Marked eligible", color: "#198754" },
+    { key: "requires_review", label: "Requires review", color: "#6f42c1" },
     { key: "ineligible", label: "Not eligible", color: "#d63384" },
     { key: "out_of_scope", label: "Out of scope", color: "#b02a37" },
     { key: "stage", label: "Stage moves", color: "#6610f2" },
     { key: "filed", label: "Filed", color: "#212529" },
+    { key: "document", label: "Documents", color: "#20c997" },
     { key: "quote", label: "Quotes", color: "#fd7e14" },
     { key: "comment", label: "Comments", color: "#0d6efd" },
-    { key: "lock", label: "Unlock / lock again", color: "#ffc107" },
+    { key: "lock", label: "Locks / unlocks", color: "#ffc107" },
 ];
 const ACTION_KEYS = ACTION_TYPES.map((type) => type.key);
 const ACTION_LABELS = Object.fromEntries(ACTION_TYPES.map((type) => [type.key, type.label]));
 
 const ELIGIBILITY_ACTIONS = {
     Eligible: "eligible",
+    "Requires review": "requires_review",
     "Not eligible": "ineligible",
     "Out of scope": "out_of_scope",
 };
@@ -57,7 +60,7 @@ function classifyActivity(text) {
     if (/^Assigned tender to self\b/.test(activity) || /^Changed assignee from /.test(activity)) {
         return "assignment";
     }
-    if (/^Changed category from /.test(activity)) {
+    if (/^Changed category( group)? from /.test(activity)) {
         return "category";
     }
     const eligibility = activity.match(/^Changed eligibility from .+ to (.+)$/);
@@ -73,13 +76,27 @@ function classifyActivity(text) {
         if (fromLabel === NO_STAGE_LABEL) return null;
         return WORK_STAGE_LABELS.has(toLabel) ? "stage" : null;
     }
+    if (
+        /^Uploaded \d+ filing documents\b/.test(activity) ||
+        /^Uploaded document:/.test(activity)
+    ) {
+        return "document";
+    }
     if (/^(Added|Updated|Cleared) quote\b/.test(activity)) {
         return "quote";
     }
-    if (/^(Added|Updated) comment\b/.test(activity)) {
+    if (
+        /^(Added|Updated) comment\b/.test(activity) ||
+        /^Deleted comment\b/.test(activity) ||
+        activity === "Deleted a comment"
+    ) {
         return "comment";
     }
-    if (activity === "Unlocked tender" || /^Locked tender again:/.test(activity)) {
+    if (
+        activity === "Unlocked tender" ||
+        /^Locked tender again:/.test(activity) ||
+        /^Locked tender:/.test(activity)
+    ) {
         return "lock";
     }
     return null;
@@ -151,6 +168,7 @@ export async function buildGemTenderReport({ from, to }) {
         actions: 0,
         tenders_touched: 0,
         eligible: 0,
+        requires_review: 0,
         filed: 0,
         missed: 0,
         unattended: 0,
@@ -170,6 +188,7 @@ export async function buildGemTenderReport({ from, to }) {
         tendersTouched.add(gemTenderId);
         totals.actions += 1;
         if (actionKey === "eligible") totals.eligible += 1;
+        if (actionKey === "requires_review") totals.requires_review += 1;
         if (actionKey === "filed") totals.filed += 1;
 
         const index = dateIndex.get(createdOn.slice(0, 10));

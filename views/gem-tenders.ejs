@@ -1276,7 +1276,7 @@
                 </div>
                 <div class="modal-body">
                     <p class="text-secondary small">
-                        Enter one GeM category name or Bid/RA number per line. Matching tenders will be scanned and added. No category is assigned automatically — set it on the tender detail page if needed.
+                        Enter one free-text search or Bid number per line. Each line is searched on GeM All Bids; matching tenders are scanned and added. No category is assigned automatically — set it on the tender detail page if needed.
                     </p>
                     <div class="mb-3">
                         <label for="gem-add-tender-query" class="form-label">Search texts</label>
@@ -1284,24 +1284,12 @@
                             class="form-control"
                             id="gem-add-tender-query"
                             rows="6"
-                            placeholder="Custom Bid for Services&#10;GEM/2024/B/1234567&#10;Desktop Computers"
+                            placeholder="GEM/2024/B/1234567&#10;laptop&#10;network switch"
                             required
                             autocomplete="off"
                         ></textarea>
-                        <div class="form-text">One category or Bid/RA number per line. Max 50 lines.</div>
+                        <div class="form-text">One search text or Bid number per line. Max 50 lines.</div>
                     </div>
-                    <% if (super_admin) { %>
-                        <div class="form-check">
-                            <input
-                                type="checkbox"
-                                class="form-check-input"
-                                id="gem-add-tender-exact-search"
-                            />
-                            <label class="form-check-label" for="gem-add-tender-exact-search">
-                                Exact category
-                            </label>
-                        </div>
-                    <% } %>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

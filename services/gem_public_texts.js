@@ -1,10 +1,9 @@
-import { AUTHORITIES } from "../constants.js";
 import {
     getGemPublicTexts,
     upsertGemPublicTexts,
 } from "../db/gem_public_texts.js";
-import { hasAuthority } from "../libs/app_page.js";
 import { getCurrentUser } from "./authentication.js";
+import { canUseGemTenders } from "./gem_tenders.js";
 
 const MAX_TEXT_CHARS = 100000;
 
@@ -51,7 +50,7 @@ async function requireGemTendersPageUser({ cookie, set }) {
         set.status = 401;
         return null;
     }
-    if (!hasAuthority(currentUser.authorities, AUTHORITIES.USE_PAGE_GEM_TENDERS)) {
+    if (!canUseGemTenders(currentUser)) {
         set.status = 403;
         return null;
     }

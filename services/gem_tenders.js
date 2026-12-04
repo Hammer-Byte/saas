@@ -34,6 +34,30 @@ import {
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
 import { getCurrentUser } from "./authentication.js";
 
+/** Super admin or users with the GEM Tenders page authority. */
+export function canUseGemTenders(currentUser) {
+    if (!currentUser?.id) {
+        return false;
+    }
+    if (currentUser.super_admin) {
+        return true;
+    }
+    return hasAuthority(currentUser.authorities, AUTHORITIES.USE_PAGE_GEM_TENDERS);
+}
+
+async function requireGemTendersUser({ cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized", currentUser: null };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority", currentUser: null };
+    }
+    return { error: null, currentUser };
+}
+
 const STAGE_VALUES = new Set(Object.values(GEM_TENDER_STAGES));
 
 /** Filed is only reachable through the filing endpoint (documents required). */
@@ -279,10 +303,9 @@ export async function logActivities({ gem_tender_id, user_id, activities }) {
 }
 
 export async function listGemTenders({ query, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized" };
+    const auth = await requireGemTendersUser({ cookie, set });
+    if (auth.error) {
+        return { error: auth.error };
     }
 
     const from = String(query?.from || "");
@@ -299,10 +322,9 @@ export async function listGemTenders({ query, cookie, set }) {
 }
 
 export async function searchGemTenderList({ query, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized" };
+    const auth = await requireGemTendersUser({ cookie, set });
+    if (auth.error) {
+        return { error: auth.error };
     }
 
     const tenders = await searchGemTenders({ search: query?.q });
@@ -311,11 +333,11 @@ export async function searchGemTenderList({ query, cookie, set }) {
 }
 
 export async function updateGemTender({ params, body, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized" };
+    const auth = await requireGemTendersUser({ cookie, set });
+    if (auth.error) {
+        return { error: auth.error };
     }
+    const currentUser = auth.currentUser;
 
     const gemTender = await getGemTenderById({ id: params.id });
     if (!gemTender) {
@@ -716,11 +738,11 @@ function bulkWorkBlocker(currentUser, tender) {
 
 /** Auth + comment + ids shared by every bulk endpoint; `response` is set when the request must stop. */
 async function startBulk({ body, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { response: { error: "Unauthorized" } };
+    const auth = await requireGemTendersUser({ cookie, set });
+    if (auth.error) {
+        return { response: { error: auth.error } };
     }
+    const currentUser = auth.currentUser;
     const comment = asText(body?.comment).trim();
     if (!comment) {
         set.status = 400;
@@ -1057,20 +1079,16 @@ export async function bulkSetGemTenderLock({ body, cookie, set }) {
 }
 
 /**
- * One-off GeM search from the tenders list (Add tender).
- * Does not assign a category group; set group later on the tender detail page.
+ * One-off GeM free-text search from the tenders list (Add tender).
+ * Each line is searched on All Bids (Contains). Bid numbers still use advance-search by bid.
+ * Does not assign a category; set it on the tender detail page if needed.
  */
 export async function startGemAdhocTenderScan({ body, cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized", processing: false };
+    const auth = await requireGemTendersUser({ cookie, set });
+    if (auth.error) {
+        return { error: auth.error, processing: false };
     }
-
-    if (!hasAuthority(currentUser.authorities, AUTHORITIES.USE_PAGE_GEM_TENDERS)) {
-        set.status = 403;
-        return { error: "Missing authority", processing: false };
-    }
+    const currentUser = auth.currentUser;
 
     const rawQueries = Array.isArray(body?.queries)
         ? body.queries
@@ -1094,12 +1112,10 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         return { error: "At least one search text is required", processing: false };
     }
 
-    const exact_search = !!currentUser.super_admin && !!body?.exact_search;
-
     const keywords = queries.map((keyword) => ({
         keyword,
-        exact_search,
-        search_mode: "advance_search",
+        exact_search: false,
+        search_mode: "all_bids",
     }));
 
     const runId = await createGemTenderScanRun({
@@ -1112,11 +1128,9 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         return { error: "Failed to create scan run", processing: false };
     }
 
-    const job = await enqueueGemScanJob({
+    const job = enqueueGemScanJob({
         runId,
         keywords,
-        createdBy: currentUser.id,
-        title: `GeM adhoc scan (${keywords.length})`,
     });
     if (!job) {
         set.status = 400;

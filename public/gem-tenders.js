@@ -471,7 +471,6 @@
 
     const addTenderForm = document.getElementById("gem-add-tender-form");
     const addTenderQuery = document.getElementById("gem-add-tender-query");
-    const addTenderExact = document.getElementById("gem-add-tender-exact-search");
     const addTenderSubmit = document.getElementById("gem-add-tender-submit-btn");
     const addTenderAlert = document.getElementById("gem-add-tender-alert");
     const addTenderModalEl = document.getElementById("gem-add-tender-modal");
@@ -512,10 +511,7 @@
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    queries,
-                    exact_search: !!addTenderExact?.checked,
-                }),
+                body: JSON.stringify({ queries }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {

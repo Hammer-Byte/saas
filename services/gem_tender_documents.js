@@ -17,6 +17,7 @@ import {
 } from "../db/gem_tender_documents.js";
 import { getCurrentUser } from "./authentication.js";
 import {
+    canUseGemTenders,
     canWorkOnEligibleTender,
     knownStageOrNull,
     logActivities,
@@ -94,6 +95,10 @@ export async function addGemTenderDocument({ body, cookie, set }) {
         set.status = 401;
         return { error: "Unauthorized" };
     }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
+    }
 
     const tenderId = Number(body?.gem_tender_id || 0);
     if (!(tenderId >= 1)) {
@@ -137,6 +142,11 @@ export async function addGemTenderDocument({ body, cookie, set }) {
         }
 
         const document = await getGemTenderDocumentById({ id: saved.id });
+        await logActivities({
+            gem_tender_id: tender.id,
+            user_id: currentUser.id,
+            activities: [`Uploaded document: "${displayName}"`],
+        });
         set.status = 201;
         return { message: "Document uploaded", document };
     } catch (error) {
@@ -155,6 +165,10 @@ export async function fileGemTender({ params, body, cookie, set }) {
     if (!currentUser?.id) {
         set.status = 401;
         return { error: "Unauthorized" };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
     }
 
     const tender = await getGemTenderById({ id: params.id });
@@ -245,6 +259,10 @@ export async function deleteGemTenderDocument({ params, cookie, set }) {
     if (!currentUser?.id) {
         set.status = 401;
         return { error: "Unauthorized" };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
     }
 
     const document = await getGemTenderDocumentById({ id: params.id });

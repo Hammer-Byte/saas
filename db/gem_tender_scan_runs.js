@@ -72,7 +72,7 @@ export async function recoverStaleGemTenderScanRuns({ finished_on }) {
                 status = 'failed',
                 error_message = ${message},
                 finished_on = ${finished_on}
-            WHERE status = 'running'
+            WHERE status IN ('queued', 'running')
         `,
     ).catch((error) => {
         logger.error(`recoverStaleGemTenderScanRuns: ${error}`);

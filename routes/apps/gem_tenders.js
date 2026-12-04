@@ -138,11 +138,10 @@ export default function (app) {
                         maxItems: 50,
                     }),
                 ),
-                exact_search: t.Optional(t.Boolean()),
             }),
             detail: {
                 tags: ["GEM Tenders"],
-                summary: "Scan GeM for one or more one-off search queries and store matching tenders",
+                summary: "Free-text All Bids search for one or more queries and store matching tenders",
             },
         })
         .post("/:id/file", fileGemTender, {

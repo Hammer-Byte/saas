@@ -44,7 +44,7 @@
                                     <tr>
                                         <td><%= run.id %></td>
                                         <td><%= (GEM_TENDER_SCAN_TYPE_LABELS || {})[run.scan_type] || run.scan_type || "—" %></td>
-                                        <td><%= run.status %></td>
+                                        <td><%= (GEM_TENDER_SCAN_STATUS_LABELS || {})[run.status] || run.status || "—" %></td>
                                         <td><%= run.created_by_name || run.created_by_email || "—" %></td>
                                         <td><%= Number(run.keyword_count || 0) %></td>
                                         <td><%= Number(run.tender_count || 0) %></td>

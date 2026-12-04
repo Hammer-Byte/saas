@@ -187,6 +187,20 @@ export const GEM_TENDER_SCAN_TYPE_LABELS = {
     [GEM_TENDER_SCAN_TYPES.ADHOC]: "Add tender",
 };
 
+export const GEM_TENDER_SCAN_STATUSES = {
+    QUEUED: "queued",
+    RUNNING: "running",
+    COMPLETED: "completed",
+    FAILED: "failed",
+};
+
+export const GEM_TENDER_SCAN_STATUS_LABELS = {
+    [GEM_TENDER_SCAN_STATUSES.QUEUED]: "Queued",
+    [GEM_TENDER_SCAN_STATUSES.RUNNING]: "Running",
+    [GEM_TENDER_SCAN_STATUSES.COMPLETED]: "Completed",
+    [GEM_TENDER_SCAN_STATUSES.FAILED]: "Failed",
+};
+
 /** Radio choice on a tender; each value is also the name of its boolean column. */
 export const GEM_TENDER_ELIGIBILITY_CHOICES = {
     ELIGIBLE: "eligible",

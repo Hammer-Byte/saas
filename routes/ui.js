@@ -68,7 +68,10 @@ import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
 import { getAllGemTenderScanRuns } from "../db/gem_tender_scan_runs.js";
-import { GEM_TENDER_SCAN_TYPE_LABELS } from "../constants.js";
+import {
+    GEM_TENDER_SCAN_STATUS_LABELS,
+    GEM_TENDER_SCAN_TYPE_LABELS,
+} from "../constants.js";
 import {
     getAllGemTenders,
     getGemTenderById,
@@ -78,7 +81,7 @@ import { getAllGemTenderCommentsByTenderId } from "../db/gem_tender_comments.js"
 import { getAllGemTenderDocumentsByTenderId } from "../db/gem_tender_documents.js";
 import { buildGemTenderReport } from "../services/gem_tender_report.js";
 import { canManageTenderDocuments } from "../services/gem_tender_documents.js";
-import { relockStateOf } from "../services/gem_tenders.js";
+import { canUseGemTenders, relockStateOf } from "../services/gem_tenders.js";
 import { canManageInternalDocuments } from "../services/internal_documents.js";
 import {
     canManageGemDocuments,
@@ -1397,11 +1400,23 @@ export const uiRoutes = new Elysia()
                     expense,
                 }));
             })
-            .get("/app/gem-tenders", ({ render, session }) =>
-                render("gem-tenders-hub", appPage(session, {
-                    title: "GEM Tenders — HammerByte",
-                })),
-            )
+            .get("/app/gem-tenders", ({ render, session, redirect }) => {
+                if (
+                    !canUseGemSection({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+                return render(
+                    "gem-tenders-hub",
+                    appPage(session, {
+                        title: "GEM Tenders — HammerByte",
+                    }),
+                );
+            })
             .get("/app/gem-documents", async ({ render, session, redirect }) => {
                 const currentUser = {
                     id: session?.id,
@@ -1453,6 +1468,7 @@ export const uiRoutes = new Elysia()
                         title: "Scan History — GEM Tenders — HammerByte",
                         runs: await getAllGemTenderScanRuns(),
                         GEM_TENDER_SCAN_TYPE_LABELS,
+                        GEM_TENDER_SCAN_STATUS_LABELS,
                     }),
                 );
             })
@@ -1467,7 +1483,17 @@ export const uiRoutes = new Elysia()
                 const search = new URLSearchParams(query || {}).toString();
                 return redirect(`/app/gem-tender-report${search ? `?${search}` : ""}`);
             })
-            .get("/app/gem-tenders/list", async ({ render, session, query }) => {
+            .get("/app/gem-tenders/list", async ({ render, session, query, redirect }) => {
+                if (
+                    !canUseGemTenders({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
                 const defaults = defaultDateRangeDays({ daysAhead: 7 });
                 const from =
                     parseQueryDate(query.from) || defaults.from;
@@ -1492,7 +1518,17 @@ export const uiRoutes = new Elysia()
                     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
                 }));
             })
-            .get("/app/gem-tender-report", async ({ render, session, query }) => {
+            .get("/app/gem-tender-report", async ({ render, session, query, redirect }) => {
+                if (
+                    !canUseGemTenders({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
                 const defaults = defaultDateRangeLookingBack({ daysBack: 6 });
                 const from =
                     parseQueryDate(query.from) || defaults.from;
@@ -1516,6 +1552,16 @@ export const uiRoutes = new Elysia()
             .get(
                 "/app/gem-tenders/:id",
                 async ({ render, session, params, redirect }) => {
+                    if (
+                        !canUseGemTenders({
+                            id: session?.id,
+                            super_admin: !!session?.super_admin,
+                            authorities: session?.authorities ?? [],
+                        })
+                    ) {
+                        return redirect("/app");
+                    }
+
                     const tender = await getGemTenderById({ id: params.id });
                     if (!tender) {
                         return redirect("/not-found");

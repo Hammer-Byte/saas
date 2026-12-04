@@ -748,10 +748,6 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
-        // Remove retired GeM AI scope columns/table from older installs.
-        `ALTER TABLE GEM_TENDERS DROP COLUMN ai_confidence`,
-        `ALTER TABLE GEM_TENDERS DROP COLUMN ai_analyzed`,
-        `DROP TABLE IF EXISTS GEM_TENDER_AI_SETTINGS`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,
             scope_text TEXT NOT NULL,
@@ -767,7 +763,7 @@ export async function generateDBTables() {
         `INSERT IGNORE INTO GEM_PUBLIC_TEXTS (id, scope_text, rules_text) VALUES (1, '', '')`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
-            status VARCHAR(32) NOT NULL DEFAULT 'running',
+            status VARCHAR(32) NOT NULL DEFAULT 'queued',
             scan_type VARCHAR(32) NOT NULL DEFAULT 'advance_search',
             keyword_count INT NOT NULL DEFAULT 0,
             tender_count INT NOT NULL DEFAULT 0,
@@ -805,8 +801,6 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
-        `ALTER TABLE SERVERS ADD COLUMN utility_username VARCHAR(128) NULL`,
-        `ALTER TABLE SERVERS ADD COLUMN utility_password VARCHAR(255) NULL`,
         `CREATE TABLE IF NOT EXISTS SERVER_VIEWERS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             server_id INT NOT NULL,
@@ -971,15 +965,6 @@ export async function generateDBTables() {
             INDEX idx_tasks_end_at (end_at),
             INDEX idx_tasks_sprint_week_start (sprint_week_start)
         )`,
-        `UPDATE TASKS SET priority = CASE
-            WHEN priority = 'high' THEN 'p1'
-            WHEN priority = 'medium' THEN 'p3'
-            WHEN priority = 'low' THEN 'p5'
-            WHEN priority IN ('p1', 'p2', 'p3', 'p4', 'p5') THEN priority
-            ELSE 'p3'
-        END`,
-        `ALTER TABLE TASKS MODIFY COLUMN priority VARCHAR(16) NOT NULL DEFAULT 'p3'`,
-        `ALTER TABLE TASKS ADD COLUMN overdue_alert_sent_on DATETIME NULL`,
         `CREATE TABLE IF NOT EXISTS TASK_EFFORTS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             task_id INT NOT NULL,
