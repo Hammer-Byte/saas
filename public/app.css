@@ -52,20 +52,6 @@
     padding-bottom: var(--hb-page-pad-y);
 }
 
-.hb-page-wide {
-    padding-top: 1rem;
-    padding-bottom: 1.5rem;
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
-}
-
-@media (min-width: 992px) {
-    .hb-page-wide {
-        padding-left: 1.5rem;
-        padding-right: 1.5rem;
-    }
-}
-
 .hb-main {
     background-color: var(--hb-paper);
     min-height: 100vh;
@@ -236,23 +222,12 @@
     overflow: visible;
 }
 
+/* Floating Popper menus (strategy: fixed on toggles) — avoid clipping inside the scroll region. */
 .hb-filter-offcanvas .hb-multi-filter .dropdown-menu {
-    position: static !important;
-    transform: none !important;
-    inset: auto !important;
-    float: none;
-    width: 100%;
-    min-width: 0 !important;
-    max-width: 100%;
-    margin-top: 0.35rem;
     max-height: 240px;
     overflow-x: hidden;
     overflow-y: auto;
-    display: none;
-}
-
-.hb-filter-offcanvas .hb-multi-filter .dropdown-menu.show {
-    display: block;
+    min-width: 12rem;
 }
 
 .hb-multi-filter-toggle {

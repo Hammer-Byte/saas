@@ -41,10 +41,10 @@
     const currentUserId = Number(userId || 0);
 %>
 
-<%- include('common/app-navbar', { wide: true }) %>
+<%- include('common/app-navbar') %>
 
 <main class="hb-main gem-tenders-page">
-    <div class="container-fluid hb-page-wide gem-tenders-page-inner">
+    <div class="container hb-page gem-tenders-page-inner">
         <div class="gem-tenders-page-header mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
                 <p class="text-secondary small mb-1">
@@ -465,13 +465,45 @@
                             </div>
                         </div>
 
+                        <div class="mb-3" id="gem-filter-process-mode" role="radiogroup" aria-label="Process mode">
+                            <span class="form-label d-block">Process</span>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="radio"
+                                        name="gem-process-mode"
+                                        id="gem-process-mode-unprocessed"
+                                        value="unprocessed"
+                                        checked
+                                    />
+                                    <label class="form-check-label" for="gem-process-mode-unprocessed">
+                                        Unprocessed
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="radio"
+                                        name="gem-process-mode"
+                                        id="gem-process-mode-processed"
+                                        value="processed"
+                                    />
+                                    <label class="form-check-label" for="gem-process-mode-processed">
+                                        Processed
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-text">Unprocessed tenders have no eligibility decision yet.</div>
+                        </div>
+
                         <div class="row g-2 mb-3">
-                            <div class="col-6">
+                            <div class="col-6 d-none" id="gem-filter-status-wrap">
                                 <span class="form-label d-block">Status</span>
                                 <div
                                     class="dropdown hb-multi-filter"
                                     id="gem-filter-status-category"
-                                    data-empty-label="Select status"
+                                    data-empty-label="All statuses"
                                     data-chip-label="Status"
                                 >
                                     <button
@@ -479,10 +511,10 @@
                                         type="button"
                                         data-bs-toggle="dropdown"
                                         data-bs-auto-close="outside"
-                                        data-bs-display="static"
+                                        data-bs-popper-config='{"strategy":"fixed"}'
                                         aria-expanded="false"
                                     >
-                                        <span class="gem-multi-filter-label">Select status</span>
+                                        <span class="gem-multi-filter-label">All statuses</span>
                                     </button>
                                     <div class="dropdown-menu p-2 shadow">
                                         <%
@@ -494,7 +526,6 @@
                                                 ["filed", "Filed"],
                                                 ["unattended", "Unattended"],
                                                 ["missed", "Missed"],
-                                                ["untouched", "Untouched"],
                                             ];
                                             statusCategoryOptions.forEach(function (item) {
                                         %>
@@ -505,7 +536,6 @@
                                                     value="<%= item[0] %>"
                                                     id="gem-filter-status-<%= item[0] %>"
                                                     data-label="<%= item[1] %>"
-                                                    <%= item[0] === "untouched" ? "checked" : "" %>
                                                 />
                                                 <label class="form-check-label" for="gem-filter-status-<%= item[0] %>">
                                                     <%= item[1] %>
@@ -528,7 +558,7 @@
                                         type="button"
                                         data-bs-toggle="dropdown"
                                         data-bs-auto-close="outside"
-                                        data-bs-display="static"
+                                        data-bs-popper-config='{"strategy":"fixed"}'
                                         aria-expanded="false"
                                     >
                                         <span class="gem-multi-filter-label">All stages</span>
@@ -564,7 +594,7 @@
                                         type="button"
                                         data-bs-toggle="dropdown"
                                         data-bs-auto-close="outside"
-                                        data-bs-display="static"
+                                        data-bs-popper-config='{"strategy":"fixed"}'
                                         aria-expanded="false"
                                     >
                                         <span class="gem-multi-filter-label">All assignees</span>
@@ -607,7 +637,7 @@
                                         type="button"
                                         data-bs-toggle="dropdown"
                                         data-bs-auto-close="outside"
-                                        data-bs-display="static"
+                                        data-bs-popper-config='{"strategy":"fixed"}'
                                         aria-expanded="false"
                                     >
                                         <span class="gem-multi-filter-label">All categories</span>
@@ -700,7 +730,7 @@
                         </div>
 
                         <div class="row g-2 mb-1">
-                            <div class="col-6">
+                            <div class="col-6 d-none" id="gem-filter-locked-wrap">
                                 <label for="gem-filter-locked" class="form-label">Locked</label>
                                 <select class="form-select form-select-sm" id="gem-filter-locked">
                                     <option value="">Any</option>
@@ -1193,10 +1223,20 @@
         background: #ffedd5;
         border-color: #fdba74;
     }
+    .gem-tender-stage-quote_ready {
+        color: #9f1239;
+        background: #ffe4e6;
+        border-color: #fda4af;
+    }
     .gem-tender-stage-preparing_docs {
         color: #7c2d12;
         background: #ffedd5;
         border-color: #fdba74;
+    }
+    .gem-tender-stage-documents_ready {
+        color: #115e59;
+        background: #ccfbf1;
+        border-color: #5eead4;
     }
     .gem-tender-stage-eligible {
         color: #14532d;

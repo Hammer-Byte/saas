@@ -26,7 +26,9 @@ const gemTenderManualStageLiteral = t.Union([
     t.Literal(GEM_TENDER_STAGES.WAITING_FOR_DOCS),
     t.Literal(GEM_TENDER_STAGES.WAITING_FOR_GEM),
     t.Literal(GEM_TENDER_STAGES.WAITING_FOR_QUOTE),
+    t.Literal(GEM_TENDER_STAGES.QUOTE_READY),
     t.Literal(GEM_TENDER_STAGES.PREPARING_DOCS),
+    t.Literal(GEM_TENDER_STAGES.DOCUMENTS_READY),
 ]);
 
 const gemTenderEligibilityLiteral = t.Union([

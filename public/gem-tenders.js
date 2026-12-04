@@ -1,6 +1,6 @@
 (() => {
     // Bumped when a filter default changes so old saved filters don't override it.
-    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v8";
+    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v9";
     const COLUMNS_STORAGE_KEY = "gem-tenders-columns";
     const ALWAYS_VISIBLE_COLUMNS = new Set(["select", "tenderId"]);
     const DEFAULT_VISIBLE_COLUMNS = [
@@ -22,10 +22,16 @@
     const toInput = document.getElementById("gem-tenders-to");
     const categoryFilter = document.getElementById("gem-filter-category");
     const statusCategoryFilter = document.getElementById("gem-filter-status-category");
+    const statusCategoryWrap = document.getElementById("gem-filter-status-wrap");
     const pipelineStageFilter = document.getElementById("gem-filter-pipeline-stage");
     const pipelineStageWrap = document.getElementById("gem-filter-pipeline-wrap");
     const assigneeFilter = document.getElementById("gem-filter-assignee");
     const assigneeFilterWrap = document.getElementById("gem-filter-assignee-wrap");
+    const lockedFilter = document.getElementById("gem-filter-locked");
+    const lockedFilterWrap = document.getElementById("gem-filter-locked-wrap");
+    const processModeRadios = Array.from(
+        document.querySelectorAll('input[name="gem-process-mode"]'),
+    );
     const multiFilters = [
         statusCategoryFilter,
         categoryFilter,
@@ -33,7 +39,6 @@
         assigneeFilter,
     ].filter(Boolean);
     const quantityUptoFilter = document.getElementById("gem-filter-quantity-upto");
-    const lockedFilter = document.getElementById("gem-filter-locked");
     const STATUS_CATEGORY_VALUES = new Set([
         "out_of_scope",
         "ineligible",
@@ -42,7 +47,6 @@
         "filed",
         "unattended",
         "missed",
-        "untouched",
     ]);
     const HIDDEN_STATUS_CATEGORIES = new Set([
         "out_of_scope",
@@ -54,7 +58,16 @@
         "waiting_for_docs",
         "waiting_for_gem",
         "waiting_for_quote",
+        "quote_ready",
         "preparing_docs",
+        "documents_ready",
+    ]);
+    const PROCESSED_QUICK_VIEWS = new Set([
+        "requires_review",
+        "in_progress",
+        "filed",
+        "missed",
+        "rejected",
     ]);
 
     function normalizePositiveNumber(raw) {
@@ -65,6 +78,10 @@
 
     function normalizeLockedFilter(raw) {
         return ["locked", "unlocked"].includes(raw) ? raw : "";
+    }
+
+    function normalizeProcessMode(raw) {
+        return raw === "processed" ? "processed" : "unprocessed";
     }
 
     function normalizeStatusCategories(values) {
@@ -78,13 +95,20 @@
         return statusCategories.includes("eligible");
     }
 
-    function isOnlyUntouchedStatus(statusCategories) {
-        return (
-            statusCategories.length === 1 && statusCategories[0] === "untouched"
+    function syncStatusDependentFilters(statusCategories, processMode) {
+        const mode = normalizeProcessMode(
+            processMode ??
+                processModeRadios.find((radio) => radio.checked)?.value ??
+                "unprocessed",
         );
-    }
+        if (mode !== "processed") {
+            pipelineStageWrap?.classList.add("d-none");
+            assigneeFilterWrap?.classList.add("d-none");
+            setSelectedMultiValues(pipelineStageFilter, []);
+            setSelectedMultiValues(assigneeFilter, []);
+            return;
+        }
 
-    function syncStatusDependentFilters(statusCategories) {
         const selected =
             statusCategories != null
                 ? normalizeStatusCategories(statusCategories)
@@ -96,12 +120,27 @@
             setSelectedMultiValues(pipelineStageFilter, []);
         }
 
-        // Untouched-only: assignees are not meaningful yet — hide and clear.
-        const showAssignee = !isOnlyUntouchedStatus(selected);
-        assigneeFilterWrap?.classList.toggle("d-none", !showAssignee);
-        if (!showAssignee) {
-            setSelectedMultiValues(assigneeFilter, []);
+        assigneeFilterWrap?.classList.remove("d-none");
+    }
+
+    function syncProcessModeUi(processMode) {
+        const mode = normalizeProcessMode(processMode);
+        const processed = mode === "processed";
+        for (const radio of processModeRadios) {
+            radio.checked = radio.value === mode;
         }
+        statusCategoryWrap?.classList.toggle("d-none", !processed);
+        lockedFilterWrap?.classList.toggle("d-none", !processed);
+        if (!processed) {
+            setSelectedMultiValues(statusCategoryFilter, []);
+            setSelectedMultiValues(pipelineStageFilter, []);
+            setSelectedMultiValues(assigneeFilter, []);
+            if (lockedFilter) lockedFilter.value = "";
+            pipelineStageWrap?.classList.add("d-none");
+            assigneeFilterWrap?.classList.add("d-none");
+            return;
+        }
+        syncStatusDependentFilters(null, mode);
     }
 
     /** Bucket used by the Status multi-select (not the same as row data-stage). */
@@ -173,7 +212,9 @@
         "waiting_for_docs",
         "waiting_for_gem",
         "waiting_for_quote",
+        "quote_ready",
         "preparing_docs",
+        "documents_ready",
         "filed",
     ]);
     /** Replaced after table rows are available. */
@@ -183,8 +224,9 @@
         return {
             from: from || "",
             to: to || "",
+            processMode: "unprocessed",
             categories: [],
-            statusCategories: ["untouched"],
+            statusCategories: [],
             pipelineStages: [],
             assignees: [],
             search: "",
@@ -307,25 +349,33 @@
             if (!column) continue;
             columns[column] = String(select.value || "").trim();
         }
-        const statusCategories = normalizeStatusCategories(
-            selectedMultiValues(statusCategoryFilter),
+        const processMode = normalizeProcessMode(
+            processModeRadios.find((radio) => radio.checked)?.value,
         );
+        const statusCategories =
+            processMode === "processed"
+                ? normalizeStatusCategories(selectedMultiValues(statusCategoryFilter))
+                : [];
         return {
             from: normalizeDateInput(fromInput?.value || "", pageFrom),
             to: normalizeDateInput(toInput?.value || "", pageTo),
+            processMode,
             categories: selectedMultiValues(categoryFilter),
             statusCategories,
-            pipelineStages: statusCategoriesNeedPipeline(statusCategories)
-                ? selectedMultiValues(pipelineStageFilter).filter((stage) =>
-                      WORKABLE_PIPELINE_STAGES.has(stage),
-                  )
-                : [],
-            assignees: isOnlyUntouchedStatus(statusCategories)
-                ? []
-                : selectedMultiValues(assigneeFilter),
+            pipelineStages:
+                processMode === "processed" && statusCategoriesNeedPipeline(statusCategories)
+                    ? selectedMultiValues(pipelineStageFilter).filter((stage) =>
+                          WORKABLE_PIPELINE_STAGES.has(stage),
+                      )
+                    : [],
+            assignees:
+                processMode === "processed" ? selectedMultiValues(assigneeFilter) : [],
             search: String(searchInput?.value || "").trim(),
             quantityUpto: normalizePositiveNumber(quantityUptoFilter?.value),
-            locked: normalizeLockedFilter(String(lockedFilter?.value || "")),
+            locked:
+                processMode === "processed"
+                    ? normalizeLockedFilter(String(lockedFilter?.value || ""))
+                    : "",
             view: QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all",
             columns,
         };
@@ -335,24 +385,32 @@
         if (!filters) return;
         if (fromInput && filters.from) fromInput.value = filters.from;
         if (toInput && filters.to) toInput.value = filters.to;
-        const statusCategories = normalizeStatusCategories(filters.statusCategories);
+        const processMode = normalizeProcessMode(filters.processMode);
+        const statusCategories =
+            processMode === "processed"
+                ? normalizeStatusCategories(filters.statusCategories)
+                : [];
+        syncProcessModeUi(processMode);
         setSelectedMultiValues(statusCategoryFilter, statusCategories);
-        syncStatusDependentFilters(statusCategories);
+        syncStatusDependentFilters(statusCategories, processMode);
         setSelectedMultiValues(categoryFilter, filters.categories || []);
         setSelectedMultiValues(
             pipelineStageFilter,
-            statusCategoriesNeedPipeline(statusCategories) ? filters.pipelineStages || [] : [],
+            processMode === "processed" && statusCategoriesNeedPipeline(statusCategories)
+                ? filters.pipelineStages || []
+                : [],
         );
         setSelectedMultiValues(
             assigneeFilter,
-            isOnlyUntouchedStatus(statusCategories) ? [] : filters.assignees || [],
+            processMode === "processed" ? filters.assignees || [] : [],
         );
         if (searchInput) searchInput.value = filters.search || "";
         if (quantityUptoFilter) {
             quantityUptoFilter.value = normalizePositiveNumber(filters.quantityUpto);
         }
         if (lockedFilter) {
-            lockedFilter.value = normalizeLockedFilter(filters.locked);
+            lockedFilter.value =
+                processMode === "processed" ? normalizeLockedFilter(filters.locked) : "";
         }
         const columns =
             filters.columns && typeof filters.columns === "object" ? filters.columns : {};
@@ -1273,7 +1331,20 @@
     }
 
     function setQuickView(view) {
-        appliedFilters.view = QUICK_VIEWS.has(view) ? view : "all";
+        const nextView = QUICK_VIEWS.has(view) ? view : "all";
+        if (PROCESSED_QUICK_VIEWS.has(nextView) && appliedFilters.processMode !== "processed") {
+            appliedFilters = {
+                ...appliedFilters,
+                processMode: "processed",
+                view: nextView,
+            };
+            writeFiltersToDom(appliedFilters);
+            syncViewInUrl(nextView);
+            writeStoredFilters(appliedFilters);
+            void commitFilters();
+            return;
+        }
+        appliedFilters.view = nextView;
         syncViewInUrl(appliedFilters.view);
         writeStoredFilters(appliedFilters);
         applyFilters();
@@ -1300,23 +1371,23 @@
             });
         }
 
-        const statusCategories = normalizeStatusCategories(
-            appliedFilters.statusCategories,
-        );
+        const processMode = normalizeProcessMode(appliedFilters.processMode);
+        const statusCategories =
+            processMode === "processed"
+                ? normalizeStatusCategories(appliedFilters.statusCategories)
+                : [];
         const multiChipSpecs = [
             [statusCategoryFilter, statusCategories],
             [categoryFilter, appliedFilters.categories],
             [
                 pipelineStageFilter,
-                statusCategoriesNeedPipeline(statusCategories)
+                processMode === "processed" && statusCategoriesNeedPipeline(statusCategories)
                     ? appliedFilters.pipelineStages
                     : [],
             ],
             [
                 assigneeFilter,
-                isOnlyUntouchedStatus(statusCategories)
-                    ? []
-                    : appliedFilters.assignees,
+                processMode === "processed" ? appliedFilters.assignees : [],
             ],
         ];
         for (const [root, values] of multiChipSpecs) {
@@ -1328,7 +1399,7 @@
                 clear: () => {
                     setSelectedMultiValues(root, []);
                     if (root === statusCategoryFilter) {
-                        syncStatusDependentFilters([]);
+                        syncStatusDependentFilters([], processMode);
                     }
                 },
             });
@@ -1358,7 +1429,7 @@
                 },
             });
         }
-        if (appliedFilters.locked) {
+        if (processMode === "processed" && appliedFilters.locked) {
             chips.push({
                 label: appliedFilters.locked === "locked" ? "Locked only" : "Not locked only",
                 clear: () => {
@@ -1430,15 +1501,24 @@
             .toLowerCase()
             .split(/\s+/)
             .filter(Boolean);
+        const processMode = normalizeProcessMode(appliedFilters.processMode);
         const selectedCategories = (appliedFilters.categories || []).map(String);
-        const selectedStatusCategories = normalizeStatusCategories(
-            appliedFilters.statusCategories,
-        );
-        const selectedPipelineStages = (appliedFilters.pipelineStages || [])
-            .map(String)
-            .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage));
-        const selectedAssignees = (appliedFilters.assignees || []).map(String);
-        const lockedMode = String(appliedFilters.locked || "");
+        const selectedStatusCategories =
+            processMode === "processed"
+                ? normalizeStatusCategories(appliedFilters.statusCategories)
+                : [];
+        const selectedPipelineStages =
+            processMode === "processed"
+                ? (appliedFilters.pipelineStages || [])
+                      .map(String)
+                      .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage))
+                : [];
+        const selectedAssignees =
+            processMode === "processed"
+                ? (appliedFilters.assignees || []).map(String)
+                : [];
+        const lockedMode =
+            processMode === "processed" ? String(appliedFilters.locked || "") : "";
         const view = QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all";
         const quantityUptoRaw = String(appliedFilters.quantityUpto ?? "").trim();
         const quantityUpto = quantityUptoRaw === "" ? null : Number(quantityUptoRaw);
@@ -1470,10 +1550,17 @@
                     value === "none" ? !rowCategoryId : rowCategoryId === value,
                 );
 
-            // Empty Status multi-select means show nothing (not "all").
-            let matchesStatus =
-                selectedStatusCategories.length > 0 &&
-                selectedStatusCategories.includes(rowStatusCategory);
+            let matchesStatus;
+            if (processMode === "unprocessed") {
+                matchesStatus = rowStatusCategory === "untouched";
+            } else if (rowStatusCategory === "untouched") {
+                matchesStatus = false;
+            } else if (!selectedStatusCategories.length) {
+                // Empty Status in processed mode = all processed.
+                matchesStatus = true;
+            } else {
+                matchesStatus = selectedStatusCategories.includes(rowStatusCategory);
+            }
             if (
                 matchesStatus &&
                 selectedPipelineStages.length &&
@@ -1484,6 +1571,7 @@
 
             const rowAssigneeId = String(row.dataset.assigneeUserId || "");
             const matchesAssignee =
+                processMode !== "processed" ||
                 !selectedAssignees.length ||
                 selectedAssignees.some((value) =>
                     value === "unassigned" ? !rowAssigneeId : rowAssigneeId === value,
@@ -1523,11 +1611,14 @@
 
             // Hidden closed tenders appear when their status category is selected (or search mode).
             const isHiddenRow = row.dataset.hidden === "1";
+            const hiddenStatusSelected =
+                HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory) &&
+                (!selectedStatusCategories.length ||
+                    selectedStatusCategories.includes(rowStatusCategory));
             const hiddenAllowed =
                 !!searchMode ||
                 !isHiddenRow ||
-                (selectedStatusCategories.includes(rowStatusCategory) &&
-                    HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory));
+                (processMode === "processed" && hiddenStatusSelected);
             const showableIn = (key) =>
                 matchesBase &&
                 (hiddenAllowed || HIDDEN_VIEWS.has(key)) &&
@@ -1585,15 +1676,14 @@
 
     function normalizeStoredFilters(filters) {
         if (!filters || typeof filters !== "object") return emptyFilters();
+        const processMode = normalizeProcessMode(filters.processMode);
         const categories = Array.isArray(filters.categories)
             ? filters.categories
             : [];
-        const statusCategories = Object.prototype.hasOwnProperty.call(
-            filters,
-            "statusCategories",
-        )
-            ? normalizeStatusCategories(filters.statusCategories)
-            : ["untouched"];
+        const statusCategories =
+            processMode === "processed"
+                ? normalizeStatusCategories(filters.statusCategories)
+                : [];
         const pipelineStages = Array.isArray(filters.pipelineStages)
             ? filters.pipelineStages
             : [];
@@ -1614,19 +1704,21 @@
         return {
             from: normalizeDateInput(filters.from, pageFrom),
             to: normalizeDateInput(filters.to, pageTo),
+            processMode,
             categories: categories.map(String).filter(Boolean),
             statusCategories,
-            pipelineStages: statusCategoriesNeedPipeline(statusCategories)
-                ? pipelineStages
-                      .map(String)
-                      .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage))
-                : [],
-            assignees: isOnlyUntouchedStatus(statusCategories)
-                ? []
-                : assignees.map(String).filter(Boolean),
+            pipelineStages:
+                processMode === "processed" && statusCategoriesNeedPipeline(statusCategories)
+                    ? pipelineStages
+                          .map(String)
+                          .filter((stage) => WORKABLE_PIPELINE_STAGES.has(stage))
+                    : [],
+            assignees:
+                processMode === "processed" ? assignees.map(String).filter(Boolean) : [],
             search: String(filters.search || "").trim(),
             quantityUpto: normalizePositiveNumber(filters.quantityUpto),
-            locked: normalizeLockedFilter(filters.locked),
+            locked:
+                processMode === "processed" ? normalizeLockedFilter(filters.locked) : "",
             view: QUICK_VIEWS.has(filters.view) ? filters.view : "all",
             columns: normalizedColumns,
         };
@@ -1652,8 +1744,19 @@
             if (!event.target?.classList?.contains("gem-multi-filter-option")) return;
             updateMultiFilterLabel(root);
             if (root === statusCategoryFilter) {
-                syncStatusDependentFilters();
+                syncStatusDependentFilters(
+                    null,
+                    processModeRadios.find((radio) => radio.checked)?.value,
+                );
             }
+            void commitFilters();
+        });
+    }
+
+    for (const radio of processModeRadios) {
+        radio.addEventListener("change", () => {
+            const processMode = normalizeProcessMode(radio.value);
+            syncProcessModeUi(processMode);
             void commitFilters();
         });
     }
@@ -1665,9 +1768,15 @@
         to: pageTo,
     });
     const urlView = new URL(window.location.href).searchParams.get("view");
-    if (QUICK_VIEWS.has(urlView)) appliedFilters.view = urlView;
+    if (QUICK_VIEWS.has(urlView)) {
+        appliedFilters.view = urlView;
+        if (PROCESSED_QUICK_VIEWS.has(urlView)) {
+            appliedFilters.processMode = "processed";
+        }
+    }
     writeFiltersToDom(appliedFilters);
-    syncStatusDependentFilters(appliedFilters.statusCategories);
+    syncProcessModeUi(appliedFilters.processMode);
+    syncStatusDependentFilters(appliedFilters.statusCategories, appliedFilters.processMode);
 
     function startOfIndianQuarterKey(dateKey) {
         const year = Number(dateKey.slice(0, 4));

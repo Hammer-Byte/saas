@@ -143,7 +143,9 @@ export const GEM_TENDER_STAGES = {
     WAITING_FOR_DOCS: "waiting_for_docs",
     WAITING_FOR_GEM: "waiting_for_gem",
     WAITING_FOR_QUOTE: "waiting_for_quote",
+    QUOTE_READY: "quote_ready",
     PREPARING_DOCS: "preparing_docs",
+    DOCUMENTS_READY: "documents_ready",
     FILED: "filed",
 };
 
@@ -151,7 +153,9 @@ export const GEM_TENDER_STAGE_LABELS = {
     [GEM_TENDER_STAGES.WAITING_FOR_DOCS]: "Waiting For Docs",
     [GEM_TENDER_STAGES.WAITING_FOR_GEM]: "Waiting for GEM",
     [GEM_TENDER_STAGES.WAITING_FOR_QUOTE]: "Waiting for Quote",
+    [GEM_TENDER_STAGES.QUOTE_READY]: "Quote Ready",
     [GEM_TENDER_STAGES.PREPARING_DOCS]: "Preparing Docs",
+    [GEM_TENDER_STAGES.DOCUMENTS_READY]: "Documents Ready",
     [GEM_TENDER_STAGES.FILED]: "Filed",
 };
 
@@ -159,7 +163,9 @@ export const GEM_TENDER_PIPELINE_STAGES = [
     GEM_TENDER_STAGES.WAITING_FOR_DOCS,
     GEM_TENDER_STAGES.WAITING_FOR_GEM,
     GEM_TENDER_STAGES.WAITING_FOR_QUOTE,
+    GEM_TENDER_STAGES.QUOTE_READY,
     GEM_TENDER_STAGES.PREPARING_DOCS,
+    GEM_TENDER_STAGES.DOCUMENTS_READY,
     GEM_TENDER_STAGES.FILED,
 ];
 

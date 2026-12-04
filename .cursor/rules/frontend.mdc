@@ -26,16 +26,16 @@ alwaysApply: false
   - `icon-actions` — edit / delete / view SVG icon buttons (`.hb-icon-btn`)
   - `comments-panel` — detail-page comments
   - `form-modal` — standard modal chrome
-- Page shells: `.hb-main` + `.hb-page` (standard) or `.hb-page-wide` (dense workflow lists).
+- Page shells: `.hb-main` + Bootstrap `container` + `.hb-page` (centered app max-width). Do not use fluid/wide page shells.
 - Overflow widgets (do not invent page-local clip CSS):
-  - Filter sidebars: `.hb-filter-offcanvas` + scroll region `.hb-filter-offcanvas-scroll`; multi-selects `.hb-multi-filter` / `.hb-multi-filter-toggle` with `data-bs-display="static"` and in-flow menus (no `dropdown-menu-end`, no fixed min-width).
+  - Filter sidebars: `.hb-filter-offcanvas` + scroll region `.hb-filter-offcanvas-scroll`; multi-selects `.hb-multi-filter` / `.hb-multi-filter-toggle` with floating Popper menus via `data-bs-popper-config='{"strategy":"fixed"}'` (no `data-bs-display="static"`, no `dropdown-menu-end`).
   - Tall form modals: `modal-dialog-scrollable` + form class `.hb-modal-scrollable-form` when the `<form>` wraps header/body/footer (`common/form-modal` adds this automatically when the dialog class includes `modal-dialog-scrollable`).
   - Sticky tables: one scroll shell `.hb-table-scroll` + `.hb-table-sticky` on the `<table>` (avoid nested overflow clippers).
 
 ## Page structure
 
 - App pages use `<%- include('common/header') %>` and `<%- include('common/footer') %>`.
-- Include `<%- include('common/app-navbar') %>` (pass `{ wide: true }` for fluid layout).
+- Include `<%- include('common/app-navbar') %>` (sticky top bar; always uses `container`).
 - Pass `title` and `username` from guarded UI routes; wire logout via `/public/app.js`.
 - Always load `/public/utils.js` after `/public/app.js` and before the page script on app pages.
 - Page-specific script: `/public/<page>.js` with `defer`.

@@ -11,7 +11,7 @@
     const taskAdmin = !!isTaskAdmin;
 %>
 
-<%- include('common/app-navbar', { wide: true }) %>
+<%- include('common/app-navbar') %>
 
 <main
     class="hb-main"
@@ -19,7 +19,7 @@
     data-current-user-id="<%= currentUserId %>"
     data-is-task-admin="<%= taskAdmin ? '1' : '0' %>"
 >
-    <div class="container-fluid hb-page-wide">
+    <div class="container hb-page">
         <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
                 <p class="text-secondary small mb-1">
