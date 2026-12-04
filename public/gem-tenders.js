@@ -161,16 +161,16 @@
         for (const radio of assignmentModeRadios) {
             radio.checked = radio.value === mode;
         }
-        statusCategoryWrap?.classList.toggle("d-none", !assigned);
+        statusCategoryWrap?.classList.remove("d-none");
         lockedFilterWrap?.classList.toggle("d-none", !assigned);
         assigneeUnassignedWrap?.classList.toggle("d-none", assigned);
         if (!assigned) {
-            setSelectedMultiValues(statusCategoryFilter, []);
             setSelectedMultiValues(pipelineStageFilter, []);
             setSelectedMultiValues(assigneeFilter, []);
             if (lockedFilter) lockedFilter.value = "";
             pipelineStageWrap?.classList.add("d-none");
             assigneeFilterWrap?.classList.add("d-none");
+            updateMultiFilterLabel(statusCategoryFilter);
             return;
         }
         const unassignedInput = document.getElementById("gem-filter-assignee-unassigned");
@@ -397,10 +397,9 @@
         const assignmentMode = normalizeAssignmentMode(
             assignmentModeRadios.find((radio) => radio.checked)?.value,
         );
-        const statusCategories =
-            assignmentMode === "assigned"
-                ? normalizeStatusCategories(selectedMultiValues(statusCategoryFilter))
-                : [];
+        const statusCategories = normalizeStatusCategories(
+            selectedMultiValues(statusCategoryFilter),
+        );
         return {
             from: normalizeDateInput(fromInput?.value || "", pageFrom),
             to: normalizeDateInput(toInput?.value || "", pageTo),
@@ -434,10 +433,7 @@
         if (fromInput && filters.from) fromInput.value = filters.from;
         if (toInput && filters.to) toInput.value = filters.to;
         const assignmentMode = normalizeAssignmentMode(filters.assignmentMode);
-        const statusCategories =
-            assignmentMode === "assigned"
-                ? normalizeStatusCategories(filters.statusCategories)
-                : [];
+        const statusCategories = normalizeStatusCategories(filters.statusCategories);
         const sort = normalizeSort(filters.sort);
         if (sortSelect) sortSelect.value = sort;
         syncAssignmentModeUi(assignmentMode);
@@ -1444,10 +1440,9 @@
         }
 
         const assignmentMode = normalizeAssignmentMode(appliedFilters.assignmentMode);
-        const statusCategories =
-            assignmentMode === "assigned"
-                ? normalizeStatusCategories(appliedFilters.statusCategories)
-                : [];
+        const statusCategories = normalizeStatusCategories(
+            appliedFilters.statusCategories,
+        );
         const multiChipSpecs = [
             [statusCategoryFilter, statusCategories],
             [categoryFilter, appliedFilters.categories],
@@ -1575,10 +1570,9 @@
             .filter(Boolean);
         const assignmentMode = normalizeAssignmentMode(appliedFilters.assignmentMode);
         const selectedCategories = (appliedFilters.categories || []).map(String);
-        const selectedStatusCategories =
-            assignmentMode === "assigned"
-                ? normalizeStatusCategories(appliedFilters.statusCategories)
-                : [];
+        const selectedStatusCategories = normalizeStatusCategories(
+            appliedFilters.statusCategories,
+        );
         const selectedPipelineStages =
             assignmentMode === "assigned"
                 ? (appliedFilters.pipelineStages || [])
@@ -1628,20 +1622,18 @@
                 );
 
             let matchesStatus = true;
-            if (assignmentMode === "assigned") {
-                if (!selectedStatusCategories.length) {
-                    // Empty Status in assigned mode = all assigned.
-                    matchesStatus = true;
-                } else {
-                    matchesStatus = selectedStatusCategories.includes(rowStatusCategory);
-                }
-                if (
-                    matchesStatus &&
-                    selectedPipelineStages.length &&
-                    rowStatusCategory === "eligible"
-                ) {
-                    matchesStatus = selectedPipelineStages.includes(rowStage);
-                }
+            if (!selectedStatusCategories.length) {
+                matchesStatus = true;
+            } else {
+                matchesStatus = selectedStatusCategories.includes(rowStatusCategory);
+            }
+            if (
+                assignmentMode === "assigned" &&
+                matchesStatus &&
+                selectedPipelineStages.length &&
+                rowStatusCategory === "eligible"
+            ) {
+                matchesStatus = selectedPipelineStages.includes(rowStage);
             }
 
             const matchesAssignee =
@@ -1688,10 +1680,15 @@
                 HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory) &&
                 (!selectedStatusCategories.length ||
                     selectedStatusCategories.includes(rowStatusCategory));
+            const hiddenExplicitlySelected =
+                selectedStatusCategories.length > 0 &&
+                HIDDEN_STATUS_CATEGORIES.has(rowStatusCategory) &&
+                selectedStatusCategories.includes(rowStatusCategory);
             const hiddenAllowed =
                 !!searchMode ||
                 !isHiddenRow ||
-                (assignmentMode === "assigned" && hiddenStatusSelected);
+                (assignmentMode === "assigned" && hiddenStatusSelected) ||
+                (assignmentMode === "unassigned" && hiddenExplicitlySelected);
             const showableIn = (key) =>
                 matchesBase &&
                 (hiddenAllowed || HIDDEN_VIEWS.has(key)) &&
@@ -1756,10 +1753,7 @@
         const categories = Array.isArray(filters.categories)
             ? filters.categories
             : [];
-        const statusCategories =
-            assignmentMode === "assigned"
-                ? normalizeStatusCategories(filters.statusCategories)
-                : [];
+        const statusCategories = normalizeStatusCategories(filters.statusCategories);
         const pipelineStages = Array.isArray(filters.pipelineStages)
             ? filters.pipelineStages
             : [];
