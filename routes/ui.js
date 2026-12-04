@@ -1450,6 +1450,7 @@ export const uiRoutes = new Elysia()
                 return render(
                     "gem-tender-scan-history",
                     appPage(session, {
+                        title: "Scan History — GEM Tenders — HammerByte",
                         runs: await getAllGemTenderScanRuns(),
                         GEM_TENDER_SCAN_TYPE_LABELS,
                     }),
