@@ -197,6 +197,7 @@ export const GEM_TENDER_SCAN_STATUSES = {
     QUEUED: "queued",
     RUNNING: "running",
     COMPLETED: "completed",
+    COMPLETED_WITH_ERRORS: "completed_with_errors",
     FAILED: "failed",
 };
 
@@ -204,7 +205,25 @@ export const GEM_TENDER_SCAN_STATUS_LABELS = {
     [GEM_TENDER_SCAN_STATUSES.QUEUED]: "Queued",
     [GEM_TENDER_SCAN_STATUSES.RUNNING]: "Running",
     [GEM_TENDER_SCAN_STATUSES.COMPLETED]: "Completed",
+    [GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS]: "Completed with errors",
     [GEM_TENDER_SCAN_STATUSES.FAILED]: "Failed",
+};
+
+export const GEM_TENDER_SCAN_ITEM_TYPE_LABELS = {
+    keyword: "Keyword",
+    category: "Category",
+    tender_number: "Tender number",
+};
+
+export const GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS = {
+    pending: "Pending",
+    running: "Running",
+    inserted: "New tenders added",
+    partial: "Partly added",
+    no_results: "No results on GeM",
+    no_category_match: "No matching GeM category",
+    skipped_only: "Nothing new (all skipped)",
+    failed: "Failed",
 };
 
 /** Radio choice on a tender; each value is also the name of its boolean column. */

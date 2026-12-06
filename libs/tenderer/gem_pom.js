@@ -150,6 +150,43 @@ class GemListingPage {
         return this.driver.findElement(this.by("nextPageButton"));
     }
 
+    async hasNextPage() {
+        const links = await this.driver.findElements(this.by("nextPageButton"));
+        return links.length > 0;
+    }
+
+    /** Parses "Showing X - Y records of N records"; null when absent. */
+    async readRecordsSummary() {
+        const text = await this.driver.executeScript(
+            "const el = document.getElementById('bidCard'); return el ? el.innerText : '';",
+        );
+        const match = String(text || "").match(
+            /Showing\s+([\d,]+)\s*-\s*([\d,]+)\s+records\s+of\s+([\d,]+)\s+records/i,
+        );
+        if (!match) return null;
+        const toNumber = (value) => parseInt(value.replace(/,/g, ""), 10);
+        return { from: toNumber(match[1]), to: toNumber(match[2]), total: toNumber(match[3]) };
+    }
+
+    /** Identifies the page currently rendered (range + first bid), to detect a page change. */
+    async pageMarker() {
+        return this.driver.executeScript(`
+            const container = document.getElementById("bidCard");
+            if (!container) return "";
+            const range = (container.innerText.match(/Showing[^\\n]*?records of[^\\n]*?records/i) || [""])[0];
+            const firstBid = container.querySelector(".bid_no_hover");
+            return range + "|" + (firstBid ? firstBid.textContent.trim() : "");
+        `);
+    }
+
+    async waitForPageChange(previousMarker, timeoutMs = 30000) {
+        await this.driver.wait(async () => {
+            const marker = await this.pageMarker();
+            return !!marker && marker !== previousMarker;
+        }, timeoutMs);
+        await this.waitForSearchSettled(timeoutMs);
+    }
+
     async clickNextPage() {
         await this.clickElement(await this.nextPageButton());
     }

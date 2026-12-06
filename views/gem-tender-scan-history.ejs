@@ -12,7 +12,7 @@
                     History
                 </p>
                 <h1 class="h3 mb-1">Scan History</h1>
-                <p class="text-secondary mb-0">Past GEM tender scan runs.</p>
+                <p class="text-secondary mb-0">Past GEM tender scan runs. Open Details for per-keyword and per-category results.</p>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a href="/app/gem-categories" class="btn btn-outline-primary">Scanner</a>
@@ -32,22 +32,49 @@
                                     <th scope="col">Type</th>
                                     <th scope="col">Status</th>
                                     <th scope="col">Started by</th>
-                                    <th scope="col">Scanned</th>
-                                    <th scope="col">New tenders</th>
+                                    <th scope="col" class="text-end">Searches</th>
+                                    <th scope="col" class="text-end">New</th>
+                                    <th scope="col" class="text-end">Skipped</th>
+                                    <th scope="col" class="text-end">Failed</th>
                                     <th scope="col">Started</th>
                                     <th scope="col">Finished</th>
-                                    <th scope="col">Error</th>
+                                    <th scope="col">Summary</th>
+                                    <th scope="col"></th>
                                 </tr>
                             </thead>
                             <tbody>
+                                <%
+                                    const statusBadge = {
+                                        completed: "bg-success",
+                                        completed_with_errors: "bg-warning text-dark",
+                                        failed: "bg-danger",
+                                        running: "bg-primary",
+                                        queued: "bg-secondary",
+                                    };
+                                %>
                                 <% runs.forEach(function (run) { %>
+                                    <%
+                                        const hasItems = Number(run.item_total || 0) > 0;
+                                        const skipped = Number(run.skipped_existing_total || 0) + Number(run.skipped_ra_total || 0);
+                                        const failedTenders = Number(run.failed_total || 0);
+                                        const failedItems = Number(run.item_failed || 0);
+                                    %>
                                     <tr>
                                         <td><%= run.id %></td>
                                         <td><%= (GEM_TENDER_SCAN_TYPE_LABELS || {})[run.scan_type] || run.scan_type || "—" %></td>
-                                        <td><%= (GEM_TENDER_SCAN_STATUS_LABELS || {})[run.status] || run.status || "—" %></td>
+                                        <td>
+                                            <span class="badge <%= statusBadge[run.status] || 'bg-secondary' %>">
+                                                <%= (GEM_TENDER_SCAN_STATUS_LABELS || {})[run.status] || run.status || "—" %>
+                                            </span>
+                                        </td>
                                         <td><%= run.created_by_name || run.created_by_email || "—" %></td>
-                                        <td><%= Number(run.keyword_count || 0) %></td>
-                                        <td><%= Number(run.tender_count || 0) %></td>
+                                        <td class="text-end">
+                                            <%= Number(run.keyword_count || 0) %>
+                                            <% if (failedItems) { %><span class="text-danger small">(<%= failedItems %> failed)</span><% } %>
+                                        </td>
+                                        <td class="text-end fw-semibold"><%= Number(run.tender_count || 0) %></td>
+                                        <td class="text-end"><%= hasItems ? skipped : "—" %></td>
+                                        <td class="text-end <%= failedTenders ? 'text-danger fw-semibold' : '' %>"><%= hasItems ? failedTenders : "—" %></td>
                                         <td>
                                             <span
                                                 data-readable-date="<%= run.started_on || '' %>"
@@ -60,7 +87,12 @@
                                                 data-date-format="DD/MM/YYYY HH:mm:ss"
                                             ></span>
                                         </td>
-                                        <td class="small text-secondary"><%= run.error_message || "—" %></td>
+                                        <td class="small <%= run.status === 'failed' ? 'text-danger' : 'text-secondary' %>"><%= run.error_message || "—" %></td>
+                                        <td>
+                                            <% if (hasItems) { %>
+                                                <a href="/app/gem-tender-scan-history/<%= run.id %>" class="btn btn-sm btn-outline-primary">Details</a>
+                                            <% } %>
+                                        </td>
                                     </tr>
                                 <% }) %>
                             </tbody>

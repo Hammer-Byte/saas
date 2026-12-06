@@ -8,6 +8,8 @@ import {
 } from "../db/gem_tenders.js";
 
 const GEM_URL = "https://bidplus.gem.gov.in";
+const FALLBACK_USER_AGENT =
+    "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
 
 function mediaDirectory() {
     return String(Bun.env.DIRECTORY_MEDIA || "").trim();
@@ -80,12 +82,12 @@ export async function deleteGemSourceMediaById(mediaId) {
     return true;
 }
 
-export async function fetchGemUrlBuffer({ url, cookieHeader }) {
+export async function fetchGemUrlBuffer({ url, cookieHeader, userAgent }) {
     const absolute = new URL(String(url || "").trim(), GEM_URL).href;
     const response = await fetch(absolute, {
         headers: {
             Cookie: cookieHeader || "",
-            "User-Agent": "Mozilla/5.0",
+            "User-Agent": userAgent || FALLBACK_USER_AGENT,
             Referer: GEM_URL,
         },
         redirect: "follow",
@@ -107,6 +109,7 @@ export async function enrichSpecificationLinksWithMedia({
     specificationLinks,
     existingLinks = [],
     cookieHeader,
+    userAgent,
     tenderId,
 }) {
     const existingByUrl = new Map();
@@ -130,7 +133,7 @@ export async function enrichSpecificationLinksWithMedia({
 
         if (!mediaId && cookieHeader) {
             try {
-                const { buffer } = await fetchGemUrlBuffer({ url, cookieHeader });
+                const { buffer } = await fetchGemUrlBuffer({ url, cookieHeader, userAgent });
                 const ext = extensionFromNameOrUrl(label || url, url);
                 const nameBase = (label || `spec-${tenderId || "doc"}`)
                     .replace(/[^\w.\- ]+/g, "_")

@@ -259,45 +259,144 @@ async function removeLocalTenderPdf(tenderFile, tenderId = null) {
     }
 }
 
+// GeM's firewall drops requests whose User-Agent doesn't match the browser session.
+const FALLBACK_USER_AGENT =
+    "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
+const driverUserAgents = new WeakMap();
+
+const getDriverUserAgent = async (driver) => {
+    if (driverUserAgents.has(driver)) {
+        return driverUserAgents.get(driver);
+    }
+    let userAgent = FALLBACK_USER_AGENT;
+    try {
+        const value = await driver.executeScript("return navigator.userAgent");
+        if (value && typeof value === "string") {
+            userAgent = value;
+        }
+    } catch (error) {
+        logger.error(`Failed to read browser user agent: ${error}`);
+    }
+    driverUserAgents.set(driver, userAgent);
+    return userAgent;
+};
+
+/** Cookie + User-Agent from the live browser session, for out-of-browser GeM downloads. */
+export const getGemSessionHeaders = async (driver) => {
+    const cookies = await driver.manage().getCookies();
+    return {
+        cookieHeader: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),
+        userAgent: await getDriverUserAgent(driver),
+    };
+};
+
+const isPdfBuffer = (buffer) => buffer?.subarray(0, 5).toString("latin1") === "%PDF-";
+
+const fetchTenderPdfDirect = async (document, { cookieHeader, userAgent }) => {
+    const response = await fetch(document, {
+        headers: {
+            Cookie: cookieHeader,
+            "User-Agent": userAgent,
+            Referer: GEM_URL,
+            Accept: "application/pdf,*/*",
+        },
+    });
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (!isPdfBuffer(buffer)) {
+        const contentType = (response.headers.get("content-type") || "").toLowerCase();
+        throw new Error(
+            `not a PDF (content-type: ${contentType || "unknown"}, header: ${JSON.stringify(buffer.subarray(0, 5).toString("latin1"))})`,
+        );
+    }
+    return buffer;
+};
+
+const fetchTenderPdfInBrowser = async (driver, document) => {
+    const result = await driver.executeAsyncScript(
+        `
+        const done = arguments[arguments.length - 1];
+        fetch(arguments[0], { credentials: "include" })
+            .then(async (response) => {
+                if (!response.ok) {
+                    done({ error: "HTTP " + response.status });
+                    return;
+                }
+                const blob = await response.blob();
+                const reader = new FileReader();
+                reader.onload = () => done({ dataUrl: String(reader.result || "") });
+                reader.onerror = () => done({ error: "read failed" });
+                reader.readAsDataURL(blob);
+            })
+            .catch((error) => done({ error: String(error) }));
+        `,
+        document,
+    );
+    if (!result || result.error) {
+        throw new Error(result?.error || "in-browser fetch failed");
+    }
+    const base64 = String(result.dataUrl || "").split(",")[1] || "";
+    const buffer = Buffer.from(base64, "base64");
+    if (!isPdfBuffer(buffer)) {
+        throw new Error("in-browser fetch did not return a PDF");
+    }
+    return buffer;
+};
+
 const downloadTender = async (driver, tender) => {
     const tenderId = (await tender.getText()).trim();
     const href = await tender.getAttribute("href");
     const document = new URL(href, GEM_URL).href;
 
-    const cookies = await driver.manage().getCookies();
-    const cookieHeader = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    const sessionHeaders = await getGemSessionHeaders(driver);
 
-    const response = await fetch(document, {
-        headers: {
-            Cookie: cookieHeader,
-            "User-Agent": "Mozilla/5.0",
-            Referer: GEM_URL,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status} for ${tenderId}`);
-    }
-
-    const buffer = Buffer.from(await response.arrayBuffer());
-    const contentType = (response.headers.get("content-type") || "").toLowerCase();
-    const header = buffer.subarray(0, 5).toString("latin1");
-    if (header !== "%PDF-") {
-        throw new Error(
-            `Not a PDF for ${tenderId} (content-type: ${contentType || "unknown"}, header: ${JSON.stringify(header)})`,
+    let buffer;
+    try {
+        buffer = await fetchTenderPdfDirect(document, sessionHeaders);
+    } catch (directError) {
+        logger.info(
+            `Direct PDF download failed for ${tenderId} (${directError.message}); retrying in browser`,
         );
+        try {
+            buffer = await fetchTenderPdfInBrowser(driver, document);
+        } catch (browserError) {
+            throw new Error(
+                `PDF download failed: ${directError.message}; in-browser: ${browserError.message}`,
+            );
+        }
     }
 
     const tenderFile = join(TENDERS_DIRECTORY, tenderFileName(tenderId));
     await writeFile(tenderFile, buffer);
     logger.info(`Saved tender PDF: ${tenderId}`);
-    return { tenderFile, document, buffer };
+    return { tenderFile, document, buffer, sessionHeaders };
 };
 
+/** True when Next is a link; on GeM's real last page it's a span. */
 const goToNextPage = async (driver, page) => {
-    await page.clickNextPage();
-    await page.waitForSearchSettled();
-    await page.bidCardContainer();
+    if (!(await page.hasNextPage())) {
+        return false;
+    }
+    const before = await page.pageMarker();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        await page.clickNextPage();
+        try {
+            await page.waitForPageChange(before);
+            await page.bidCardContainer();
+            return true;
+        } catch (error) {
+            if (attempt === 2) {
+                throw new Error(`Next page did not load: ${error.message || error}`);
+            }
+            logger.info("Next page did not load; retrying click once");
+            if (!(await page.hasNextPage())) {
+                return false;
+            }
+        }
+    }
+    return false;
 };
 
 const readTenderText = async (tenderFile) => {
@@ -1222,7 +1321,9 @@ export const processTender = async ({
     document = null,
     buffer = null,
     cookieHeader = "",
+    userAgent = "",
     existingTender = null,
+    report = null,
 }) => {
     let bidPromoted = false;
     try {
@@ -1262,6 +1363,7 @@ export const processTender = async ({
                 specificationLinks: baseSpecLinks,
                 existingLinks: existingSpecLinks,
                 cookieHeader,
+                userAgent,
                 tenderId: tender_id,
             })) || null;
 
@@ -1277,6 +1379,7 @@ export const processTender = async ({
             });
 
             if (!tenderRowId) {
+                if (report) report.error = "Database insert failed";
                 return false;
             }
 
@@ -1306,6 +1409,7 @@ export const processTender = async ({
         return true;
     } catch (error) {
         logger.error(`Failed to process tender ${tender_id}: ${error}`);
+        if (report) report.error = `Processing failed: ${error?.message || error}`;
         return false;
     } finally {
         // Promoted download already lives under DIRECTORY_MEDIA; only clean leftover temp.
@@ -1315,6 +1419,78 @@ export const processTender = async ({
     }
 };
 
+const SCAN_DETAIL_LIMITS = { inserted: 150, failed: 150, existing: 50, ra: 30 };
+
+export const GEM_SCAN_ITEM_OUTCOMES = {
+    INSERTED: "inserted",
+    PARTIAL: "partial",
+    NO_RESULTS: "no_results",
+    NO_CATEGORY_MATCH: "no_category_match",
+    SKIPPED_ONLY: "skipped_only",
+    FAILED: "failed",
+};
+
+function scanItemType(searchKeyword, searchMode) {
+    if (GEM_BID_NUMBER.test(searchKeyword) || GEM_RA_NUMBER.test(searchKeyword)) {
+        return "tender_number";
+    }
+    return searchMode === GEM_SEARCH_MODES.ALL_BIDS ? "keyword" : "category";
+}
+
+function createScanResult(searchKeyword, searchMode) {
+    return {
+        keyword: searchKeyword,
+        item_type: scanItemType(searchKeyword, searchMode),
+        search_mode: searchMode,
+        outcome: GEM_SCAN_ITEM_OUTCOMES.NO_RESULTS,
+        matched_category: null,
+        total_records: 0,
+        expected_pages: 0,
+        pages_scanned: 0,
+        ended_early: false,
+        cards_found: 0,
+        inserted: 0,
+        skipped_existing: 0,
+        skipped_ra: 0,
+        failed: 0,
+        error: null,
+        tenders: { inserted: [], failed: [], existing: [], ra: [] },
+    };
+}
+
+function recordScanTender(result, kind, entry) {
+    const list = result.tenders[kind];
+    if (list.length < SCAN_DETAIL_LIMITS[kind]) {
+        list.push(entry);
+    }
+}
+
+function finalizeScanResult(result) {
+    if (result.error) {
+        result.outcome =
+            result.inserted > 0 ? GEM_SCAN_ITEM_OUTCOMES.PARTIAL : GEM_SCAN_ITEM_OUTCOMES.FAILED;
+    } else if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.NO_CATEGORY_MATCH) {
+        // keep
+    } else if (result.inserted > 0 && result.failed > 0) {
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.PARTIAL;
+    } else if (result.inserted > 0) {
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.INSERTED;
+    } else if (result.failed > 0) {
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.FAILED;
+        result.error = `${result.failed} tender(s) failed to download or save`;
+    } else if (result.skipped_existing > 0 || result.skipped_ra > 0) {
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.SKIPPED_ONLY;
+    } else {
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.NO_RESULTS;
+    }
+    return result;
+}
+
+/**
+ * Searches GeM for one keyword / category / bid number and inserts new tenders.
+ * Never throws: failures are reported on the returned result.
+ * first_result_only: stop after the first non-RA tender (Add tender by number).
+ */
 export const searchTendersByKeyword = async (
     driver,
     {
@@ -1323,9 +1499,11 @@ export const searchTendersByKeyword = async (
         category_group_id = null,
         tender_category_id = null,
         search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
+        first_result_only = false,
     },
 ) => {
     const searchKeyword = String(keyword || "").trim();
+    const result = createScanResult(searchKeyword, search_mode);
     const resolvedCategoryGroupId =
         category_group_id != null && Number(category_group_id) >= 1
             ? Number(category_group_id)
@@ -1336,162 +1514,204 @@ export const searchTendersByKeyword = async (
             : null;
     if (!searchKeyword) {
         logger.info("No keyword configured, skipping search.");
-        return 0;
+        return finalizeScanResult(result);
     }
 
     if (GEM_RA_NUMBER.test(searchKeyword)) {
         logger.info(`Skipping RA number keyword (not scanning/downloading): ${searchKeyword}`);
-        return 0;
+        result.skipped_ra = 1;
+        recordScanTender(result, "ra", { tender_id: searchKeyword });
+        return finalizeScanResult(result);
     }
 
-    await ensureTenderStorage();
+    try {
+        await ensureTenderStorage();
 
-    const knownTenderIds = new Set(await getAllGemTenderIds());
-    logger.info(`Scan skip cache loaded: ${knownTenderIds.size} existing tender id(s)`);
+        const knownTenderIds = new Set(await getAllGemTenderIds());
+        logger.info(`Scan skip cache loaded: ${knownTenderIds.size} existing tender id(s)`);
 
-    let page;
+        let page;
 
-    if (GEM_BID_NUMBER.test(searchKeyword)) {
-        page = new GemPage(driver, GEM_URL);
-        await page.open();
-        logger.info(`Advance-search by Bid number: ${searchKeyword}`);
-        await page.setBidNumber(searchKeyword);
-    } else if (search_mode === GEM_SEARCH_MODES.ALL_BIDS) {
-        page = new GemAllBidsPage(driver, GEM_URL);
-        await page.open();
-        await page.selectSearchType(!!exact_search);
-        await page.setKeyword(searchKeyword);
-        logger.info(
-            `All-bids keyword search: ${searchKeyword} (${exact_search ? "Exact Search" : "Contains"})`,
-        );
-    } else {
-        page = new GemPage(driver, GEM_URL);
-        await page.open();
-        await page.clearBidNumber();
-        const categoryMatch = await page.selectCategoryByKeyword(
-            searchKeyword,
-            !!exact_search,
-        );
-        if (!categoryMatch?.ok) {
+        if (GEM_BID_NUMBER.test(searchKeyword)) {
+            page = new GemPage(driver, GEM_URL);
+            await page.open();
+            logger.info(`Advance-search by Bid number: ${searchKeyword}`);
+            await page.setBidNumber(searchKeyword);
+        } else if (search_mode === GEM_SEARCH_MODES.ALL_BIDS) {
+            page = new GemAllBidsPage(driver, GEM_URL);
+            await page.open();
+            await page.selectSearchType(!!exact_search);
+            await page.setKeyword(searchKeyword);
             logger.info(
-                `No GeM category match for keyword: ${searchKeyword}` +
-                    (exact_search ? " (exact)" : ""),
+                `All-bids keyword search: ${searchKeyword} (${exact_search ? "Exact Search" : "Contains"})`,
             );
-            return 0;
-        }
-
-        logger.info(
-            `Advance-search category selected for keyword "${searchKeyword}": ${categoryMatch.text}`,
-        );
-    }
-
-    await page.clickSearch();
-    await page.waitForSearchSettled();
-    await page.bidCardContainer();
-
-    if (await page.isNoDataFoundVisible()) {
-        logger.info(`No tenders found for keyword: ${searchKeyword}`);
-        return 0;
-    }
-
-    if (!(await page.isPaginationVisible())) {
-        logger.info(`No tenders found for keyword: ${searchKeyword}`);
-        return 0;
-    }
-
-    const lastPage = await page.getLastPageNumber();
-    let changedCount = 0;
-
-    for (let pageNumber = 1; pageNumber <= lastPage; pageNumber++) {
-        logger.info(`Downloading page ${pageNumber} of ${lastPage} for ${searchKeyword}...`);
-
-        const cards = await page.bidCards();
-
-        for (let cardIndex = 0; cardIndex < cards.length; cardIndex++) {
-            const card = (await page.bidCards())[cardIndex];
-            if (!card) {
-                continue;
-            }
-
-            let cardText = "";
-            try {
-                cardText = await card.getText();
-            } catch (error) {
-                logger.error(`Failed to read bid card text: ${error}`);
-                continue;
-            }
-
-            if (isReverseAuctionCard(cardText)) {
-                const bidHint =
-                    cardText.match(/Bid\s*No\.?\s*:\s*(GEM\/\d{4}\/B\/\d+)/i)?.[1] ||
-                    cardText.match(/(GEM\/\d{4}\/B\/\d+)/i)?.[0] ||
-                    null;
-                const raHint =
-                    cardText.match(/RA\s*NO\s*:\s*(GEM\/\d{4}\/R\/\d+)/i)?.[1] ||
-                    cardText.match(/(GEM\/\d{4}\/R\/\d+)/i)?.[0] ||
-                    "unknown";
+        } else {
+            page = new GemPage(driver, GEM_URL);
+            await page.open();
+            await page.clearBidNumber();
+            const categoryMatch = await page.selectCategoryByKeyword(
+                searchKeyword,
+                !!exact_search,
+            );
+            if (!categoryMatch?.ok) {
                 logger.info(
-                    `Skipping RA card (not scanning/downloading) | keyword=${searchKeyword} page=${pageNumber} card=${cardIndex + 1} bid=${bidHint || "n/a"} ra=${raHint}`,
+                    `No GeM category match for keyword: ${searchKeyword}` +
+                        (exact_search ? " (exact)" : ""),
                 );
-                continue;
+                result.outcome = GEM_SCAN_ITEM_OUTCOMES.NO_CATEGORY_MATCH;
+                return finalizeScanResult(result);
             }
 
-            const tenders = await page.cardBidDownloadLinks(card);
-            for (let index = 0; index < tenders.length; index++) {
-                // Re-resolve links each pass; DOM can go stale after downloads.
-                const freshLinks = await page.cardBidDownloadLinks(
-                    (await page.bidCards())[cardIndex],
-                );
-                const tender = freshLinks[index];
-                if (!tender) {
+            result.matched_category = categoryMatch.text || null;
+            logger.info(
+                `Advance-search category selected for keyword "${searchKeyword}": ${categoryMatch.text}`,
+            );
+        }
+
+        await page.clickSearch();
+        await page.waitForSearchSettled();
+        await page.bidCardContainer();
+
+        if (await page.isNoDataFoundVisible()) {
+            logger.info(`No tenders found for keyword: ${searchKeyword}`);
+            return finalizeScanResult(result);
+        }
+
+        const summary = await page.readRecordsSummary();
+        result.total_records = summary?.total || 0;
+        const expectedPages = await page.getLastPageNumber();
+        result.expected_pages = expectedPages;
+        // Results shrink mid-scan as bids close; allow a little slack over the initial count.
+        const maxPages = expectedPages + 2;
+
+        let stop = false;
+        for (let pageNumber = 1; pageNumber <= maxPages && !stop; pageNumber++) {
+            logger.info(
+                `Downloading page ${pageNumber} of ~${expectedPages} for ${searchKeyword}...`,
+            );
+            result.pages_scanned = pageNumber;
+
+            const cards = await page.bidCards();
+            result.cards_found += cards.length;
+
+            for (let cardIndex = 0; cardIndex < cards.length && !stop; cardIndex++) {
+                const card = (await page.bidCards())[cardIndex];
+                if (!card) {
                     continue;
                 }
 
-                const tenderId = (await tender.getText()).trim();
-                if (!tenderId) {
-                    continue;
-                }
-
-                if (knownTenderIds.has(tenderId)) {
-                    logger.info(`Skipping already-inserted tender: ${tenderId}`);
-                    continue;
-                }
-
+                let cardText = "";
                 try {
-                    const { tenderFile, document, buffer } = await downloadTender(
-                        driver,
-                        tender,
-                    );
-                    const cookies = await driver.manage().getCookies();
-                    const cookieHeader = cookies
-                        .map((cookie) => `${cookie.name}=${cookie.value}`)
-                        .join("; ");
-                    const changed = await processTender({
-                        tenderFile,
-                        category_group_id: resolvedCategoryGroupId,
-                        tender_category_id: resolvedTenderCategoryId,
-                        tender_id: tenderId,
-                        document,
-                        buffer,
-                        cookieHeader,
-                        existingTender: null,
-                    });
-                    if (changed) {
-                        knownTenderIds.add(tenderId);
-                        changedCount += 1;
-                    }
+                    cardText = await card.getText();
                 } catch (error) {
-                    logger.error(`Failed download ${tenderId}: ${error}`);
+                    logger.error(`Failed to read bid card text: ${error}`);
+                    continue;
                 }
 
-                await sleep(driver, DELAY_SHORT);
+                if (isReverseAuctionCard(cardText)) {
+                    const bidHint =
+                        cardText.match(/Bid\s*No\.?\s*:\s*(GEM\/\d{4}\/B\/\d+)/i)?.[1] ||
+                        cardText.match(/(GEM\/\d{4}\/B\/\d+)/i)?.[0] ||
+                        null;
+                    const raHint =
+                        cardText.match(/RA\s*NO\s*:\s*(GEM\/\d{4}\/R\/\d+)/i)?.[1] ||
+                        cardText.match(/(GEM\/\d{4}\/R\/\d+)/i)?.[0] ||
+                        "unknown";
+                    logger.info(
+                        `Skipping RA card (not scanning/downloading) | keyword=${searchKeyword} page=${pageNumber} card=${cardIndex + 1} bid=${bidHint || "n/a"} ra=${raHint}`,
+                    );
+                    result.skipped_ra += 1;
+                    recordScanTender(result, "ra", { tender_id: raHint, bid: bidHint });
+                    continue;
+                }
+
+                const tenders = await page.cardBidDownloadLinks(card);
+                for (let index = 0; index < tenders.length && !stop; index++) {
+                    // Re-resolve links each pass; DOM can go stale after downloads.
+                    const freshLinks = await page.cardBidDownloadLinks(
+                        (await page.bidCards())[cardIndex],
+                    );
+                    const tender = freshLinks[index];
+                    if (!tender) {
+                        continue;
+                    }
+
+                    const tenderId = (await tender.getText()).trim();
+                    if (!tenderId) {
+                        continue;
+                    }
+
+                    if (knownTenderIds.has(tenderId)) {
+                        logger.info(`Skipping already-inserted tender: ${tenderId}`);
+                        result.skipped_existing += 1;
+                        recordScanTender(result, "existing", { tender_id: tenderId });
+                        if (first_result_only) stop = true;
+                        continue;
+                    }
+
+                    try {
+                        const { tenderFile, document, buffer, sessionHeaders } =
+                            await downloadTender(driver, tender);
+                        const report = {};
+                        const changed = await processTender({
+                            tenderFile,
+                            category_group_id: resolvedCategoryGroupId,
+                            tender_category_id: resolvedTenderCategoryId,
+                            tender_id: tenderId,
+                            document,
+                            buffer,
+                            cookieHeader: sessionHeaders.cookieHeader,
+                            userAgent: sessionHeaders.userAgent,
+                            existingTender: null,
+                            report,
+                        });
+                        if (changed) {
+                            knownTenderIds.add(tenderId);
+                            result.inserted += 1;
+                            recordScanTender(result, "inserted", { tender_id: tenderId });
+                        } else {
+                            result.failed += 1;
+                            recordScanTender(result, "failed", {
+                                tender_id: tenderId,
+                                error: report.error || "Not saved",
+                            });
+                        }
+                    } catch (error) {
+                        logger.error(`Failed download ${tenderId}: ${error}`);
+                        result.failed += 1;
+                        recordScanTender(result, "failed", {
+                            tender_id: tenderId,
+                            error: String(error?.message || error).slice(0, 300),
+                        });
+                    }
+
+                    if (first_result_only) stop = true;
+                    await sleep(driver, DELAY_SHORT);
+                }
+            }
+
+            if (stop) break;
+
+            const current = await page.readRecordsSummary();
+            if (current && current.to >= current.total) {
+                break;
+            }
+            if (!(await goToNextPage(driver, page))) {
+                break;
             }
         }
 
-        if (pageNumber < lastPage) {
-            await goToNextPage(driver, page);
+        if (!first_result_only && result.pages_scanned < expectedPages) {
+            result.ended_early = true;
+            logger.info(
+                `Reached last page at ${result.pages_scanned} (expected ${expectedPages}) for ${searchKeyword}`,
+            );
         }
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`Scan failed for "${searchKeyword}": ${message}`);
+        result.error = message.slice(0, 1000);
     }
 
-    return changedCount;
+    return finalizeScanResult(result);
 };

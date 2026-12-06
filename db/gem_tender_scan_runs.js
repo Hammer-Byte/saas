@@ -104,9 +104,25 @@ export async function getAllGemTenderScanRuns() {
             SELECT
                 GEM_TENDER_SCAN_RUNS.*,
                 USERS.full_name AS created_by_name,
-                USERS.email AS created_by_email
+                USERS.email AS created_by_email,
+                ITEMS.item_total,
+                ITEMS.item_failed,
+                ITEMS.skipped_existing_total,
+                ITEMS.skipped_ra_total,
+                ITEMS.failed_total
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
+            LEFT JOIN (
+                SELECT
+                    run_id,
+                    COUNT(*) AS item_total,
+                    SUM(CASE WHEN outcome = 'failed' THEN 1 ELSE 0 END) AS item_failed,
+                    SUM(skipped_existing_count) AS skipped_existing_total,
+                    SUM(skipped_ra_count) AS skipped_ra_total,
+                    SUM(failed_count) AS failed_total
+                FROM GEM_TENDER_SCAN_RUN_ITEMS
+                GROUP BY run_id
+            ) AS ITEMS ON ITEMS.run_id = GEM_TENDER_SCAN_RUNS.id
             ORDER BY GEM_TENDER_SCAN_RUNS.id DESC
         `,
     )

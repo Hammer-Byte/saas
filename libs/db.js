@@ -777,6 +777,36 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUN_ITEMS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            run_id INT NOT NULL,
+            position INT NOT NULL DEFAULT 0,
+            item_type VARCHAR(32) NOT NULL DEFAULT 'keyword',
+            label VARCHAR(255) NOT NULL,
+            search_mode VARCHAR(32) NULL,
+            matched_category_text VARCHAR(512) NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'pending',
+            outcome VARCHAR(32) NULL,
+            total_records INT NOT NULL DEFAULT 0,
+            expected_pages INT NOT NULL DEFAULT 0,
+            pages_scanned INT NOT NULL DEFAULT 0,
+            ended_early BOOLEAN NOT NULL DEFAULT FALSE,
+            cards_found INT NOT NULL DEFAULT 0,
+            inserted_count INT NOT NULL DEFAULT 0,
+            skipped_existing_count INT NOT NULL DEFAULT 0,
+            skipped_ra_count INT NOT NULL DEFAULT 0,
+            failed_count INT NOT NULL DEFAULT 0,
+            error_message TEXT NULL,
+            details MEDIUMTEXT NULL,
+            started_on DATETIME NULL,
+            finished_on DATETIME NULL,
+            INDEX idx_gem_tender_scan_run_items_run (run_id),
+            CONSTRAINT fk_gem_tender_scan_run_items_run
+                FOREIGN KEY (run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVERS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(128) NOT NULL,

@@ -67,8 +67,14 @@ import { getAllGemCategories } from "../db/gem_categories.js";
 import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
-import { getAllGemTenderScanRuns } from "../db/gem_tender_scan_runs.js";
 import {
+    getAllGemTenderScanRuns,
+    getGemTenderScanRunById,
+} from "../db/gem_tender_scan_runs.js";
+import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
+import {
+    GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS,
+    GEM_TENDER_SCAN_ITEM_TYPE_LABELS,
     GEM_TENDER_SCAN_STATUS_LABELS,
     GEM_TENDER_SCAN_TYPE_LABELS,
 } from "../constants.js";
@@ -1469,6 +1475,43 @@ export const uiRoutes = new Elysia()
                         runs: await getAllGemTenderScanRuns(),
                         GEM_TENDER_SCAN_TYPE_LABELS,
                         GEM_TENDER_SCAN_STATUS_LABELS,
+                    }),
+                );
+            })
+            .get("/app/gem-tender-scan-history/:id", async ({ render, session, redirect, params }) => {
+                if (
+                    !canUseGemCategories(session?.authorities, {
+                        super_admin: session?.super_admin,
+                    })
+                ) {
+                    return redirect("/app");
+                }
+                const runId = Number(params.id);
+                const run = runId >= 1 ? await getGemTenderScanRunById({ id: runId }) : null;
+                if (!run) {
+                    return redirect("/app/gem-tender-scan-history");
+                }
+                const items = (await getGemTenderScanRunItemsByRunId({ run_id: runId })).map(
+                    (item) => {
+                        let details = { inserted: [], failed: [], existing: [], ra: [] };
+                        try {
+                            details = { ...details, ...(JSON.parse(item.details || "{}") || {}) };
+                        } catch {
+                            // keep empty details
+                        }
+                        return { ...item, details };
+                    },
+                );
+                return render(
+                    "gem-tender-scan-run",
+                    appPage(session, {
+                        title: `Scan #${run.id} — GEM Tenders — HammerByte`,
+                        run,
+                        items,
+                        GEM_TENDER_SCAN_TYPE_LABELS,
+                        GEM_TENDER_SCAN_STATUS_LABELS,
+                        GEM_TENDER_SCAN_ITEM_TYPE_LABELS,
+                        GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS,
                     }),
                 );
             })
