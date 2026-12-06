@@ -100,3 +100,35 @@ export async function getGemTenderScanRunItemsByRunId({ run_id }) {
             return [];
         });
 }
+
+const NOT_RECORDED_MESSAGE = "Interrupted: the result of this search was not recorded";
+
+/**
+ * Close searches still marked "running" although their run is over (result failed to save, or the
+ * server restarted). With `run_id` only that run is touched; without it every finished run is swept.
+ */
+export async function closeUnfinishedGemTenderScanRunItems({ run_id = null, finished_on }) {
+    await executeSQLQuery((sql) =>
+        run_id
+            ? sql`
+                UPDATE GEM_TENDER_SCAN_RUN_ITEMS
+                SET status = 'finished',
+                    outcome = 'failed',
+                    error_message = ${NOT_RECORDED_MESSAGE},
+                    finished_on = COALESCE(finished_on, ${finished_on})
+                WHERE run_id = ${run_id} AND status = 'running'
+            `
+            : sql`
+                UPDATE GEM_TENDER_SCAN_RUN_ITEMS AS ITEMS
+                INNER JOIN GEM_TENDER_SCAN_RUNS AS RUNS ON RUNS.id = ITEMS.run_id
+                SET ITEMS.status = 'finished',
+                    ITEMS.outcome = 'failed',
+                    ITEMS.error_message = ${NOT_RECORDED_MESSAGE},
+                    ITEMS.finished_on = COALESCE(ITEMS.finished_on, ${finished_on})
+                WHERE ITEMS.status = 'running'
+                  AND RUNS.status NOT IN ('queued', 'running', 'stopping')
+            `,
+    ).catch((error) => {
+        logger.error(`closeUnfinishedGemTenderScanRunItems: ${error}`);
+    });
+}

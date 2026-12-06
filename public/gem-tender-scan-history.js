@@ -177,7 +177,9 @@
         if (items.length) {
             const rows = items
                 .map((item, index) => {
-                    const outcome = item.outcome || item.status;
+                    // A search still "running" inside a finished run was interrupted; never show it as live.
+                    const outcome =
+                        item.outcome || (!isActive(run) && item.status === "running" ? "failed" : item.status);
                     const pages = `${num(item.pages_scanned)}${num(item.expected_pages) ? `/${num(item.expected_pages)}` : ""}${
                         num(item.ended_early)
                             ? ' <span class="text-secondary" title="Results shrank while scanning (bids closed); reached the real last page early">*</span>'

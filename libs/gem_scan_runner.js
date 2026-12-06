@@ -10,10 +10,11 @@ import {
 import { notifyGemScanFinished } from "./gem_scan_notify.js";
 import { prepareOutOfScopePhrases } from "./gem_out_of_scope.js";
 import {
+    closeUnfinishedGemTenderScanRunItems,
     createGemTenderScanRunItem,
     finishGemTenderScanRunItem,
 } from "../db/gem_tender_scan_run_items.js";
-import { toDbDateTime } from "./date.js";
+import { getIstDateTime } from "./date.js";
 import { openHeadlessFirefox, quitDriver } from "./gem_browser.js";
 import { cleanupCachedSourceMediaForClosedTenders } from "./gem_tender_source_files.js";
 import { GEM_SCAN_ITEM_OUTCOMES, searchTendersByKeyword } from "./tenderer/gem_crawler.js";
@@ -106,7 +107,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             status: GEM_TENDER_SCAN_STATUSES.STOPPED,
             tender_count: 0,
             error_message: "Stopped before it started",
-            finished_on: toDbDateTime(new Date()),
+            finished_on: getIstDateTime(),
         });
         stopRequests.delete(runId);
         await notifyGemScanFinished({ runId });
@@ -167,7 +168,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                       item_type: initialItemType(entry),
                       label: entry.keyword,
                       search_mode: entry.search_mode,
-                      started_on: toDbDateTime(new Date()),
+                      started_on: getIstDateTime(),
                   })
                 : null;
 
@@ -214,7 +215,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                     out_of_scope_count: result.out_of_scope || 0,
                     error_message: result.error,
                     details: JSON.stringify(result.tenders),
-                    finished_on: toDbDateTime(new Date()),
+                    finished_on: getIstDateTime(),
                 });
             }
 
@@ -249,7 +250,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                 status,
                 tender_count: totals.inserted,
                 error_message: summary,
-                finished_on: toDbDateTime(new Date()),
+                finished_on: getIstDateTime(),
             });
         }
 
@@ -265,12 +266,19 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                 status: GEM_TENDER_SCAN_STATUSES.FAILED,
                 tender_count: totals.inserted,
                 error_message: `${message} (${runSummary(totals)})`,
-                finished_on: toDbDateTime(new Date()),
+                finished_on: getIstDateTime(),
             });
         }
     } finally {
         await quitDriver(driver, "gem-scan");
-        if (trackRun) stopRequests.delete(runId);
+        if (trackRun) {
+            stopRequests.delete(runId);
+            // A search whose result could not be saved must not stay "running" forever.
+            await closeUnfinishedGemTenderScanRunItems({
+                run_id: runId,
+                finished_on: getIstDateTime(),
+            });
+        }
     }
 
     // Always tell whoever started the scan how it went (completed, errors, failed or stopped).
@@ -295,8 +303,9 @@ export function enqueueGemScanJob({ runId, keywords, createdBy = null }) {
 export async function initGemScanRunner() {
     const interruptedRunIds = await getUnfinishedGemTenderScanRunIds();
     await recoverStaleGemTenderScanRuns({
-        finished_on: toDbDateTime(new Date()),
+        finished_on: getIstDateTime(),
     });
+    await closeUnfinishedGemTenderScanRunItems({ finished_on: getIstDateTime() });
     // A restart kills any scan in flight; those starters get a "failed" summary too.
     for (const runId of interruptedRunIds) {
         await notifyGemScanFinished({ runId });
