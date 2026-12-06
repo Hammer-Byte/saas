@@ -604,6 +604,18 @@ export async function generateDBTables() {
                 ON DELETE RESTRICT
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_OUT_OF_SCOPE_PHRASES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            phrase VARCHAR(255) NOT NULL,
+            created_by INT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_gem_out_of_scope_phrase (phrase),
+            CONSTRAINT fk_gem_out_of_scope_phrases_created_by
+                FOREIGN KEY (created_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDERS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             category_group_id INT NULL,
@@ -796,6 +808,7 @@ export async function generateDBTables() {
             skipped_existing_count INT NOT NULL DEFAULT 0,
             skipped_ra_count INT NOT NULL DEFAULT 0,
             failed_count INT NOT NULL DEFAULT 0,
+            out_of_scope_count INT NOT NULL DEFAULT 0,
             error_message TEXT NULL,
             details MEDIUMTEXT NULL,
             started_on DATETIME NULL,

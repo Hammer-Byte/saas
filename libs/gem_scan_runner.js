@@ -1,9 +1,12 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
+import { getAllGemOutOfScopePhrases } from "../db/gem_out_of_scope_phrases.js";
 import {
+    getGemTenderScanRunById,
     recoverStaleGemTenderScanRuns,
     updateGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
+import { prepareOutOfScopePhrases } from "./gem_out_of_scope.js";
 import {
     createGemTenderScanRunItem,
     finishGemTenderScanRunItem,
@@ -58,7 +61,8 @@ function failedResult(entry, message) {
         skipped_ra: 0,
         failed: 0,
         error: message,
-        tenders: { inserted: [], failed: [], existing: [], ra: [] },
+        out_of_scope: 0,
+        tenders: { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] },
     };
 }
 
@@ -67,6 +71,7 @@ function runSummary(totals) {
         `${totals.inserted} new`,
         `${totals.skippedExisting} already in DB`,
     ];
+    if (totals.outOfScope) parts.push(`${totals.outOfScope} marked out of scope`);
     if (totals.skippedRa) parts.push(`${totals.skippedRa} RA skipped`);
     if (totals.failedTenders) parts.push(`${totals.failedTenders} tender(s) failed`);
     if (totals.failedItems) {
@@ -75,12 +80,25 @@ function runSummary(totals) {
     return parts.join(", ");
 }
 
-async function runGemScan({ runId, keywords }) {
+async function runGemScan({ runId, keywords, createdBy = null }) {
     const keywordList = normalizeKeywords(keywords);
     if (!keywordList.length) {
         throw new Error("No keywords to scan");
     }
     const trackRun = runId >= 1;
+
+    // Out of scope phrases are loaded once per run; matches are attributed to whoever started it.
+    let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
+    if (!scanUserId && trackRun) {
+        const run = await getGemTenderScanRunById({ id: runId });
+        scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
+    }
+    const outOfScopePhrases = scanUserId
+        ? prepareOutOfScopePhrases(await getAllGemOutOfScopePhrases())
+        : [];
+    if (outOfScopePhrases.length) {
+        logger.info(`gem scan: ${outOfScopePhrases.length} out of scope phrase(s) active`);
+    }
 
     if (trackRun) {
         await updateGemTenderScanRunById({
@@ -96,6 +114,7 @@ async function runGemScan({ runId, keywords }) {
         skippedExisting: 0,
         skippedRa: 0,
         failedTenders: 0,
+        outOfScope: 0,
         failedItems: 0,
     };
 
@@ -119,7 +138,11 @@ async function runGemScan({ runId, keywords }) {
 
             let result;
             try {
-                result = await searchTendersByKeyword(driver, entry);
+                result = await searchTendersByKeyword(driver, {
+                    ...entry,
+                    outOfScopePhrases,
+                    scanUserId,
+                });
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 logger.error(`gem scan item "${entry.keyword}" failed: ${message}`);
@@ -130,6 +153,7 @@ async function runGemScan({ runId, keywords }) {
             totals.skippedExisting += result.skipped_existing;
             totals.skippedRa += result.skipped_ra;
             totals.failedTenders += result.failed;
+            totals.outOfScope += result.out_of_scope || 0;
             if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
                 totals.failedItems += 1;
             }
@@ -149,6 +173,7 @@ async function runGemScan({ runId, keywords }) {
                     skipped_existing_count: result.skipped_existing,
                     skipped_ra_count: result.skipped_ra,
                     failed_count: result.failed,
+                    out_of_scope_count: result.out_of_scope || 0,
                     error_message: result.error,
                     details: JSON.stringify(result.tenders),
                     finished_on: toDbDateTime(new Date()),
@@ -206,10 +231,10 @@ async function runGemScan({ runId, keywords }) {
  * Queue a GeM scan on a single in-process chain (one browser at a time).
  * Returns a job-like handle for API compatibility ({ id }).
  */
-export function enqueueGemScanJob({ runId, keywords }) {
+export function enqueueGemScanJob({ runId, keywords, createdBy = null }) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
     queueTail = queueTail
-        .then(() => runGemScan({ runId: Number(runId), keywords }))
+        .then(() => runGemScan({ runId: Number(runId), keywords, createdBy }))
         .catch((error) => {
             const message = error instanceof Error ? error.message : String(error);
             logger.error(`gem scan queue error: ${message}`);

@@ -24,9 +24,10 @@
         acc.existing += Number(item.skipped_existing_count || 0);
         acc.ra += Number(item.skipped_ra_count || 0);
         acc.failed += Number(item.failed_count || 0);
+        acc.outOfScope += Number(item.out_of_scope_count || 0);
         acc.records += Number(item.total_records || 0);
         return acc;
-    }, { inserted: 0, existing: 0, ra: 0, failed: 0, records: 0 });
+    }, { inserted: 0, existing: 0, ra: 0, failed: 0, outOfScope: 0, records: 0 });
 %>
 
 <main class="hb-main">
@@ -65,6 +66,7 @@
                 ["Searches", items.length, ""],
                 ["GeM records found", totals.records, ""],
                 ["New tenders", totals.inserted, "text-success"],
+                ["Marked out of scope", totals.outOfScope, totals.outOfScope ? "text-warning" : ""],
                 ["Already in DB", totals.existing, ""],
                 ["RA skipped", totals.ra, ""],
                 ["Failed tenders", totals.failed, totals.failed ? "text-danger" : ""],
@@ -103,6 +105,7 @@
                                     <th scope="col" class="text-end">Records</th>
                                     <th scope="col" class="text-end">Pages</th>
                                     <th scope="col" class="text-end">New</th>
+                                    <th scope="col" class="text-end" title="New tenders marked out of scope by a phrase">Out of scope</th>
                                     <th scope="col" class="text-end">In DB</th>
                                     <th scope="col" class="text-end">RA</th>
                                     <th scope="col" class="text-end">Failed</th>
@@ -114,7 +117,7 @@
                                     <%
                                         const outcome = item.outcome || item.status;
                                         const d = item.details || {};
-                                        const hasDetails = (d.inserted || []).length || (d.failed || []).length || (d.existing || []).length || (d.ra || []).length;
+                                        const hasDetails = (d.inserted || []).length || (d.failed || []).length || (d.existing || []).length || (d.ra || []).length || (d.out_of_scope || []).length;
                                     %>
                                     <tr>
                                         <td><%= index + 1 %></td>
@@ -132,6 +135,7 @@
                                             <% if (Number(item.ended_early)) { %><span class="text-secondary" title="Results shrank while scanning (bids closed); reached the real last page early">*</span><% } %>
                                         </td>
                                         <td class="text-end <%= Number(item.inserted_count) ? 'text-success fw-semibold' : '' %>"><%= Number(item.inserted_count || 0) %></td>
+                                        <td class="text-end <%= Number(item.out_of_scope_count) ? 'text-warning fw-semibold' : '' %>"><%= Number(item.out_of_scope_count || 0) %></td>
                                         <td class="text-end"><%= Number(item.skipped_existing_count || 0) %></td>
                                         <td class="text-end"><%= Number(item.skipped_ra_count || 0) %></td>
                                         <td class="text-end <%= Number(item.failed_count) ? 'text-danger fw-semibold' : '' %>"><%= Number(item.failed_count || 0) %></td>
@@ -140,7 +144,7 @@
                                     <% if (hasDetails) { %>
                                         <tr class="table-light">
                                             <td></td>
-                                            <td colspan="11">
+                                            <td colspan="12">
                                                 <details>
                                                     <summary class="text-primary">Tender details</summary>
                                                     <div class="row g-3 mt-1">
@@ -150,6 +154,16 @@
                                                                 <ul class="mb-0 ps-3">
                                                                     <% d.failed.forEach(function (t) { %>
                                                                         <li><code><%= t.tender_id %></code> — <%= t.error || "Unknown error" %></li>
+                                                                    <% }) %>
+                                                                </ul>
+                                                            </div>
+                                                        <% } %>
+                                                        <% if ((d.out_of_scope || []).length) { %>
+                                                            <div class="col-12 col-xl-6">
+                                                                <p class="fw-semibold text-warning mb-1">Marked out of scope (<%= d.out_of_scope.length %><%= Number(item.out_of_scope_count) > d.out_of_scope.length ? " of " + item.out_of_scope_count : "" %>)</p>
+                                                                <ul class="mb-0 ps-3">
+                                                                    <% d.out_of_scope.forEach(function (t) { %>
+                                                                        <li><code><%= t.tender_id %></code> — phrase “<%= t.phrase %>”</li>
                                                                     <% }) %>
                                                                 </ul>
                                                             </div>

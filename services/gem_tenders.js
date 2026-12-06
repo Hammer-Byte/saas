@@ -2,7 +2,6 @@ import { logger } from "@hammerbyte/utils";
 import {
     AUTHORITIES,
     GEM_TENDER_ELIGIBILITY_CHOICES,
-    GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
     GEM_TENDER_LOCK_MESSAGES,
     GEM_TENDER_SCAN_TYPES,
     GEM_TENDER_STAGE_LABELS,
@@ -32,6 +31,11 @@ import {
     notifyGemTendersBulkAssigned,
 } from "../libs/gem_tender_notify.js";
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
+import {
+    eligibilityFlags,
+    eligibilityLabel,
+    eligibilityPatch,
+} from "../libs/gem_tender_eligibility.js";
 import { getCurrentUser } from "./authentication.js";
 
 /** Super admin or users with the GEM Tenders page authority. */
@@ -67,18 +71,8 @@ const MANUAL_STAGE_VALUES = new Set(
 
 const ELIGIBILITY_CHOICE_VALUES = new Set(Object.values(GEM_TENDER_ELIGIBILITY_CHOICES));
 
-/** Negative choices lock the tender with these messages. */
-const ELIGIBILITY_LOCK_MESSAGES = {
-    [GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE]: GEM_TENDER_LOCK_MESSAGES.NOT_ELIGIBLE,
-    [GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE]: GEM_TENDER_LOCK_MESSAGES.OUT_OF_SCOPE,
-};
-
 function stageLabel(stage) {
     return GEM_TENDER_STAGE_LABELS[stage] || "No stage";
-}
-
-function eligibilityLabel(choice) {
-    return GEM_TENDER_ELIGIBILITY_CHOICE_LABELS[choice] || "Not decided";
 }
 
 function isTenderLocked(tenderOrLocked) {
@@ -103,15 +97,6 @@ function eligibilityChoiceOf(tender) {
     if (Number(tender.ineligible)) return GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE;
     if (Number(tender.out_of_scope)) return GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE;
     return null;
-}
-
-function eligibilityFlags(choice) {
-    return {
-        eligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE,
-        ineligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE,
-        out_of_scope: choice === GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
-        requires_review: choice === GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW,
-    };
 }
 
 /** Lock message + list visibility to restore when a super admin locks an unlocked tender again; null if no reason. */
@@ -245,25 +230,6 @@ function parseIds(rawIds) {
     return Array.isArray(rawIds)
         ? [...new Set(rawIds.map((id) => Number(id)).filter((id) => id >= 1))]
         : [];
-}
-
-/** Patch fields for an eligibility choice (lock + clear stage on negative choices). */
-function eligibilityPatch({ choice }) {
-    const patch = { ...eligibilityFlags(choice) };
-    if (choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE) {
-        // Leave stage unset until the user picks one from the dropdown.
-        return patch;
-    }
-    // Requires review is a peer choice: clear stage, do not lock or hide.
-    if (choice === GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW) {
-        patch.stage = null;
-        return patch;
-    }
-    patch.stage = null;
-    patch.locked = true;
-    patch.lock_message = ELIGIBILITY_LOCK_MESSAGES[choice];
-    patch.hidden = true;
-    return patch;
 }
 
 function eligibilityActivities({ previousChoice, choice, previousStage, patch }) {
@@ -1133,6 +1099,7 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
     const job = enqueueGemScanJob({
         runId,
         keywords,
+        createdBy: currentUser.id,
     });
     if (!job) {
         set.status = 400;

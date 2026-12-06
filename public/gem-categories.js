@@ -6,6 +6,7 @@
         categories: page.categories || [],
         scanKeywords: page.scanKeywords || [],
         tenderCategories: page.tenderCategories || [],
+        phrases: page.outOfScopePhrases || [],
     };
     const selectedKeywordIds = new Set();
     const selectedCategoryIds = new Set();
@@ -32,6 +33,17 @@
     const tenderCategoriesEmpty = document.getElementById("gem-tender-categories-empty");
     const tenderCategoriesTableWrap = document.getElementById("gem-tender-categories-table-wrap");
     const tenderCategoryAddButton = document.getElementById("gem-tender-category-add-btn");
+
+    const phrasesTbody = document.getElementById("gem-phrases-tbody");
+    const phrasesEmpty = document.getElementById("gem-phrases-empty");
+    const phrasesTableWrap = document.getElementById("gem-phrases-table-wrap");
+    const phraseAddButton = document.getElementById("gem-phrase-add-btn");
+    const phraseModalElement = document.getElementById("gem-phrase-modal");
+    const phraseForm = document.getElementById("gem-phrase-form");
+    const phraseFormAlert = document.getElementById("gem-phrase-form-alert");
+    const phraseIdInput = document.getElementById("gem-phrase-id");
+    const phraseInput = document.getElementById("gem-phrase-input");
+    const phraseSubmitButton = document.getElementById("gem-phrase-submit-btn");
 
     const keywordModalElement = document.getElementById("gem-keyword-modal");
     const keywordForm = document.getElementById("gem-keyword-form");
@@ -111,7 +123,7 @@
         const keywordCount = selectedKeywordIds.size;
         const categoryCount = selectedCategoryIds.size;
         const totalSelected = keywordCount + categoryCount;
-        const hideScan = activeScannerTab === "categories";
+        const hideScan = activeScannerTab === "categories" || activeScannerTab === "out-of-scope";
 
         scannerScanButton.classList.toggle("d-none", hideScan);
         scannerScanButton.disabled = totalSelected === 0 || hideScan;
@@ -750,7 +762,9 @@
 
     scannerTabs?.addEventListener("shown.bs.tab", (event) => {
         const target = event.target?.getAttribute("data-bs-target") || "";
-        if (target.includes("categories")) {
+        if (target.includes("out-of-scope")) {
+            activeScannerTab = "out-of-scope";
+        } else if (target.includes("categories")) {
             activeScannerTab = "categories";
         } else if (target.includes("advance")) {
             activeScannerTab = "advance";
@@ -877,10 +891,122 @@
         }
     });
 
+    // ---------- Out of scope phrases ----------
+
+    function renderPhrases() {
+        phrasesEmpty.classList.toggle("d-none", state.phrases.length > 0);
+        phrasesTableWrap.classList.toggle("d-none", state.phrases.length === 0);
+        phrasesTbody.innerHTML = state.phrases
+            .map(
+                (item) => `
+                <tr data-id="${item.id}">
+                    <td>${escapeHtml(item.phrase)}</td>
+                    <td class="text-secondary small">${escapeHtml(String(item.created_on || "").slice(0, 10))}</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary gem-phrase-edit-btn" title="Edit phrase" aria-label="Edit phrase">${editIcon}</button>
+                            <button type="button" class="btn btn-outline-danger gem-phrase-delete-btn" title="Delete phrase" aria-label="Delete phrase">${deleteIcon}</button>
+                        </div>
+                    </td>
+                </tr>`,
+            )
+            .join("");
+    }
+
+    async function loadPhrases() {
+        const { ok, data } = await apiRequest("/api/gem-out-of-scope-phrases");
+        if (!ok) {
+            showAlert(alertElement, data.error || "Failed to load phrases.");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+        }
+        state.phrases = data.phrases || [];
+        renderPhrases();
+    }
+
+    function openPhraseModal(item) {
+        phraseFormAlert.classList.add("d-none");
+        phraseIdInput.value = item ? item.id : "";
+        phraseInput.value = item ? item.phrase : "";
+        document.getElementById("gem-phrase-modal-title").textContent = item
+            ? "Edit phrase"
+            : "Add phrase";
+        bootstrap.Modal.getOrCreateInstance(phraseModalElement).show();
+    }
+
+    phraseAddButton.addEventListener("click", () => openPhraseModal(null));
+    phraseModalElement.addEventListener("shown.bs.modal", () => phraseInput.focus());
+
+    phraseForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        phraseFormAlert.classList.add("d-none");
+        const id = Number(phraseIdInput.value || 0);
+        const phrase = phraseInput.value.trim();
+        if (!phrase) {
+            showAlert(phraseFormAlert, "Phrase is required.");
+            return;
+        }
+
+        phraseSubmitButton.disabled = true;
+        try {
+            const { ok, data } = await apiRequest(
+                id ? `/api/gem-out-of-scope-phrases/${id}` : "/api/gem-out-of-scope-phrases",
+                id ? "PATCH" : "POST",
+                { phrase },
+            );
+            if (!ok) {
+                showAlert(phraseFormAlert, data.error || "Failed to save phrase.");
+                return;
+            }
+            bootstrap.Modal.getOrCreateInstance(phraseModalElement).hide();
+            await loadPhrases();
+        } catch (error) {
+            console.error(error);
+            showAlert(phraseFormAlert, "Failed to save phrase.");
+        } finally {
+            phraseSubmitButton.disabled = false;
+        }
+    });
+
+    phrasesTbody.addEventListener("click", async (event) => {
+        const row = event.target.closest("tr[data-id]");
+        if (!row) return;
+        const id = Number(row.dataset.id);
+        const item = state.phrases.find((entry) => Number(entry.id) === id);
+        if (!item) return;
+
+        if (event.target.closest(".gem-phrase-edit-btn")) {
+            openPhraseModal(item);
+            return;
+        }
+
+        if (event.target.closest(".gem-phrase-delete-btn")) {
+            const confirmed = await confirmDelete(
+                "Delete phrase",
+                `Delete out of scope phrase "${item.phrase}"?`,
+            );
+            if (!confirmed) return;
+            try {
+                const { ok, data } = await apiRequest(`/api/gem-out-of-scope-phrases/${id}`, "DELETE");
+                if (!ok) {
+                    showAlert(alertElement, data.error || "Failed to delete phrase.");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    return;
+                }
+                await loadPhrases();
+            } catch (error) {
+                console.error(error);
+                showAlert(alertElement, "Failed to delete phrase.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+        }
+    });
+
     function renderAll() {
         renderKeywords();
         renderGroups();
         renderTenderCategories();
+        renderPhrases();
     }
 
     renderAll();

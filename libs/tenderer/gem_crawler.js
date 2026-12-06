@@ -2,6 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import { join } from "path";
 import { logger } from "@hammerbyte/utils";
 import { toDbDateTime } from "../date.js";
+import { findOutOfScopePhrase, markTenderOutOfScopeFromScan } from "../gem_out_of_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
     createGemTender,
@@ -1324,6 +1325,8 @@ export const processTender = async ({
     userAgent = "",
     existingTender = null,
     report = null,
+    outOfScopePhrases = [],
+    scanUserId = null,
 }) => {
     let bidPromoted = false;
     try {
@@ -1384,6 +1387,29 @@ export const processTender = async ({
             }
 
             logger.info(`Stored tender details: ${tender_id}`);
+
+            // New tenders only: a saved out of scope phrase in the PDF text marks it out of
+            // scope on behalf of whoever started the scan. A failure here never undoes the insert.
+            if (scanUserId && outOfScopePhrases?.length) {
+                const phrase = findOutOfScopePhrase(pdfText, outOfScopePhrases);
+                if (phrase) {
+                    const marked = await markTenderOutOfScopeFromScan({
+                        tenderRowId,
+                        userId: scanUserId,
+                        phrase,
+                    });
+                    if (report) {
+                        if (marked) {
+                            report.out_of_scope_phrase = phrase;
+                        } else {
+                            report.warning = `Matched out of scope phrase "${phrase}" but could not mark the tender`;
+                        }
+                    }
+                    if (marked) {
+                        logger.info(`Marked out of scope (phrase "${phrase}"): ${tender_id}`);
+                    }
+                }
+            }
             return true;
         }
 
@@ -1419,7 +1445,7 @@ export const processTender = async ({
     }
 };
 
-const SCAN_DETAIL_LIMITS = { inserted: 150, failed: 150, existing: 50, ra: 30 };
+const SCAN_DETAIL_LIMITS = { inserted: 150, failed: 150, existing: 50, ra: 30, out_of_scope: 150 };
 
 export const GEM_SCAN_ITEM_OUTCOMES = {
     INSERTED: "inserted",
@@ -1453,8 +1479,9 @@ function createScanResult(searchKeyword, searchMode) {
         skipped_existing: 0,
         skipped_ra: 0,
         failed: 0,
+        out_of_scope: 0,
         error: null,
-        tenders: { inserted: [], failed: [], existing: [], ra: [] },
+        tenders: { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] },
     };
 }
 
@@ -1500,6 +1527,8 @@ export const searchTendersByKeyword = async (
         tender_category_id = null,
         search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
         first_result_only = false,
+        outOfScopePhrases = [],
+        scanUserId = null,
     },
 ) => {
     const searchKeyword = String(keyword || "").trim();
@@ -1664,11 +1693,20 @@ export const searchTendersByKeyword = async (
                             userAgent: sessionHeaders.userAgent,
                             existingTender: null,
                             report,
+                            outOfScopePhrases,
+                            scanUserId,
                         });
                         if (changed) {
                             knownTenderIds.add(tenderId);
                             result.inserted += 1;
                             recordScanTender(result, "inserted", { tender_id: tenderId });
+                            if (report.out_of_scope_phrase) {
+                                result.out_of_scope += 1;
+                                recordScanTender(result, "out_of_scope", {
+                                    tender_id: tenderId,
+                                    phrase: report.out_of_scope_phrase,
+                                });
+                            }
                         } else {
                             result.failed += 1;
                             recordScanTender(result, "failed", {

@@ -44,6 +44,7 @@ import gemCategoryGroups from "./apps/gem_category_groups.js";
 import gemCategories from "./apps/gem_categories.js";
 import gemTenderCategories from "./apps/gem_tender_categories.js";
 import gemScanKeywords from "./apps/gem_scan_keywords.js";
+import gemOutOfScopePhrases from "./apps/gem_out_of_scope_phrases.js";
 import gemScanner from "./apps/gem_scanner.js";
 import gemTenders from "./apps/gem_tenders.js";
 import gemTenderComments from "./apps/gem_tender_comments.js";
@@ -120,6 +121,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-categories", gemCategories)
             .group("/gem-tender-categories", gemTenderCategories)
             .group("/gem-scan-keywords", gemScanKeywords)
+            .group("/gem-out-of-scope-phrases", gemOutOfScopePhrases)
             .group("/gem-scanner", gemScanner)
             .group("/gem-tenders", gemTenders)
             .group("/gem-tender-comments", gemTenderComments)
