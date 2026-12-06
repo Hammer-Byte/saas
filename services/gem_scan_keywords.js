@@ -13,24 +13,17 @@ import {
     getGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
-import { canUseGemCategories } from "./gem_categories.js";
-import { getCurrentUser } from "./authentication.js";
+import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
-async function requireScannerAuthority({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (
-        !canUseGemCategories(currentUser.authorities, {
-            super_admin: currentUser.super_admin,
-        })
-    ) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
+/** Direct Search tab authority; starting a scan also needs the scan authority. */
+async function requireScannerAuthority({ cookie, set, scan = false }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: scan
+            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.DIRECT_SEARCH]
+            : [GEM_SCANNER_FEATURES.DIRECT_SEARCH],
+    });
 }
 
 function asKeyword(value) {
@@ -144,7 +137,7 @@ export async function deleteGemScanKeyword({ params, cookie, set }) {
 }
 
 export async function startGemScanKeywordScan({ body, cookie, set }) {
-    const currentUser = await requireScannerAuthority({ cookie, set });
+    const currentUser = await requireScannerAuthority({ cookie, set, scan: true });
     if (!currentUser) {
         return {
             error: set.status === 401 ? "Unauthorized" : "Missing authority",

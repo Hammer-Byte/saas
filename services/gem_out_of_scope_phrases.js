@@ -5,24 +5,15 @@ import {
     getGemOutOfScopePhraseById,
     updateGemOutOfScopePhraseById,
 } from "../db/gem_out_of_scope_phrases.js";
-import { canUseGemCategories } from "./gem_categories.js";
-import { getCurrentUser } from "./authentication.js";
+import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
+/** Out of scope phrases tab authority. */
 async function requireScannerAuthority({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (
-        !canUseGemCategories(currentUser.authorities, {
-            super_admin: currentUser.super_admin,
-        })
-    ) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.OUT_OF_SCOPE_PHRASES],
+    });
 }
 
 const authError = (set) => ({ error: set.status === 401 ? "Unauthorized" : "Missing authority" });

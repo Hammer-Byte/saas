@@ -6,24 +6,19 @@ import {
     getGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
-import { canUseGemCategories } from "./gem_categories.js";
-import { getCurrentUser } from "./authentication.js";
+import {
+    GEM_SCANNER_FEATURES,
+    hasGemScannerAccess,
+    requireGemScannerAuthority,
+} from "./gem_scanner_access.js";
 
+/** The Scan button needs the scan authority; what it scans needs that tab's authority too. */
 async function requireScannerAuthority({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (
-        !canUseGemCategories(currentUser.authorities, {
-            super_admin: currentUser.super_admin,
-        })
-    ) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.START_SCAN],
+    });
 }
 
 /**
@@ -52,6 +47,16 @@ export async function startGemScannerScan({ body, cookie, set }) {
             error: "Select at least one keyword or GEM category to scan",
             processing: false,
         };
+    }
+
+    if (
+        (keywordIds.length &&
+            !hasGemScannerAccess(currentUser, GEM_SCANNER_FEATURES.DIRECT_SEARCH)) ||
+        (categoryIds.length &&
+            !hasGemScannerAccess(currentUser, GEM_SCANNER_FEATURES.ADVANCE_SEARCH))
+    ) {
+        set.status = 403;
+        return { error: "Missing authority", processing: false };
     }
 
     const crawlEntries = [];

@@ -1333,6 +1333,28 @@ export async function generateDBTables() {
                 return `('${title}', '${description}')`;
             })
             .join(", ")};`,
+        // One-time carry-over: the Scanner used to sit behind USE_PAGE_GEM_CATEGORIES alone. A new
+        // scanner authority that no role holds yet (first deploy only) is granted to every role that
+        // already has the page authority, so nobody loses access. Once any role holds it (ADMIN gets
+        // all authorities right below), this does nothing, so later removals are never undone.
+        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
+            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
+            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
+            INNER JOIN AUTHORITIES AS PAGE_AUTHORITY
+                ON PAGE_AUTHORITY.id = PAGE_GRANTS.authority_id
+                AND PAGE_AUTHORITY.title = 'USE_PAGE_GEM_CATEGORIES'
+            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
+            WHERE NEW_AUTHORITIES.title IN (
+                'START_GEM_SCAN',
+                'USE_GEM_SCANNER_DIRECT_SEARCH',
+                'USE_GEM_SCANNER_ADVANCE_SEARCH',
+                'USE_GEM_SCANNER_CATEGORIES',
+                'USE_GEM_SCANNER_OUT_OF_SCOPE_PHRASES'
+            )
+            AND NOT EXISTS (
+                SELECT 1 FROM ROLE_AUTHORITIES AS EXISTING
+                WHERE EXISTING.authority_id = NEW_AUTHORITIES.id
+            );`,
         `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
             SELECT ROLES.id, AUTHORITIES.id
             FROM ROLES

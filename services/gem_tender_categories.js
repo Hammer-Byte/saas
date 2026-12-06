@@ -6,24 +6,28 @@ import {
     getGemTenderCategoryByName,
     updateGemTenderCategoryById,
 } from "../db/gem_tender_categories.js";
-import { canUseGemCategories } from "./gem_categories.js";
-import { getCurrentUser } from "./authentication.js";
+import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
+/** Changing categories needs the Categories tab authority. */
 async function requireScannerAuthority({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (
-        !canUseGemCategories(currentUser.authorities, {
-            super_admin: currentUser.super_admin,
-        })
-    ) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.CATEGORIES],
+    });
+}
+
+/** Listing is also needed by the Direct Search and Advance Search tabs (category dropdowns). */
+async function requireCategoryListAuthority({ cookie, set }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        any: [
+            GEM_SCANNER_FEATURES.CATEGORIES,
+            GEM_SCANNER_FEATURES.DIRECT_SEARCH,
+            GEM_SCANNER_FEATURES.ADVANCE_SEARCH,
+        ],
+    });
 }
 
 function asName(value) {
@@ -33,7 +37,7 @@ function asName(value) {
 }
 
 export async function listGemTenderCategories({ cookie, set }) {
-    if (!(await requireScannerAuthority({ cookie, set }))) {
+    if (!(await requireCategoryListAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
     set.status = 200;

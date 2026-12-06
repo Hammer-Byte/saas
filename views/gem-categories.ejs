@@ -2,6 +2,27 @@
 
 <%- include('common/app-navbar') %>
 
+<%
+    // Per-tab / Scan button access comes from the server (scannerAccess); the API enforces it too.
+    const access = scannerAccess || {};
+    const firstTab = access.direct
+        ? "direct"
+        : access.advance
+          ? "advance"
+          : access.categories
+            ? "categories"
+            : access.outOfScope
+              ? "out-of-scope"
+              : null;
+    const paneClass = function (key, allowed) {
+        if (!allowed) return "d-none";
+        return "tab-pane fade" + (firstTab === key ? " show active" : "");
+    };
+    const tabClass = function (key) {
+        return "nav-link" + (firstTab === key ? " active" : "");
+    };
+%>
+
 <main class="hb-main">
     <div class="container hb-page">
         <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
@@ -24,6 +45,7 @@
                 >
                     History
                 </a>
+                <% if (access.canStartScan) { %>
                 <button
                     type="button"
                     class="btn btn-success"
@@ -32,73 +54,89 @@
                 >
                     Scan
                 </button>
+                <% } %>
             </div>
         </div>
 
         <div id="gem-scanner-alert" class="alert d-none" role="alert"></div>
 
-        <ul class="nav nav-tabs mb-4" id="gem-scanner-tabs" role="tablist">
+        <% if (!firstTab) { %>
+            <div class="alert alert-warning">
+                You can open the Scanner, but none of its tabs are enabled for your role. Ask an admin for a Scanner tab authority.
+            </div>
+        <% } %>
+
+        <ul class="nav nav-tabs mb-4 <%= firstTab ? '' : 'd-none' %>" id="gem-scanner-tabs" role="tablist">
+            <% if (access.direct) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="nav-link active"
+                    class="<%= tabClass('direct') %>"
                     id="gem-direct-search-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#gem-direct-search-pane"
                     type="button"
                     role="tab"
                     aria-controls="gem-direct-search-pane"
-                    aria-selected="true"
+                    aria-selected="<%= firstTab === 'direct' %>"
                 >
                     Direct Search
                 </button>
             </li>
+            <% } %>
+            <% if (access.advance) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="nav-link"
+                    class="<%= tabClass('advance') %>"
                     id="gem-advance-search-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#gem-advance-search-pane"
                     type="button"
                     role="tab"
                     aria-controls="gem-advance-search-pane"
-                    aria-selected="false"
+                    aria-selected="<%= firstTab === 'advance' %>"
                 >
                     Advance Search
                 </button>
             </li>
+            <% } %>
+            <% if (access.categories) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="nav-link"
+                    class="<%= tabClass('categories') %>"
                     id="gem-categories-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#gem-categories-pane"
                     type="button"
                     role="tab"
                     aria-controls="gem-categories-pane"
-                    aria-selected="false"
+                    aria-selected="<%= firstTab === 'categories' %>"
                 >
                     Categories
                 </button>
             </li>
+            <% } %>
+            <% if (access.outOfScope) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="nav-link"
+                    class="<%= tabClass('out-of-scope') %>"
                     id="gem-out-of-scope-tab"
                     data-bs-toggle="tab"
                     data-bs-target="#gem-out-of-scope-pane"
                     type="button"
                     role="tab"
                     aria-controls="gem-out-of-scope-pane"
-                    aria-selected="false"
+                    aria-selected="<%= firstTab === 'out-of-scope' %>"
                 >
                     Out of scope phrases
                 </button>
             </li>
+            <% } %>
         </ul>
 
-        <div class="tab-content">
+        <%# Panes of tabs the user cannot use stay hidden (d-none) and receive no data. %>
+        <div class="tab-content <%= access.canStartScan ? '' : 'gem-scan-disabled' %>">
             <%# Direct Search %>
-            <div class="tab-pane fade show active" id="gem-direct-search-pane" role="tabpanel" aria-labelledby="gem-direct-search-tab" tabindex="0">
+            <div class="<%= paneClass('direct', access.direct) %>" id="gem-direct-search-pane" role="tabpanel" aria-labelledby="gem-direct-search-tab" tabindex="0">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
@@ -126,7 +164,7 @@
             </div>
 
             <%# Advance Search %>
-            <div class="tab-pane fade" id="gem-advance-search-pane" role="tabpanel" aria-labelledby="gem-advance-search-tab" tabindex="0">
+            <div class="<%= paneClass('advance', access.advance) %>" id="gem-advance-search-pane" role="tabpanel" aria-labelledby="gem-advance-search-tab" tabindex="0">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                     <div>
                         <h2 class="h5 mb-1">Advance Search</h2>
@@ -151,7 +189,7 @@
             </div>
 
             <%# Categories %>
-            <div class="tab-pane fade" id="gem-categories-pane" role="tabpanel" aria-labelledby="gem-categories-tab" tabindex="0">
+            <div class="<%= paneClass('categories', access.categories) %>" id="gem-categories-pane" role="tabpanel" aria-labelledby="gem-categories-tab" tabindex="0">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
@@ -188,7 +226,7 @@
             </div>
 
             <%# Out of scope phrases %>
-            <div class="tab-pane fade" id="gem-out-of-scope-pane" role="tabpanel" aria-labelledby="gem-out-of-scope-tab" tabindex="0">
+            <div class="<%= paneClass('out-of-scope', access.outOfScope) %>" id="gem-out-of-scope-pane" role="tabpanel" aria-labelledby="gem-out-of-scope-tab" tabindex="0">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
@@ -389,8 +427,23 @@
         scanKeywords: scanKeywords || [],
         tenderCategories: tenderCategories || [],
         outOfScopePhrases: outOfScopePhrases || [],
+        initialTab: firstTab,
+        canStartScan: !!access.canStartScan,
     }).replace(/</g, "\\u003c") %>;
 </script>
+<style>
+    /* Without the scan authority there is nothing to select for scanning. */
+    .gem-scan-disabled .gem-keyword-check,
+    .gem-scan-disabled .gem-category-check,
+    .gem-scan-disabled .gem-group-select-all,
+    .gem-scan-disabled #gem-keyword-select-all-wrap,
+    .gem-scan-disabled #gem-advance-select-all-wrap {
+        display: none !important;
+    }
+    .gem-scan-disabled .form-check:not(.form-switch) {
+        padding-left: 0;
+    }
+</style>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>

@@ -68,6 +68,7 @@ import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
 import { getAllGemOutOfScopePhrases } from "../db/gem_out_of_scope_phrases.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
+import { gemScannerPageAccess } from "../services/gem_scanner_access.js";
 import {
     getAllGemTenderScanRuns,
     getGemTenderScanRunById,
@@ -1450,15 +1451,24 @@ export const uiRoutes = new Elysia()
                 ) {
                     return redirect("/app/gem-tenders");
                 }
+                // Each tab (and the Scan button) has its own authority; only load what is shown.
+                const scannerAccess = gemScannerPageAccess(session);
+                const needsTenderCategories =
+                    scannerAccess.direct || scannerAccess.advance || scannerAccess.categories;
                 return render(
                     "gem-categories",
                     appPage(session, {
                         title: "Scanner — GEM Tenders — HammerByte",
-                        groups: await getAllGemCategoryGroups(),
-                        categories: await getAllGemCategories(),
-                        scanKeywords: await getAllGemScanKeywords(),
-                        tenderCategories: await getAllGemTenderCategories(),
-                        outOfScopePhrases: await getAllGemOutOfScopePhrases(),
+                        scannerAccess,
+                        groups: scannerAccess.advance ? await getAllGemCategoryGroups() : [],
+                        categories: scannerAccess.advance ? await getAllGemCategories() : [],
+                        scanKeywords: scannerAccess.direct ? await getAllGemScanKeywords() : [],
+                        tenderCategories: needsTenderCategories
+                            ? await getAllGemTenderCategories()
+                            : [],
+                        outOfScopePhrases: scannerAccess.outOfScope
+                            ? await getAllGemOutOfScopePhrases()
+                            : [],
                     }),
                 );
             })

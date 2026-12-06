@@ -27,7 +27,8 @@
 
     const scannerScanButton = document.getElementById("gem-scanner-scan-btn");
     const scannerTabs = document.getElementById("gem-scanner-tabs");
-    let activeScannerTab = "direct";
+    // Scan button only exists for users with the scan authority; the server enforces it as well.
+    let activeScannerTab = page.initialTab || "direct";
 
     const tenderCategoriesTbody = document.getElementById("gem-tender-categories-tbody");
     const tenderCategoriesEmpty = document.getElementById("gem-tender-categories-empty");
@@ -120,6 +121,7 @@
     // ---------- Direct Search ----------
 
     function syncSharedScanControls() {
+        if (!scannerScanButton) return;
         const keywordCount = selectedKeywordIds.size;
         const categoryCount = selectedCategoryIds.size;
         const totalSelected = keywordCount + categoryCount;
@@ -726,7 +728,7 @@
         renderGroups();
     });
 
-    scannerScanButton.addEventListener("click", async () => {
+    scannerScanButton?.addEventListener("click", async () => {
         const keywordIds = Array.from(selectedKeywordIds);
         const categoryIds = Array.from(selectedCategoryIds);
         if (!keywordIds.length && !categoryIds.length) {

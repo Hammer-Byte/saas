@@ -24,7 +24,7 @@ import {
 } from "../db/gem_tender_scan_runs.js";
 import { hasAuthority } from "../libs/app_page.js";
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
-import { getCurrentUser } from "./authentication.js";
+import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
 export function canUseGemCategories(authorities, { super_admin = false } = {}) {
     if (super_admin) {
@@ -33,21 +33,15 @@ export function canUseGemCategories(authorities, { super_admin = false } = {}) {
     return hasAuthority(authorities, AUTHORITIES.USE_PAGE_GEM_CATEGORIES);
 }
 
-async function requireGemCategoriesAuthority({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (
-        !canUseGemCategories(currentUser.authorities, {
-            super_admin: currentUser.super_admin,
-        })
-    ) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
+/** Advance Search tab authority (groups + GEM categories); starting a scan also needs the scan authority. */
+async function requireGemCategoriesAuthority({ cookie, set, scan = false }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: scan
+            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.ADVANCE_SEARCH]
+            : [GEM_SCANNER_FEATURES.ADVANCE_SEARCH],
+    });
 }
 
 function asName(value) {
@@ -287,7 +281,7 @@ export async function deleteGemCategory({ params, cookie, set }) {
 }
 
 export async function startGemCategoryScan({ body, cookie, set }) {
-    const currentUser = await requireGemCategoriesAuthority({ cookie, set });
+    const currentUser = await requireGemCategoriesAuthority({ cookie, set, scan: true });
     if (!currentUser) {
         return {
             error: set.status === 401 ? "Unauthorized" : "Missing authority",
