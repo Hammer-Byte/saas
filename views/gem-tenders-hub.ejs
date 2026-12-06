@@ -14,10 +14,12 @@
         </div>
 
         <div class="row g-4">
-            <% if (
-                !!super_admin ||
-                (authorities || []).includes(AUTHORITIES.USE_PAGE_GEM_CATEGORIES)
-            ) { %>
+            <%
+                // Scanner tile: needs the Scanner page authority and at least one of its tab authorities.
+                const scanner = scannerAccess || {};
+                const showScannerTile = !!(scanner.direct || scanner.advance || scanner.categories || scanner.outOfScope);
+            %>
+            <% if (showScannerTile) { %>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/app/gem-categories" class="text-decoration-none">
                     <div class="card border-0 shadow-sm h-100 app-section-card">

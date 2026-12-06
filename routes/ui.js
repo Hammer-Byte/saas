@@ -1422,6 +1422,7 @@ export const uiRoutes = new Elysia()
                     "gem-tenders-hub",
                     appPage(session, {
                         title: "GEM Tenders — HammerByte",
+                        scannerAccess: gemScannerPageAccess(session),
                     }),
                 );
             })
