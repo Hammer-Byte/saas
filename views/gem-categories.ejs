@@ -234,8 +234,10 @@
                                 <h2 class="h5 mb-1">Out of scope phrases</h2>
                                 <p class="text-secondary small mb-0">
                                     While scanning, if a newly added tender's document text contains any of these phrases
-                                    (case-insensitive), the tender is marked out of scope on behalf of the user who started the scan,
-                                    with a comment naming the phrase. Existing tenders are not affected.
+                                    as whole words (case-insensitive; "cement" will not match "replacement", and a phrase like
+                                    "steel almirah" needs both words next to each other), the tender is marked out of scope on
+                                    behalf of the user who started the scan, with a comment naming the phrase.
+                                    Existing tenders are not affected.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-primary" id="gem-phrase-add-btn">

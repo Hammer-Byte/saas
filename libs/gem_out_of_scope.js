@@ -5,11 +5,15 @@ import { createGemTenderComment } from "../db/gem_tender_comments.js";
 import { updateGemTenderById } from "../db/gem_tenders.js";
 import { eligibilityLabel, eligibilityPatch } from "./gem_tender_eligibility.js";
 
-/** Lowercase and collapse every run of whitespace (incl. line breaks) to one space. */
+/**
+ * Split text into lowercase words joined by single spaces. Anything that is not a letter or digit
+ * (spaces, \n, \r, tabs, punctuation, brackets, hyphens...) is a separator, so
+ * "Replacement of (Cement)-based\r\nitems" -> "replacement of cement based items".
+ */
 export function normalizePhraseText(value) {
     return String(value || "")
         .toLowerCase()
-        .replace(/\s+/g, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim();
 }
 
@@ -29,7 +33,10 @@ export function prepareOutOfScopePhrases(phrases = []) {
     return prepared;
 }
 
-/** First saved phrase found in the PDF text (case-insensitive contains), or null. */
+/**
+ * First saved phrase found in the PDF text, or null. Matching is by whole words (case-insensitive):
+ * "cement" matches the word "cement" but not "replacement"; "steel almirah" needs both words in a row.
+ */
 export function findOutOfScopePhrase(pdfText, phrases) {
     const prepared = Array.isArray(phrases) && phrases.length && phrases[0]?.needle
         ? phrases
@@ -37,7 +44,9 @@ export function findOutOfScopePhrase(pdfText, phrases) {
     if (!prepared.length) return null;
     const haystack = normalizePhraseText(pdfText);
     if (!haystack) return null;
-    const hit = prepared.find((item) => haystack.includes(item.needle));
+    // Padding with spaces makes the check whole-word: " cement " never matches inside "replacement".
+    const padded = ` ${haystack} `;
+    const hit = prepared.find((item) => padded.includes(` ${item.needle} `));
     return hit ? hit.phrase : null;
 }
 
