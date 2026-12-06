@@ -1454,6 +1454,7 @@ export const GEM_SCAN_ITEM_OUTCOMES = {
     NO_CATEGORY_MATCH: "no_category_match",
     SKIPPED_ONLY: "skipped_only",
     FAILED: "failed",
+    STOPPED: "stopped",
 };
 
 function scanItemType(searchKeyword, searchMode) {
@@ -1480,6 +1481,7 @@ function createScanResult(searchKeyword, searchMode) {
         skipped_ra: 0,
         failed: 0,
         out_of_scope: 0,
+        stopped: false,
         error: null,
         tenders: { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] },
     };
@@ -1496,6 +1498,9 @@ function finalizeScanResult(result) {
     if (result.error) {
         result.outcome =
             result.inserted > 0 ? GEM_SCAN_ITEM_OUTCOMES.PARTIAL : GEM_SCAN_ITEM_OUTCOMES.FAILED;
+    } else if (result.stopped) {
+        // Stopped by the user: keep whatever was added so far.
+        result.outcome = GEM_SCAN_ITEM_OUTCOMES.STOPPED;
     } else if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.NO_CATEGORY_MATCH) {
         // keep
     } else if (result.inserted > 0 && result.failed > 0) {
@@ -1529,6 +1534,7 @@ export const searchTendersByKeyword = async (
         first_result_only = false,
         outOfScopePhrases = [],
         scanUserId = null,
+        shouldStop = null,
     },
 ) => {
     const searchKeyword = String(keyword || "").trim();
@@ -1614,7 +1620,17 @@ export const searchTendersByKeyword = async (
         const maxPages = expectedPages + 2;
 
         let stop = false;
+        // Checked between pages / cards / tenders so a Stop request takes effect within a few seconds.
+        const stopRequested = () => {
+            if (!result.stopped && shouldStop && shouldStop()) {
+                result.stopped = true;
+                stop = true;
+                logger.info(`Stop requested, ending scan of "${searchKeyword}"`);
+            }
+            return result.stopped;
+        };
         for (let pageNumber = 1; pageNumber <= maxPages && !stop; pageNumber++) {
+            if (stopRequested()) break;
             logger.info(
                 `Downloading page ${pageNumber} of ~${expectedPages} for ${searchKeyword}...`,
             );
@@ -1624,6 +1640,7 @@ export const searchTendersByKeyword = async (
             result.cards_found += cards.length;
 
             for (let cardIndex = 0; cardIndex < cards.length && !stop; cardIndex++) {
+                if (stopRequested()) break;
                 const card = (await page.bidCards())[cardIndex];
                 if (!card) {
                     continue;
@@ -1656,6 +1673,7 @@ export const searchTendersByKeyword = async (
 
                 const tenders = await page.cardBidDownloadLinks(card);
                 for (let index = 0; index < tenders.length && !stop; index++) {
+                    if (stopRequested()) break;
                     // Re-resolve links each pass; DOM can go stale after downloads.
                     const freshLinks = await page.cardBidDownloadLinks(
                         (await page.bidCards())[cardIndex],
@@ -1739,7 +1757,7 @@ export const searchTendersByKeyword = async (
             }
         }
 
-        if (!first_result_only && result.pages_scanned < expectedPages) {
+        if (!first_result_only && !result.stopped && result.pages_scanned < expectedPages) {
             result.ended_early = true;
             logger.info(
                 `Reached last page at ${result.pages_scanned} (expected ${expectedPages}) for ${searchKeyword}`,

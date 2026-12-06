@@ -63,6 +63,21 @@ export async function updateGemTenderScanRunById({
     });
 }
 
+/** Runs that were queued / running / stopping (i.e. not finished yet). */
+export async function getUnfinishedGemTenderScanRunIds() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id FROM GEM_TENDER_SCAN_RUNS
+            WHERE status IN ('queued', 'running', 'stopping')
+        `,
+    )
+        .then((result) => Array.from(result ?? []).map((row) => Number(row.id)))
+        .catch((error) => {
+            logger.error(`getUnfinishedGemTenderScanRunIds: ${error}`);
+            return [];
+        });
+}
+
 export async function recoverStaleGemTenderScanRuns({ finished_on }) {
     const message = "Interrupted by server restart";
     await executeSQLQuery(
@@ -72,7 +87,7 @@ export async function recoverStaleGemTenderScanRuns({ finished_on }) {
                 status = 'failed',
                 error_message = ${message},
                 finished_on = ${finished_on}
-            WHERE status IN ('queued', 'running')
+            WHERE status IN ('queued', 'running', 'stopping')
         `,
     ).catch((error) => {
         logger.error(`recoverStaleGemTenderScanRuns: ${error}`);
@@ -85,7 +100,12 @@ export async function getGemTenderScanRunById({ id }) {
             SELECT
                 GEM_TENDER_SCAN_RUNS.*,
                 USERS.full_name AS created_by_name,
-                USERS.email AS created_by_email
+                USERS.email AS created_by_email,
+                TIMESTAMPDIFF(
+                    SECOND,
+                    GEM_TENDER_SCAN_RUNS.started_on,
+                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, NOW())
+                ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
             WHERE GEM_TENDER_SCAN_RUNS.id = ${id}
@@ -98,7 +118,12 @@ export async function getGemTenderScanRunById({ id }) {
         });
 }
 
-export async function getAllGemTenderScanRuns() {
+/**
+ * Runs started between `from` and `to` (inclusive, YYYY-MM-DD, IST).
+ * Unfinished runs and `includeIds` are always returned so a live scan never disappears from the list.
+ */
+export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}) {
+    const ids = includeIds.length ? includeIds : [0];
     return await executeSQLQuery(
         (sql) => sql`
             SELECT
@@ -109,7 +134,13 @@ export async function getAllGemTenderScanRuns() {
                 ITEMS.item_failed,
                 ITEMS.skipped_existing_total,
                 ITEMS.skipped_ra_total,
-                ITEMS.failed_total
+                ITEMS.failed_total,
+                ITEMS.out_of_scope_total,
+                TIMESTAMPDIFF(
+                    SECOND,
+                    GEM_TENDER_SCAN_RUNS.started_on,
+                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, NOW())
+                ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
             LEFT JOIN (
@@ -119,10 +150,17 @@ export async function getAllGemTenderScanRuns() {
                     SUM(CASE WHEN outcome = 'failed' THEN 1 ELSE 0 END) AS item_failed,
                     SUM(skipped_existing_count) AS skipped_existing_total,
                     SUM(skipped_ra_count) AS skipped_ra_total,
-                    SUM(failed_count) AS failed_total
+                    SUM(failed_count) AS failed_total,
+                    SUM(out_of_scope_count) AS out_of_scope_total
                 FROM GEM_TENDER_SCAN_RUN_ITEMS
                 GROUP BY run_id
             ) AS ITEMS ON ITEMS.run_id = GEM_TENDER_SCAN_RUNS.id
+            WHERE (
+                DATE(GEM_TENDER_SCAN_RUNS.started_on) >= ${from}
+                AND DATE(GEM_TENDER_SCAN_RUNS.started_on) <= ${to}
+            )
+            OR GEM_TENDER_SCAN_RUNS.status IN ('queued', 'running', 'stopping')
+            OR GEM_TENDER_SCAN_RUNS.id IN ${sql(ids)}
             ORDER BY GEM_TENDER_SCAN_RUNS.id DESC
         `,
     )

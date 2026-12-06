@@ -1,0 +1,120 @@
+import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
+import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
+import {
+    getAllGemTenderScanRuns,
+    getGemTenderScanRunById,
+    updateGemTenderScanRunById,
+} from "../db/gem_tender_scan_runs.js";
+import { getIstDate, parseQueryDate } from "../libs/date.js";
+import { requestGemScanStop } from "../libs/gem_scan_runner.js";
+import {
+    GEM_SCANNER_FEATURES,
+    requireGemScannerAuthority,
+    scannerAuthError,
+} from "./gem_scanner_access.js";
+
+const EMPTY_DETAILS = { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] };
+
+function parseItemDetails(item) {
+    try {
+        return { ...EMPTY_DETAILS, ...(JSON.parse(item.details || "{}") || {}) };
+    } catch {
+        return { ...EMPTY_DETAILS };
+    }
+}
+
+/** History date range from the query string. Defaults to today (IST) so the page stays light. */
+export function resolveGemScanHistoryRange(query = {}) {
+    const today = getIstDate();
+    let from = parseQueryDate(query?.from) || parseQueryDate(query?.to) || today;
+    let to = parseQueryDate(query?.to) || parseQueryDate(query?.from) || today;
+    if (from > to) [from, to] = [to, from];
+    return { from, to };
+}
+
+/** Comma separated run ids (?include=3,5) that must stay in the list even outside the range. */
+export function parseGemScanIncludeIds(value) {
+    return [
+        ...new Set(
+            String(value ?? "")
+                .split(",")
+                .map(Number)
+                .filter((id) => Number.isInteger(id) && id >= 1),
+        ),
+    ].slice(0, 50);
+}
+
+/** Scan history is part of the Scanner page (USE_PAGE_GEM_CATEGORIES). */
+export async function listGemTenderScanRuns({ cookie, set, query }) {
+    if (!(await requireGemScannerAuthority({ cookie, set }))) return scannerAuthError(set);
+    const range = resolveGemScanHistoryRange(query);
+    set.status = 200;
+    return {
+        ...range,
+        runs: await getAllGemTenderScanRuns({
+            ...range,
+            includeIds: parseGemScanIncludeIds(query?.include),
+        }),
+    };
+}
+
+/** One run with its per-search results (shown inline on the history page). */
+export async function getGemTenderScanRun({ params, cookie, set }) {
+    if (!(await requireGemScannerAuthority({ cookie, set }))) return scannerAuthError(set);
+
+    const run = await getGemTenderScanRunById({ id: params.id });
+    if (!run) {
+        set.status = 404;
+        return { error: "Scan run not found" };
+    }
+    const items = (await getGemTenderScanRunItemsByRunId({ run_id: run.id })).map((item) => ({
+        ...item,
+        details: parseItemDetails(item),
+    }));
+    set.status = 200;
+    return { run, items };
+}
+
+/** Ask a queued or running scan to stop; what it already added is kept. */
+export async function stopGemTenderScanRun({ params, cookie, set }) {
+    if (
+        !(await requireGemScannerAuthority({
+            cookie,
+            set,
+            all: [GEM_SCANNER_FEATURES.START_SCAN],
+        }))
+    ) {
+        return scannerAuthError(set);
+    }
+
+    const run = await getGemTenderScanRunById({ id: params.id });
+    if (!run) {
+        set.status = 404;
+        return { error: "Scan run not found" };
+    }
+
+    const active = [
+        GEM_TENDER_SCAN_STATUSES.QUEUED,
+        GEM_TENDER_SCAN_STATUSES.RUNNING,
+        GEM_TENDER_SCAN_STATUSES.STOPPING,
+    ];
+    if (!active.includes(run.status)) {
+        set.status = 409;
+        return { error: "This scan has already finished" };
+    }
+
+    // Register the request first so the runner never overwrites "stopping" with "running".
+    requestGemScanStop(run.id);
+    if (run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
+        await updateGemTenderScanRunById({
+            id: run.id,
+            status: GEM_TENDER_SCAN_STATUSES.STOPPING,
+        });
+    }
+
+    set.status = 202;
+    return {
+        message: "Stopping the scan. Tenders already added are kept.",
+        run: await getGemTenderScanRunById({ id: run.id }),
+    };
+}

@@ -1,0 +1,494 @@
+(() => {
+    const page = window.__GEM_SCAN_HISTORY__ || {};
+    const labels = page.labels || {};
+    const canStop = !!page.canStop;
+
+    const ACTIVE_STATUSES = new Set(["queued", "running", "stopping"]);
+    const STATUS_BADGES = {
+        completed: "bg-success",
+        completed_with_errors: "bg-warning text-dark",
+        failed: "bg-danger",
+        running: "bg-primary",
+        queued: "bg-secondary",
+        stopping: "bg-warning text-dark",
+        stopped: "bg-dark",
+    };
+    const OUTCOME_BADGES = {
+        inserted: "bg-success",
+        partial: "bg-warning text-dark",
+        no_results: "bg-light text-dark border",
+        no_category_match: "bg-warning text-dark",
+        skipped_only: "bg-secondary",
+        failed: "bg-danger",
+        running: "bg-primary",
+        pending: "bg-secondary",
+        stopped: "bg-dark",
+    };
+    const DATE_FORMAT = "DD/MM/YYYY HH:mm:ss";
+    const POLL_ACTIVE_MS = 4000;
+    const POLL_IDLE_MS = 30000;
+
+    const state = {
+        runs: page.runs || [],
+        expanded: new Set(),
+        range: { from: page.range?.from || "", to: page.range?.to || "" },
+        details: new Map(), // runId -> { run, items }
+        loading: new Set(),
+        openDetailKeys: new Set(), // <details> blocks the user opened (survive re-renders)
+    };
+
+    const tbody = document.getElementById("gem-history-tbody");
+    const tableWrap = document.getElementById("gem-history-table-wrap");
+    const emptyState = document.getElementById("gem-history-empty");
+    const alertElement = document.getElementById("gem-history-alert");
+
+    let lastSignature = "";
+    let pollTimer = null;
+
+    async function apiRequest(url, method = "GET") {
+        const response = await fetch(url, { method, credentials: "same-origin" });
+        const data = await response.json().catch(() => ({}));
+        return { ok: response.ok, status: response.status, data };
+    }
+
+    const num = (value) => Number(value || 0);
+    const date = (value) => escapeHtml(getReadableDate(DATE_FORMAT, value) || "—");
+    const isActive = (run) => ACTIVE_STATUSES.has(run.status);
+
+    function statusBadge(run) {
+        const spinner = run.status === "running" || run.status === "stopping"
+            ? '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>'
+            : "";
+        return `<span class="badge ${STATUS_BADGES[run.status] || "bg-secondary"}">${spinner}${escapeHtml(
+            labels.status?.[run.status] || run.status || "—",
+        )}</span>`;
+    }
+
+    function stopButton(run) {
+        if (!canStop || !isActive(run)) return "";
+        if (run.status === "stopping") {
+            return '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>Stopping…</button>';
+        }
+        return `<button type="button" class="btn btn-sm btn-outline-danger gem-run-stop-btn" data-id="${run.id}">Stop</button>`;
+    }
+
+    // ---------- rows ----------
+
+    function formatDuration(totalSeconds) {
+        const seconds = Math.max(0, Math.floor(num(totalSeconds)));
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = seconds % 60;
+        if (h) return `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+        if (m) return `${m}m ${String(s).padStart(2, "0")}s`;
+        return `${s}s`;
+    }
+
+    function runRowHtml(run) {
+        return `
+        <tr class="gem-run-row" data-id="${run.id}">
+            <td>${run.id}</td>
+            <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
+            <td>${statusBadge(run)}</td>
+            <td>${escapeHtml(run.created_by_name || run.created_by_email || "—")}</td>
+            <td class="text-end fw-semibold">${num(run.tender_count)}</td>
+            <td class="text-nowrap">${escapeHtml(formatDuration(run.duration_seconds))}${
+                isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
+            }</td>
+            <td class="text-end text-nowrap">
+                ${stopButton(run)}
+                <button type="button" class="btn btn-sm btn-outline-primary gem-run-details-btn" data-id="${run.id}">Details</button>
+            </td>
+        </tr>`;
+    }
+
+    // ---------- inline details ----------
+
+    function listBlock(key, title, titleClass, entries, renderEntry, totalCount, colClass) {
+        if (!entries.length) return "";
+        const more = num(totalCount) > entries.length ? ` of ${num(totalCount)}` : "";
+        return `
+        <div class="${colClass}">
+            <p class="fw-semibold mb-1 ${titleClass}">${title} (${entries.length}${more})</p>
+            <ul class="mb-0 ps-3">${entries.map(renderEntry).join("")}</ul>
+        </div>`;
+    }
+
+    function itemDetailsHtml(runId, item) {
+        const d = item.details || {};
+        const key = `${runId}:${item.id}`;
+        const blocks = [
+            listBlock(key, "Failed", "text-danger", d.failed || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.error || "Unknown error")}</li>`,
+                item.failed_count, "col-12 col-xl-6"),
+            listBlock(key, "Marked out of scope", "text-warning", d.out_of_scope || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — phrase “${escapeHtml(t.phrase)}”</li>`,
+                item.out_of_scope_count, "col-12 col-xl-6"),
+            listBlock(key, "Added", "text-success", d.inserted || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
+                item.inserted_count, "col-12 col-md-6 col-xl-3"),
+            listBlock(key, "Already in DB", "", d.existing || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
+                item.skipped_existing_count, "col-12 col-md-6 col-xl-3 text-secondary"),
+            listBlock(key, "RA skipped", "", d.ra || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code>${t.bid ? ` (bid ${escapeHtml(t.bid)})` : ""}</li>`,
+                item.skipped_ra_count, "col-12 col-md-6 col-xl-3 text-secondary"),
+        ].join("");
+        if (!blocks) return "";
+        return `
+        <details data-key="${key}" ${state.openDetailKeys.has(key) ? "open" : ""}>
+            <summary class="text-primary small">Tender details</summary>
+            <div class="row g-3 mt-1">${blocks}</div>
+        </details>`;
+    }
+
+    function detailsHtml(runId) {
+        const payload = state.details.get(runId);
+        if (!payload) {
+            return `<div class="p-3 text-secondary small">${
+                state.loading.has(runId) ? "Loading details…" : "No details available."
+            }</div>`;
+        }
+        const items = payload.items || [];
+        const run = payload.run || {};
+        const sum = (key) => items.reduce((total, item) => total + num(item[key]), 0);
+        const failed = sum("failed_count");
+        const stats = [
+            ["Searches", items.length, ""],
+            ["GeM records found", sum("total_records"), ""],
+            ["New tenders", sum("inserted_count"), "text-success"],
+            ["Marked out of scope", sum("out_of_scope_count"), sum("out_of_scope_count") ? "text-warning" : ""],
+            ["Already in DB", sum("skipped_existing_count"), ""],
+            ["RA skipped", sum("skipped_ra_count"), ""],
+            ["Failed tenders", failed, failed ? "text-danger" : ""],
+        ]
+            .map(
+                ([label, value, cls]) => `
+            <div class="col-6 col-md-4 col-xl">
+                <div class="border rounded bg-white px-3 py-2 h-100">
+                    <div class="text-secondary small">${label}</div>
+                    <div class="h5 mb-0 ${cls}">${value}</div>
+                </div>
+            </div>`,
+            )
+            .join("");
+
+        let table = '<p class="text-secondary small mb-0">No per-search details recorded for this run.</p>';
+        if (items.length) {
+            const rows = items
+                .map((item, index) => {
+                    const outcome = item.outcome || item.status;
+                    const pages = `${num(item.pages_scanned)}${num(item.expected_pages) ? `/${num(item.expected_pages)}` : ""}${
+                        num(item.ended_early)
+                            ? ' <span class="text-secondary" title="Results shrank while scanning (bids closed); reached the real last page early">*</span>'
+                            : ""
+                    }`;
+                    return `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${escapeHtml(labels.itemType?.[item.item_type] || item.item_type)}</td>
+                    <td class="fw-semibold">${escapeHtml(item.label)}</td>
+                    <td class="text-secondary">${escapeHtml(item.matched_category_text || "—")}</td>
+                    <td><span class="badge ${OUTCOME_BADGES[outcome] || "bg-secondary"}">${escapeHtml(
+                        labels.outcome?.[outcome] || outcome || "—",
+                    )}</span></td>
+                    <td class="text-end">${num(item.total_records)}</td>
+                    <td class="text-end">${pages}</td>
+                    <td class="text-end ${num(item.inserted_count) ? "text-success fw-semibold" : ""}">${num(item.inserted_count)}</td>
+                    <td class="text-end ${num(item.out_of_scope_count) ? "text-warning fw-semibold" : ""}">${num(item.out_of_scope_count)}</td>
+                    <td class="text-end">${num(item.skipped_existing_count)}</td>
+                    <td class="text-end">${num(item.skipped_ra_count)}</td>
+                    <td class="text-end ${num(item.failed_count) ? "text-danger fw-semibold" : ""}">${num(item.failed_count)}</td>
+                    <td class="text-danger">${escapeHtml(item.error_message || "")}</td>
+                </tr>
+                <tr><td></td><td colspan="12">${itemDetailsHtml(run.id, item)}</td></tr>`;
+                })
+                .join("");
+            table = `
+            <div class="table-responsive bg-white border rounded">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th><th>Type</th><th>Searched</th><th>GeM category</th><th>Result</th>
+                            <th class="text-end">Records</th><th class="text-end">Pages</th>
+                            <th class="text-end">New</th><th class="text-end">Out of scope</th>
+                            <th class="text-end">In DB</th><th class="text-end">RA</th><th class="text-end">Failed</th>
+                            <th>Error</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+        }
+
+        return `
+        <div class="p-3">
+            <div class="row g-2 mb-3">${stats}</div>
+            ${table}
+        </div>`;
+    }
+
+    function runMetaHtml(run) {
+        const starter = run.created_by_name || run.created_by_email || "—";
+        const rows = [
+            ["Type", labels.type?.[run.scan_type] || run.scan_type || "—"],
+            ["Started by", starter],
+            ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
+            ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
+            ["Duration", formatDuration(run.duration_seconds)],
+            ["Searches", num(run.keyword_count)],
+        ]
+            .map(
+                ([label, value]) => `
+            <div class="col-6 col-md-4">
+                <div class="text-secondary small">${label}</div>
+                <div class="fw-semibold">${escapeHtml(String(value))}</div>
+            </div>`,
+            )
+            .join("");
+        const summary = run.error_message
+            ? `<div class="alert ${run.status === "failed" ? "alert-danger" : "alert-light border"} py-2 small mt-3 mb-0">${escapeHtml(run.error_message)}</div>`
+            : "";
+        return `<div class="row g-2">${rows}</div>${summary}`;
+    }
+
+    // ---------- popup ----------
+
+    const modalElement = document.getElementById("gem-run-modal");
+    const modalTitle = document.getElementById("gem-run-modal-title");
+    const modalBody = document.getElementById("gem-run-modal-body");
+    const modalFooter = document.getElementById("gem-run-modal-footer");
+    let modalSignature = "";
+
+    const openRunId = () => [...state.expanded][0] || null;
+
+    function renderModal() {
+        const runId = openRunId();
+        if (!runId) return;
+        const run = state.runs.find((item) => item.id === runId) || state.details.get(runId)?.run;
+        if (!run) return;
+        const title = `Scan #${run.id}`;
+        const body = `<div class="mb-3">${runMetaHtml(run)}</div>${detailsHtml(runId)}`;
+        const footer = stopButton(run);
+        const signature = title + statusBadge(run) + body + footer;
+        if (signature === modalSignature) return;
+        modalSignature = signature;
+        modalTitle.innerHTML = `${escapeHtml(title)} ${statusBadge(run)}`;
+        modalBody.innerHTML = body;
+        modalFooter.querySelector("[data-stop-slot]").innerHTML = footer;
+    }
+
+    // ---------- render / data ----------
+
+    function render() {
+        const hasRuns = state.runs.length > 0;
+        emptyState.classList.toggle("d-none", hasRuns);
+        tableWrap.classList.toggle("d-none", !hasRuns);
+        const countLabel = document.getElementById("gem-history-count");
+        if (countLabel) {
+            countLabel.textContent = `${state.runs.length} run${state.runs.length === 1 ? "" : "s"}`;
+        }
+
+        const html = state.runs.map(runRowHtml).join("");
+        if (html !== lastSignature) {
+            // Only touch the DOM when something changed: keeps scroll, selection and focus.
+            lastSignature = html;
+            tbody.innerHTML = html;
+        }
+        renderModal();
+    }
+
+    async function loadDetails(runId) {
+        state.loading.add(runId);
+        render();
+        try {
+            const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
+            if (ok) state.details.set(runId, { run: data.run, items: data.items || [] });
+        } catch (error) {
+            console.error(error);
+        } finally {
+            state.loading.delete(runId);
+            render();
+        }
+    }
+
+    function openRun(runId) {
+        state.expanded.clear();
+        state.expanded.add(runId);
+        modalSignature = "";
+        modalBody.innerHTML = "";
+        bootstrap.Modal.getOrCreateInstance(modalElement).show();
+        render();
+        loadDetails(runId);
+    }
+
+    modalElement.addEventListener("hidden.bs.modal", () => {
+        state.expanded.clear();
+        modalSignature = "";
+    });
+
+    function listUrl() {
+        const params = new URLSearchParams({ from: state.range.from, to: state.range.to });
+        // Expanded runs stay listed even if they started outside the range.
+        if (state.expanded.size) params.set("include", [...state.expanded].join(","));
+        return `/api/gem-tender-scan-runs?${params}`;
+    }
+
+    let refreshSeq = 0;
+    async function refresh() {
+        const seq = ++refreshSeq;
+        try {
+            const { ok, data } = await apiRequest(listUrl());
+            // Ignore answers for a range the user has already moved away from.
+            if (ok && seq === refreshSeq) {
+                state.runs = data.runs || [];
+                render();
+            }
+        } catch (error) {
+            console.error(error);
+        }
+        // Keep open details of unfinished runs live; finished runs are fetched once more to settle.
+        const refreshing = [];
+        for (const runId of state.expanded) {
+            const run = state.runs.find((item) => item.id === runId);
+            const cached = state.details.get(runId)?.run;
+            if (!run) continue;
+            if (isActive(run) || !cached || cached.status !== run.status) {
+                refreshing.push(loadDetailsQuiet(runId));
+            }
+        }
+        await Promise.all(refreshing);
+    }
+
+    async function loadDetailsQuiet(runId) {
+        try {
+            const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
+            if (ok) {
+                state.details.set(runId, { run: data.run, items: data.items || [] });
+                render();
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    function schedulePoll() {
+        clearTimeout(pollTimer);
+        const delay = state.runs.some(isActive) ? POLL_ACTIVE_MS : POLL_IDLE_MS;
+        pollTimer = setTimeout(async () => {
+            if (!document.hidden) await refresh();
+            schedulePoll();
+        }, delay);
+    }
+
+    // ---------- events ----------
+
+    async function stopRun(runId) {
+        const confirmed = await showConfirm({
+            title: `Stop scan #${runId}?`,
+            description:
+                "The scan ends after the tender it is working on. Tenders already added are kept, and a new scan will skip them.",
+            choices: [
+                { label: "Keep running", value: false, variant: "outline-secondary" },
+                { label: "Stop scan", value: true, variant: "danger" },
+            ],
+        });
+        if (!confirmed) return;
+        try {
+            const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}/stop`, "POST");
+            if (!ok) {
+                showAlert(alertElement, data.error || "Failed to stop the scan.");
+            } else {
+                showAlert(alertElement, data.message || "Stopping the scan.", "success");
+            }
+        } catch (error) {
+            console.error(error);
+            showAlert(alertElement, "Failed to stop the scan.");
+        }
+        await refresh();
+        schedulePoll();
+    }
+
+    tbody.addEventListener("click", (event) => {
+        const stopBtn = event.target.closest(".gem-run-stop-btn");
+        if (stopBtn) {
+            stopRun(Number(stopBtn.dataset.id));
+            return;
+        }
+        const detailsBtn = event.target.closest(".gem-run-details-btn");
+        if (detailsBtn) openRun(Number(detailsBtn.dataset.id));
+    });
+
+    modalFooter.addEventListener("click", (event) => {
+        const stopBtn = event.target.closest(".gem-run-stop-btn");
+        if (stopBtn) stopRun(Number(stopBtn.dataset.id));
+    });
+
+    // <details> does not bubble "toggle"; capture it to remember what the user opened.
+    modalBody.addEventListener(
+        "toggle",
+        (event) => {
+            const key = event.target?.dataset?.key;
+            if (!key) return;
+            if (event.target.open) state.openDetailKeys.add(key);
+            else state.openDetailKeys.delete(key);
+        },
+        true,
+    );
+
+    // ---------- date range ----------
+
+    const filterForm = document.getElementById("gem-history-filter");
+    const fromInput = document.getElementById("gem-history-from");
+    const toInput = document.getElementById("gem-history-to");
+
+    const toKey = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const daysAgo = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() - n);
+        return toKey(d);
+    };
+
+    async function applyRange(from, to) {
+        if (!from || !to) return;
+        if (from > to) [from, to] = [to, from];
+        state.range = { from, to };
+        fromInput.value = from;
+        toInput.value = to;
+        // Different range = different list; close any open popup.
+        bootstrap.Modal.getInstance(modalElement)?.hide();
+        state.expanded.clear();
+        state.details.clear();
+        history.replaceState(null, "", `?${new URLSearchParams({ from, to })}`);
+        lastSignature = "";
+        await refresh();
+        schedulePoll();
+    }
+
+    filterForm?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        applyRange(fromInput.value, toInput.value);
+    });
+
+    filterForm?.addEventListener("click", (event) => {
+        const preset = event.target.closest("[data-range]")?.dataset.range;
+        if (!preset) return;
+        if (preset === "today") applyRange(daysAgo(0), daysAgo(0));
+        else if (preset === "yesterday") applyRange(daysAgo(1), daysAgo(1));
+        else applyRange(daysAgo(Number(preset) - 1), daysAgo(0));
+    });
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) refresh().then(schedulePoll);
+    });
+
+    // ---------- start ----------
+
+    render();
+    // Deep link (?open=ID, e.g. from the summary email) opens that run's popup.
+    if (page.openRunId && state.runs.some((run) => run.id === page.openRunId)) {
+        openRun(page.openRunId);
+    }
+    schedulePoll();
+})();
