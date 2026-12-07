@@ -104,7 +104,7 @@
 
     // ---------- inline details ----------
 
-    function listBlock(key, title, titleClass, entries, renderEntry, totalCount, colClass) {
+    function listBlock(title, titleClass, entries, renderEntry, totalCount, colClass) {
         if (!entries.length) return "";
         const more = num(totalCount) > entries.length ? ` of ${num(totalCount)}` : "";
         return `
@@ -118,22 +118,22 @@
         const d = item.details || {};
         const key = `${runId}:${item.id}`;
         const blocks = [
-            listBlock(key, "Failed", "text-danger", d.failed || [],
+            listBlock("Failed", "text-danger", d.failed || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.error || "Unknown error")}</li>`,
                 item.failed_count, "col-12 col-xl-6"),
-            listBlock(key, "Kept in scope", "text-success", d.in_scope || [],
+            listBlock("Kept in scope", "text-success", d.in_scope || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — matched “${escapeHtml(t.phrase)}”</li>`,
                 item.in_scope_count, "col-12 col-xl-6"),
-            listBlock(key, "Marked out of scope", "text-warning", d.out_of_scope || [],
+            listBlock("Marked out of scope", "text-warning", d.out_of_scope || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.reason || "No in scope phrase matched")}</li>`,
                 item.out_of_scope_count, "col-12 col-xl-6"),
-            listBlock(key, "Added", "text-success", d.inserted || [],
+            listBlock("Added", "text-success", d.inserted || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
                 item.inserted_count, "col-12 col-md-6 col-xl-3"),
-            listBlock(key, "Already in DB", "", d.existing || [],
+            listBlock("Already in DB", "", d.existing || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
                 item.skipped_existing_count, "col-12 col-md-6 col-xl-3 text-secondary"),
-            listBlock(key, "RA skipped", "", d.ra || [],
+            listBlock("RA skipped", "", d.ra || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code>${t.bid ? ` (bid ${escapeHtml(t.bid)})` : ""}</li>`,
                 item.skipped_ra_count, "col-12 col-md-6 col-xl-3 text-secondary"),
         ].join("");

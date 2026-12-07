@@ -31,7 +31,7 @@ function extensionFromNameOrUrl(name, url) {
 /**
  * Persist a downloaded buffer into MEDIA. Returns media id or null.
  */
-export async function saveGemSourceBufferToMedia({
+async function saveGemSourceBufferToMedia({
     name,
     buffer,
     extension = "pdf",
@@ -66,7 +66,7 @@ export async function saveGemSourceBufferToMedia({
 }
 
 /** Delete MEDIA row and disk file. */
-export async function deleteGemSourceMediaById(mediaId) {
+async function deleteGemSourceMediaById(mediaId) {
     const id = Number(mediaId);
     if (!(id >= 1)) {
         return false;
@@ -82,7 +82,7 @@ export async function deleteGemSourceMediaById(mediaId) {
     return true;
 }
 
-export async function fetchGemUrlBuffer({ url, cookieHeader, userAgent }) {
+async function fetchGemUrlBuffer({ url, cookieHeader, userAgent }) {
     const absolute = new URL(String(url || "").trim(), GEM_URL).href;
     const response = await fetch(absolute, {
         headers: {

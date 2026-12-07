@@ -1,7 +1,7 @@
 import { logger } from "@hammerbyte/utils";
 import { executeSQLQuery } from "../libs/db.js";
 
-export const GEM_PUBLIC_TEXTS_ID = 1;
+const GEM_PUBLIC_TEXTS_ID = 1;
 
 export async function getGemPublicTexts() {
     return await executeSQLQuery(

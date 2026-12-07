@@ -28,6 +28,7 @@ export async function createGemTender({
     tender_id,
     document = null,
     document_media_id = null,
+    in_scope_phrase = null,
     start_date_time = null,
     end_date_time = null,
     ministry = null,
@@ -57,6 +58,7 @@ export async function createGemTender({
         document_media_id != null && Number(document_media_id) >= 1
             ? Number(document_media_id)
             : null;
+    const inScopePhrase = in_scope_phrase ? String(in_scope_phrase).slice(0, 255) : null;
 
     return await executeSQLQuery(
         (sql) => sql`
@@ -73,6 +75,7 @@ export async function createGemTender({
                     tender_id,
                     document,
                     document_media_id: documentMediaId,
+                    in_scope_phrase: inScopePhrase,
                     start_date_time: toDbDateTime(start_date_time),
                     end_date_time: toDbDateTime(end_date_time),
                     ministry,
@@ -97,6 +100,7 @@ export async function createGemTender({
                 "tender_id",
                 "document",
                 "document_media_id",
+                "in_scope_phrase",
                 "start_date_time",
                 "end_date_time",
                 "ministry",

@@ -287,7 +287,7 @@ const getDriverUserAgent = async (driver) => {
 };
 
 /** Cookie + User-Agent from the live browser session, for out-of-browser GeM downloads. */
-export const getGemSessionHeaders = async (driver) => {
+const getGemSessionHeaders = async (driver) => {
     const cookies = await driver.manage().getCookies();
     return {
         cookieHeader: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),
@@ -615,16 +615,6 @@ function parseMoneyAmount(value) {
         return 0;
     }
     return Math.round(number * 100) / 100;
-}
-
-function firstPositiveQuantity(...candidates) {
-    for (const candidate of candidates) {
-        const quantity = parseQuantityNumber(candidate);
-        if (quantity > 0) {
-            return quantity;
-        }
-    }
-    return 0;
 }
 
 /**
@@ -1033,7 +1023,7 @@ function extractEmdAmount(text) {
 }
 
 /** GeM list card that shows Bid No → RA No (reverse auction listing). */
-export function isReverseAuctionCard(cardText) {
+function isReverseAuctionCard(cardText) {
     const text = String(cardText || "");
     if (TENDER_DETAIL_REGEXES.RA_CARD_NO.test(text)) {
         return true;
@@ -1045,7 +1035,7 @@ export function isReverseAuctionCard(cardText) {
     );
 }
 
-export const extractTenderDetails = (text, buffer) => {
+const extractTenderDetails = (text, buffer) => {
     const end_date_time = firstCaptureFromRegexList(
         text,
         PROPERTY_REGEXES.end_date_time,
@@ -1376,12 +1366,20 @@ export const processTender = async ({
 
         // category_group_id / tender_category_id are set only on insert; never overwritten on re-scan.
         if (!existingTender) {
+            // New tenders only: the PDF text must contain at least one saved in scope phrase (the whole
+            // phrase). The matched phrase is stored on the tender row. If none is found the tender is
+            // marked out of scope on behalf of whoever started the scan. Nothing is checked when the
+            // PDF text is empty (extraction failed). A failure after the insert never undoes it.
+            const scopeChecked = !!scanUserId && !!String(pdfText || "").trim();
+            const phrase = scopeChecked ? findInScopePhrase(pdfText, inScopePhrases) : null;
+
             const tenderRowId = await createGemTender({
                 category_group_id: resolvedCategoryGroupId,
                 tender_category_id: resolvedTenderCategoryId,
                 tender_id,
                 document,
                 document_media_id,
+                in_scope_phrase: phrase,
                 ...gemTenderDetails,
             });
 
@@ -1392,12 +1390,7 @@ export const processTender = async ({
 
             logger.info(`Stored tender details: ${tender_id}`);
 
-            // New tenders only: the PDF text must contain at least one saved in scope phrase (the whole
-            // phrase). If none is found the tender is marked out of scope on behalf of whoever started
-            // the scan. Nothing is checked when the PDF text is empty (extraction failed). A failure
-            // here never undoes the insert.
-            if (scanUserId && String(pdfText || "").trim()) {
-                const phrase = findInScopePhrase(pdfText, inScopePhrases);
+            if (scopeChecked) {
                 if (phrase) {
                     if (report) report.in_scope_phrase = phrase;
                     logger.info(`In scope (phrase "${phrase}"): ${tender_id}`);

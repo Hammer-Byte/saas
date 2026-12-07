@@ -40,7 +40,7 @@ export function resolveGemScanHistoryRange(query = {}) {
 }
 
 /** Comma separated run ids (?include=3,5) that must stay in the list even outside the range. */
-export function parseGemScanIncludeIds(value) {
+function parseGemScanIncludeIds(value) {
     return [
         ...new Set(
             String(value ?? "")

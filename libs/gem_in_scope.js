@@ -10,7 +10,7 @@ import { eligibilityLabel, eligibilityPatch } from "./gem_tender_eligibility.js"
  * (spaces, \n, \r, tabs, punctuation, brackets, hyphens...) is a separator, so
  * "Replacement of (Cement)-based\r\nitems" -> "replacement of cement based items".
  */
-export function normalizePhraseText(value) {
+function normalizePhraseText(value) {
     return String(value || "")
         .toLowerCase()
         .replace(/[^\p{L}\p{N}]+/gu, " ")

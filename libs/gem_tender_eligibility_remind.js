@@ -101,7 +101,7 @@ function sendEligibilityReminder({ group }) {
     return true;
 }
 
-export async function checkGemTenderEligibilityReminders() {
+async function checkGemTenderEligibilityReminders() {
     try {
         const cutoff = new Date(Date.now() - REMINDER_EVERY_MS);
         const pending = await getGemTendersPendingEligibilityReminder({

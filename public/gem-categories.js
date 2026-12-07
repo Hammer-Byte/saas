@@ -35,7 +35,15 @@
     const tenderCategoriesTableWrap = document.getElementById("gem-tender-categories-table-wrap");
     const tenderCategoryAddButton = document.getElementById("gem-tender-category-add-btn");
 
-    const phrasesTbody = document.getElementById("gem-phrases-tbody");
+    const phrasesGrid = document.getElementById("gem-phrases-grid");
+    const phrasesSearch = document.getElementById("gem-phrases-search");
+    const phrasesSearchClear = document.getElementById("gem-phrases-search-clear");
+    const phrasesCount = document.getElementById("gem-phrases-count");
+    const phrasesNoMatch = document.getElementById("gem-phrases-no-match");
+    const phrasesMoreWrap = document.getElementById("gem-phrases-more-wrap");
+    const phrasesMoreButton = document.getElementById("gem-phrases-more-btn");
+    const PHRASES_PAGE_SIZE = 300;
+    let phrasesVisibleLimit = PHRASES_PAGE_SIZE;
     const phrasesEmpty = document.getElementById("gem-phrases-empty");
     const phrasesTableWrap = document.getElementById("gem-phrases-table-wrap");
     const phraseAddButton = document.getElementById("gem-phrase-add-btn");
@@ -901,22 +909,54 @@
             ?.classList.toggle("d-none", state.phrases.length > 0);
         phrasesEmpty.classList.toggle("d-none", state.phrases.length > 0);
         phrasesTableWrap.classList.toggle("d-none", state.phrases.length === 0);
-        phrasesTbody.innerHTML = state.phrases
+        const query = phrasesSearch.value.trim().toLowerCase();
+        const matches = query
+            ? state.phrases.filter((item) => String(item.phrase).toLowerCase().includes(query))
+            : state.phrases;
+        const shown = matches.slice(0, phrasesVisibleLimit);
+
+        phrasesNoMatch.classList.toggle("d-none", !state.phrases.length || matches.length > 0);
+        phrasesMoreWrap.classList.toggle("d-none", matches.length <= shown.length);
+        phrasesCount.textContent = state.phrases.length
+            ? `Showing ${shown.length} of ${matches.length}${
+                  query ? ` matching (${state.phrases.length} total)` : ""
+              }`
+            : "";
+        phrasesGrid.innerHTML = shown
             .map(
                 (item) => `
-                <tr data-id="${item.id}">
-                    <td>${escapeHtml(item.phrase)}</td>
-                    <td class="text-secondary small">${escapeHtml(String(item.created_on || "").slice(0, 10))}</td>
-                    <td class="text-end">
-                        <div class="btn-group btn-group-sm">
+                <div class="col" data-id="${item.id}">
+                    <div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1 h-100"
+                        title="Added on ${escapeHtml(String(item.created_on || "").slice(0, 10))}">
+                        <span class="text-break">${escapeHtml(item.phrase)}</span>
+                        <div class="btn-group btn-group-sm flex-shrink-0">
                             <button type="button" class="btn btn-outline-secondary gem-phrase-edit-btn" title="Edit phrase" aria-label="Edit phrase">${editIcon}</button>
                             <button type="button" class="btn btn-outline-danger gem-phrase-delete-btn" title="Delete phrase" aria-label="Delete phrase">${deleteIcon}</button>
                         </div>
-                    </td>
-                </tr>`,
+                    </div>
+                </div>`,
             )
             .join("");
     }
+
+    let phrasesSearchTimer = null;
+    phrasesSearch.addEventListener("input", () => {
+        clearTimeout(phrasesSearchTimer);
+        phrasesSearchTimer = setTimeout(() => {
+            phrasesVisibleLimit = PHRASES_PAGE_SIZE;
+            renderPhrases();
+        }, 150);
+    });
+    phrasesSearchClear.addEventListener("click", () => {
+        phrasesSearch.value = "";
+        phrasesVisibleLimit = PHRASES_PAGE_SIZE;
+        renderPhrases();
+        phrasesSearch.focus();
+    });
+    phrasesMoreButton.addEventListener("click", () => {
+        phrasesVisibleLimit += PHRASES_PAGE_SIZE;
+        renderPhrases();
+    });
 
     async function loadPhrases() {
         const { ok, data } = await apiRequest("/api/gem-in-scope-phrases");
@@ -973,8 +1013,8 @@
         }
     });
 
-    phrasesTbody.addEventListener("click", async (event) => {
-        const row = event.target.closest("tr[data-id]");
+    phrasesGrid.addEventListener("click", async (event) => {
+        const row = event.target.closest("[data-id]");
         if (!row) return;
         const id = Number(row.dataset.id);
         const item = state.phrases.find((entry) => Number(entry.id) === id);

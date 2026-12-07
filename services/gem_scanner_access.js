@@ -24,7 +24,7 @@ export function hasGemScannerAccess({ authorities, super_admin = false }, ...fea
 }
 
 /** True when the user has the page authority and at least one of the listed feature authorities. */
-export function hasAnyGemScannerAccess({ authorities, super_admin = false }, ...features) {
+function hasAnyGemScannerAccess({ authorities, super_admin = false }, ...features) {
     if (super_admin) return true;
     if (!hasAuthority(authorities, AUTHORITIES.USE_PAGE_GEM_CATEGORIES)) return false;
     return features.some((feature) => hasAuthority(authorities, feature));

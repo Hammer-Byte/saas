@@ -46,6 +46,9 @@
         statusBadges.push({ label: "Eligible", variant: "success" });
     }
     if (!assigneeUserId) statusBadges.push({ label: "Unassigned", variant: "light text-dark border" });
+    if (tender.in_scope_phrase) {
+        statusBadges.push({ label: "In scope: " + tender.in_scope_phrase, variant: "info text-dark" });
+    }
 
     const mseDisplay = function (value) {
         if (value === true || value === 1 || value === "1") return "Yes";
@@ -342,6 +345,7 @@
                             data-date-format="DD/MM/YYYY HH:mm:ss"
                         ></span>
                     </div>
+                    <div class="col-md-4"><strong>Matched in scope phrase</strong><br /><%= tender.in_scope_phrase || "-" %></div>
                     <div class="col-md-4"><strong>Ministry</strong><br /><%= tender.ministry || "-" %></div>
                     <div class="col-md-4"><strong>Department</strong><br /><%= tender.department || "-" %></div>
                     <div class="col-md-4"><strong>Organization</strong><br /><%= tender.organization || "-" %></div>

@@ -5,7 +5,7 @@ import {
 } from "../constants.js";
 
 /** Negative choices lock the tender with these messages. */
-export const ELIGIBILITY_LOCK_MESSAGES = {
+const ELIGIBILITY_LOCK_MESSAGES = {
     [GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE]: GEM_TENDER_LOCK_MESSAGES.NOT_ELIGIBLE,
     [GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE]: GEM_TENDER_LOCK_MESSAGES.OUT_OF_SCOPE,
 };
