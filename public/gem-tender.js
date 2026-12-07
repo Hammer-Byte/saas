@@ -67,6 +67,15 @@
         return { response, data };
     }
 
+    const saveBar = document.getElementById("gem-tender-save-bar");
+    const saveBarText = document.getElementById("gem-tender-save-bar-text");
+    const saveButton = document.getElementById("gem-tender-save-btn");
+    const discardButton = document.getElementById("gem-tender-discard-btn");
+
+    // After a successful PATCH we reload on purpose; skip the unsaved-changes prompt.
+    let allowReload = false;
+    let pendingEligibilityComment = null;
+
     /** Every change re-renders server-side so controls always match the stored state. */
     async function applyPatch(payload) {
         try {
@@ -74,10 +83,14 @@
             if (!response.ok) {
                 showAlert(alertElement, data.error || "Failed to update tender.", "danger");
                 if (data.gemTender) {
+                    allowReload = true;
+                    pendingEligibilityComment = null;
                     window.setTimeout(() => window.location.reload(), 900);
                 }
                 return false;
             }
+            allowReload = true;
+            pendingEligibilityComment = null;
             window.location.reload();
             return true;
         } catch (error) {
@@ -86,11 +99,6 @@
             return false;
         }
     }
-
-    const saveBar = document.getElementById("gem-tender-save-bar");
-    const saveBarText = document.getElementById("gem-tender-save-bar-text");
-    const saveButton = document.getElementById("gem-tender-save-btn");
-    const discardButton = document.getElementById("gem-tender-discard-btn");
 
     function selectedEligibility() {
         const checked = eligibilityFieldset?.querySelector('input[name="gem-tender-eligibility"]:checked');
@@ -111,7 +119,6 @@
         priority: detail.dataset.priority || "p3",
         stage: detail.dataset.stage || "",
     };
-    let pendingEligibilityComment = null;
 
     function currentDraft() {
         return {
@@ -190,14 +197,10 @@
 
     unlockButton?.addEventListener("click", async () => {
         if (!isSuperAdmin) return;
-        if (isDirty()) {
-            showAlert(alertElement, "Save or discard your changes before unlocking.", "warning");
-            return;
-        }
         const confirmed = await window.showConfirm({
             title: "Unlock tender?",
             description:
-                "This removes the lock only. Stage, assignee, category and eligibility stay as they are.",
+                "This removes the lock only. Stage, assignee, category and eligibility stay as they are. Unsaved field edits on this page are discarded.",
             choices: [
                 { label: "Cancel", value: false, variant: "outline-secondary" },
                 { label: "Unlock", value: true, variant: "primary" },
@@ -210,13 +213,9 @@
 
     lockButton?.addEventListener("click", async () => {
         if (!isSuperAdmin) return;
-        if (isDirty()) {
-            showAlert(alertElement, "Save or discard your changes before locking.", "warning");
-            return;
-        }
         const confirmed = await window.showConfirm({
             title: "Lock tender again?",
-            description: `This locks the tender as "${lockButton.dataset.lockMessage}". Nothing else changes.`,
+            description: `This locks the tender as "${lockButton.dataset.lockMessage}". Unsaved field edits on this page are discarded.`,
             choices: [
                 { label: "Cancel", value: false, variant: "outline-secondary" },
                 { label: "Lock", value: true, variant: "primary" },
@@ -347,6 +346,8 @@
         const stage = stageSelect.value;
         if (stage === "filed") {
             stageSelect.value = previous;
+            stageSelect.dataset.draftStage = previous;
+            syncSaveBar();
             if (isDirty()) {
                 showAlert(
                     alertElement,
@@ -399,7 +400,7 @@
     });
 
     window.addEventListener("beforeunload", (event) => {
-        if (!isDirty()) return;
+        if (allowReload || !isDirty()) return;
         event.preventDefault();
         event.returnValue = "";
     });
