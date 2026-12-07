@@ -1,6 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
-import { getAllGemOutOfScopePhrases } from "../db/gem_out_of_scope_phrases.js";
+import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
 import {
     getGemTenderScanRunById,
     getUnfinishedGemTenderScanRunIds,
@@ -8,7 +8,7 @@ import {
     updateGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import { notifyGemScanFinished } from "./gem_scan_notify.js";
-import { prepareOutOfScopePhrases } from "./gem_out_of_scope.js";
+import { prepareInScopePhrases } from "./gem_in_scope.js";
 import {
     closeUnfinishedGemTenderScanRunItems,
     createGemTenderScanRunItem,
@@ -73,8 +73,9 @@ function failedResult(entry, message) {
         skipped_ra: 0,
         failed: 0,
         error: message,
+        in_scope: 0,
         out_of_scope: 0,
-        tenders: { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] },
+        tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
     };
 }
 
@@ -83,6 +84,7 @@ function runSummary(totals) {
         `${totals.inserted} new`,
         `${totals.skippedExisting} already in DB`,
     ];
+    if (totals.inScope) parts.push(`${totals.inScope} in scope`);
     if (totals.outOfScope) parts.push(`${totals.outOfScope} marked out of scope`);
     if (totals.skippedRa) parts.push(`${totals.skippedRa} RA skipped`);
     if (totals.failedTenders) parts.push(`${totals.failedTenders} tender(s) failed`);
@@ -114,17 +116,40 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         return;
     }
 
-    // Out of scope phrases are loaded once per run; matches are attributed to whoever started it.
+    // In scope phrases are loaded once per run; tenders matching none are marked out of scope on
+    // behalf of whoever started the scan.
     let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
     if (!scanUserId && trackRun) {
         const run = await getGemTenderScanRunById({ id: runId });
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
-    const outOfScopePhrases = scanUserId
-        ? prepareOutOfScopePhrases(await getAllGemOutOfScopePhrases())
-        : [];
-    if (outOfScopePhrases.length) {
-        logger.info(`gem scan: ${outOfScopePhrases.length} out of scope phrase(s) active`);
+    let inScopePhrases = [];
+    if (scanUserId) {
+        const saved = await getAllGemInScopePhrases();
+        if (saved === null) {
+            // Never guess: an unreadable list would mark every new tender out of scope.
+            const message = "Could not load the in scope phrases, nothing was scanned";
+            logger.error(`gem scan ${runId || "adhoc"} failed: ${message}`);
+            if (trackRun) {
+                await updateGemTenderScanRunById({
+                    id: runId,
+                    status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                    tender_count: 0,
+                    error_message: message,
+                    finished_on: getIstDateTime(),
+                });
+                stopRequests.delete(runId);
+                await notifyGemScanFinished({ runId });
+                return;
+            }
+            throw new Error(message);
+        }
+        inScopePhrases = prepareInScopePhrases(saved);
+        if (inScopePhrases.length) {
+            logger.info(`gem scan: ${inScopePhrases.length} in scope phrase(s) active`);
+        } else {
+            logger.info("gem scan: no in scope phrases saved, every new tender will be marked out of scope");
+        }
     }
 
     if (trackRun) {
@@ -141,6 +166,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         skippedExisting: 0,
         skippedRa: 0,
         failedTenders: 0,
+        inScope: 0,
         outOfScope: 0,
         failedItems: 0,
     };
@@ -176,7 +202,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             try {
                 result = await searchTendersByKeyword(driver, {
                     ...entry,
-                    outOfScopePhrases,
+                    inScopePhrases,
                     scanUserId,
                     shouldStop: stopRequested,
                 });
@@ -190,6 +216,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             totals.skippedExisting += result.skipped_existing;
             totals.skippedRa += result.skipped_ra;
             totals.failedTenders += result.failed;
+            totals.inScope += result.in_scope || 0;
             totals.outOfScope += result.out_of_scope || 0;
             searchesDone += 1;
             if (result.stopped) stopped = true;
@@ -212,6 +239,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                     skipped_existing_count: result.skipped_existing,
                     skipped_ra_count: result.skipped_ra,
                     failed_count: result.failed,
+                    in_scope_count: result.in_scope || 0,
                     out_of_scope_count: result.out_of_scope || 0,
                     error_message: result.error,
                     details: JSON.stringify(result.tenders),

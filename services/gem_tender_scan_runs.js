@@ -13,7 +13,14 @@ import {
     scannerAuthError,
 } from "./gem_scanner_access.js";
 
-const EMPTY_DETAILS = { inserted: [], failed: [], existing: [], ra: [], out_of_scope: [] };
+const EMPTY_DETAILS = {
+    inserted: [],
+    failed: [],
+    existing: [],
+    ra: [],
+    in_scope: [],
+    out_of_scope: [],
+};
 
 function parseItemDetails(item) {
     try {

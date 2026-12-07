@@ -11,8 +11,8 @@
           ? "advance"
           : access.categories
             ? "categories"
-            : access.outOfScope
-              ? "out-of-scope"
+            : access.inScope
+              ? "in-scope"
               : null;
     const paneClass = function (key, allowed) {
         if (!allowed) return "d-none";
@@ -115,19 +115,19 @@
                 </button>
             </li>
             <% } %>
-            <% if (access.outOfScope) { %>
+            <% if (access.inScope) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="<%= tabClass('out-of-scope') %>"
-                    id="gem-out-of-scope-tab"
+                    class="<%= tabClass('in-scope') %>"
+                    id="gem-in-scope-tab"
                     data-bs-toggle="tab"
-                    data-bs-target="#gem-out-of-scope-pane"
+                    data-bs-target="#gem-in-scope-pane"
                     type="button"
                     role="tab"
-                    aria-controls="gem-out-of-scope-pane"
-                    aria-selected="<%= firstTab === 'out-of-scope' %>"
+                    aria-controls="gem-in-scope-pane"
+                    aria-selected="<%= firstTab === 'in-scope' %>"
                 >
-                    Out of scope phrases
+                    In scope phrases
                 </button>
             </li>
             <% } %>
@@ -225,27 +225,31 @@
                 </div>
             </div>
 
-            <%# Out of scope phrases %>
-            <div class="<%= paneClass('out-of-scope', access.outOfScope) %>" id="gem-out-of-scope-pane" role="tabpanel" aria-labelledby="gem-out-of-scope-tab" tabindex="0">
+            <%# In scope phrases %>
+            <div class="<%= paneClass('in-scope', access.inScope) %>" id="gem-in-scope-pane" role="tabpanel" aria-labelledby="gem-in-scope-tab" tabindex="0">
                 <div class="card border-0 shadow-sm">
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                             <div>
-                                <h2 class="h5 mb-1">Out of scope phrases</h2>
+                                <h2 class="h5 mb-1">In scope phrases</h2>
                                 <p class="text-secondary small mb-0">
-                                    While scanning, if a newly added tender's document text contains any of these phrases
-                                    as whole words (case-insensitive; "cement" will not match "replacement", and a phrase like
-                                    "steel almirah" needs both words next to each other), the tender is marked out of scope on
-                                    behalf of the user who started the scan, with a comment naming the phrase.
-                                    Existing tenders are not affected.
+                                    While scanning, a newly added tender stays in scope only if its document text contains at least one
+                                    of these phrases, as a whole phrase (case-insensitive; the words must be next to each other, so
+                                    "website development" matches "Website Development" but not "development of website" or
+                                    "redevelopment"). A tender that matches none of them is marked out of scope on behalf of the user
+                                    who started the scan, with a comment saying so. Existing tenders are not affected.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-primary" id="gem-phrase-add-btn">
                                 + Add phrase
                             </button>
                         </div>
+                        <div id="gem-phrases-warning" class="alert alert-warning d-none" role="alert">
+                            No in scope phrases are saved, so every newly added tender will be marked out of scope.
+                            Add at least one phrase before scanning.
+                        </div>
                         <div id="gem-phrases-empty" class="text-secondary d-none">
-                            No phrases yet. Add one, for example "Steel Almirah".
+                            No phrases yet. Add one, for example "Website Development".
                         </div>
                         <div class="table-responsive" id="gem-phrases-table-wrap">
                             <table class="table table-hover align-middle mb-0">
@@ -428,7 +432,7 @@
         categories: categories || [],
         scanKeywords: scanKeywords || [],
         tenderCategories: tenderCategories || [],
-        outOfScopePhrases: outOfScopePhrases || [],
+        inScopePhrases: inScopePhrases || [],
         initialTab: firstTab,
         canStartScan: !!access.canStartScan,
     }).replace(/</g, "\\u003c") %>;

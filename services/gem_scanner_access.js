@@ -13,7 +13,7 @@ export const GEM_SCANNER_FEATURES = {
     DIRECT_SEARCH: AUTHORITIES.USE_GEM_SCANNER_DIRECT_SEARCH,
     ADVANCE_SEARCH: AUTHORITIES.USE_GEM_SCANNER_ADVANCE_SEARCH,
     CATEGORIES: AUTHORITIES.USE_GEM_SCANNER_CATEGORIES,
-    OUT_OF_SCOPE_PHRASES: AUTHORITIES.USE_GEM_SCANNER_OUT_OF_SCOPE_PHRASES,
+    IN_SCOPE_PHRASES: AUTHORITIES.USE_GEM_SCANNER_IN_SCOPE_PHRASES,
 };
 
 /** True when the user has the Scanner page authority and every listed feature authority. */
@@ -37,7 +37,7 @@ export function gemScannerPageAccess(session) {
         direct: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.DIRECT_SEARCH),
         advance: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.ADVANCE_SEARCH),
         categories: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.CATEGORIES),
-        outOfScope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.OUT_OF_SCOPE_PHRASES),
+        inScope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.IN_SCOPE_PHRASES),
     };
     return {
         ...tabs,

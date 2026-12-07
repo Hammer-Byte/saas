@@ -121,8 +121,11 @@
             listBlock(key, "Failed", "text-danger", d.failed || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.error || "Unknown error")}</li>`,
                 item.failed_count, "col-12 col-xl-6"),
+            listBlock(key, "Kept in scope", "text-success", d.in_scope || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — matched “${escapeHtml(t.phrase)}”</li>`,
+                item.in_scope_count, "col-12 col-xl-6"),
             listBlock(key, "Marked out of scope", "text-warning", d.out_of_scope || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — phrase “${escapeHtml(t.phrase)}”</li>`,
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.reason || "No in scope phrase matched")}</li>`,
                 item.out_of_scope_count, "col-12 col-xl-6"),
             listBlock(key, "Added", "text-success", d.inserted || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
@@ -157,6 +160,7 @@
             ["Searches", items.length, ""],
             ["GeM records found", sum("total_records"), ""],
             ["New tenders", sum("inserted_count"), "text-success"],
+            ["In scope", sum("in_scope_count"), sum("in_scope_count") ? "text-success" : ""],
             ["Marked out of scope", sum("out_of_scope_count"), sum("out_of_scope_count") ? "text-warning" : ""],
             ["Already in DB", sum("skipped_existing_count"), ""],
             ["RA skipped", sum("skipped_ra_count"), ""],
@@ -197,13 +201,14 @@
                     <td class="text-end">${num(item.total_records)}</td>
                     <td class="text-end">${pages}</td>
                     <td class="text-end ${num(item.inserted_count) ? "text-success fw-semibold" : ""}">${num(item.inserted_count)}</td>
+                    <td class="text-end ${num(item.in_scope_count) ? "text-success fw-semibold" : ""}">${num(item.in_scope_count)}</td>
                     <td class="text-end ${num(item.out_of_scope_count) ? "text-warning fw-semibold" : ""}">${num(item.out_of_scope_count)}</td>
                     <td class="text-end">${num(item.skipped_existing_count)}</td>
                     <td class="text-end">${num(item.skipped_ra_count)}</td>
                     <td class="text-end ${num(item.failed_count) ? "text-danger fw-semibold" : ""}">${num(item.failed_count)}</td>
                     <td class="text-danger">${escapeHtml(item.error_message || "")}</td>
                 </tr>
-                <tr><td></td><td colspan="12">${itemDetailsHtml(run.id, item)}</td></tr>`;
+                <tr><td></td><td colspan="13">${itemDetailsHtml(run.id, item)}</td></tr>`;
                 })
                 .join("");
             table = `
@@ -213,7 +218,7 @@
                         <tr>
                             <th>#</th><th>Type</th><th>Searched</th><th>GeM category</th><th>Result</th>
                             <th class="text-end">Records</th><th class="text-end">Pages</th>
-                            <th class="text-end">New</th><th class="text-end">Out of scope</th>
+                            <th class="text-end">New</th><th class="text-end">In scope</th><th class="text-end">Out of scope</th>
                             <th class="text-end">In DB</th><th class="text-end">RA</th><th class="text-end">Failed</th>
                             <th>Error</th>
                         </tr>

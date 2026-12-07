@@ -21,7 +21,7 @@ export function normalizePhraseText(value) {
  * Prepare saved phrases once per scan: [{ phrase, needle }].
  * Accepts DB rows or plain strings; blank entries are dropped.
  */
-export function prepareOutOfScopePhrases(phrases = []) {
+export function prepareInScopePhrases(phrases = []) {
     const prepared = [];
     for (const item of phrases || []) {
         const phrase = String((item && typeof item === "object" ? item.phrase : item) || "")
@@ -34,31 +34,34 @@ export function prepareOutOfScopePhrases(phrases = []) {
 }
 
 /**
- * First saved phrase found in the PDF text, or null. Matching is by whole words (case-insensitive):
- * "cement" matches the word "cement" but not "replacement"; "steel almirah" needs both words in a row.
+ * First saved in scope phrase found in the PDF text, or null. The whole phrase must appear (all
+ * its words, next to each other) as whole words, case-insensitive:
+ * "website development" matches "Website\nDevelopment" but not "redevelopment of website".
  */
-export function findOutOfScopePhrase(pdfText, phrases) {
+export function findInScopePhrase(pdfText, phrases) {
     const prepared = Array.isArray(phrases) && phrases.length && phrases[0]?.needle
         ? phrases
-        : prepareOutOfScopePhrases(phrases);
+        : prepareInScopePhrases(phrases);
     if (!prepared.length) return null;
     const haystack = normalizePhraseText(pdfText);
     if (!haystack) return null;
-    // Padding with spaces makes the check whole-word: " cement " never matches inside "replacement".
+    // Padding with spaces makes the check whole-word: " development " never matches "redevelopment".
     const padded = ` ${haystack} `;
     const hit = prepared.find((item) => padded.includes(` ${item.needle} `));
     return hit ? hit.phrase : null;
 }
+
+export const NO_IN_SCOPE_PHRASE_REASON = "No in scope phrase was found in the tender document";
 
 /**
  * Mark a freshly inserted tender out of scope the way a person would
  * (flags + lock, comment, activity log), attributed to the user who started the scan.
  * Returns true on success.
  */
-export async function markTenderOutOfScopeFromScan({ tenderRowId, userId, phrase }) {
+export async function markTenderOutOfScopeFromScan({ tenderRowId, userId }) {
     const id = Number(tenderRowId);
     const actorId = Number(userId);
-    if (!(id >= 1) || !(actorId >= 1) || !phrase) return false;
+    if (!(id >= 1) || !(actorId >= 1)) return false;
 
     try {
         const patch = eligibilityPatch({ choice: GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE });
@@ -67,14 +70,14 @@ export async function markTenderOutOfScopeFromScan({ tenderRowId, userId, phrase
         await createGemTenderComment({
             gem_tender_id: id,
             user_id: actorId,
-            comment: `Phrase "${phrase}" was found in the tender document, so it was marked out of scope.`,
+            comment: `${NO_IN_SCOPE_PHRASE_REASON}, so it was marked out of scope.`,
         });
         for (const activity of [
             `Changed eligibility from ${eligibilityLabel(null)} to ${eligibilityLabel(
                 GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
             )}`,
             `Locked tender: ${patch.lock_message}`,
-            `Added comment: "Phrase '${phrase}' was found in the tender document, so it was marked out of scope."`,
+            `Added comment: "${NO_IN_SCOPE_PHRASE_REASON}, so it was marked out of scope."`,
         ]) {
             await createGemTenderActivity({ gem_tender_id: id, user_id: actorId, activity });
         }

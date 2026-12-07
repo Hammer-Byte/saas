@@ -56,6 +56,7 @@ function buildStatsHtml(items, run) {
     const failed = sum("failed_count");
     return `<table role="presentation" cellspacing="6" cellpadding="0" style="width:100%;margin:0 0 16px;border-collapse:separate;"><tr>
       ${statCell("New tenders", num(run.tender_count), "#15803d")}
+      ${statCell("In scope", sum("in_scope_count"), "#15803d")}
       ${statCell("Out of scope", sum("out_of_scope_count"), "#b45309")}
       ${statCell("Already in DB", sum("skipped_existing_count"))}
       ${statCell("RA skipped", sum("skipped_ra_count"))}
@@ -88,6 +89,7 @@ function buildItemsHtml(items) {
               ${td(esc(GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS[outcome] || outcome || "—"))}
               ${td(num(item.total_records), "right")}
               ${td(num(item.inserted_count), "right", "font-weight:600;color:#15803d;")}
+              ${td(num(item.in_scope_count), "right")}
               ${td(num(item.out_of_scope_count), "right")}
               ${td(num(item.skipped_existing_count) + num(item.skipped_ra_count), "right")}
               ${td(failed, "right", failed ? "font-weight:600;color:#b91c1c;" : "")}
@@ -96,7 +98,7 @@ function buildItemsHtml(items) {
         .join("");
 
     return `<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
-      <tr>${th("Search")}${th("Result")}${th("Records", "right")}${th("New", "right")}${th("Out of scope", "right")}${th("Skipped", "right")}${th("Failed", "right")}</tr>
+      <tr>${th("Search")}${th("Result")}${th("Records", "right")}${th("New", "right")}${th("In scope", "right")}${th("Out of scope", "right")}${th("Skipped", "right")}${th("Failed", "right")}</tr>
       ${rows}
     </table>`;
 }

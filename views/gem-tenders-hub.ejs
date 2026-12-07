@@ -17,7 +17,7 @@
             <%
                 // Scanner tile: needs the Scanner page authority and at least one of its tab authorities.
                 const scanner = scannerAccess || {};
-                const showScannerTile = !!(scanner.direct || scanner.advance || scanner.categories || scanner.outOfScope);
+                const showScannerTile = !!(scanner.direct || scanner.advance || scanner.categories || scanner.inScope);
             %>
             <% if (showScannerTile) { %>
             <div class="col-12 col-sm-6 col-lg-3">

@@ -6,7 +6,7 @@
         categories: page.categories || [],
         scanKeywords: page.scanKeywords || [],
         tenderCategories: page.tenderCategories || [],
-        phrases: page.outOfScopePhrases || [],
+        phrases: page.inScopePhrases || [],
     };
     const selectedKeywordIds = new Set();
     const selectedCategoryIds = new Set();
@@ -125,7 +125,7 @@
         const keywordCount = selectedKeywordIds.size;
         const categoryCount = selectedCategoryIds.size;
         const totalSelected = keywordCount + categoryCount;
-        const hideScan = activeScannerTab === "categories" || activeScannerTab === "out-of-scope";
+        const hideScan = activeScannerTab === "categories" || activeScannerTab === "in-scope";
 
         scannerScanButton.classList.toggle("d-none", hideScan);
         scannerScanButton.disabled = totalSelected === 0 || hideScan;
@@ -764,8 +764,8 @@
 
     scannerTabs?.addEventListener("shown.bs.tab", (event) => {
         const target = event.target?.getAttribute("data-bs-target") || "";
-        if (target.includes("out-of-scope")) {
-            activeScannerTab = "out-of-scope";
+        if (target.includes("in-scope")) {
+            activeScannerTab = "in-scope";
         } else if (target.includes("categories")) {
             activeScannerTab = "categories";
         } else if (target.includes("advance")) {
@@ -893,9 +893,12 @@
         }
     });
 
-    // ---------- Out of scope phrases ----------
+    // ---------- In scope phrases ----------
 
     function renderPhrases() {
+        document
+            .getElementById("gem-phrases-warning")
+            ?.classList.toggle("d-none", state.phrases.length > 0);
         phrasesEmpty.classList.toggle("d-none", state.phrases.length > 0);
         phrasesTableWrap.classList.toggle("d-none", state.phrases.length === 0);
         phrasesTbody.innerHTML = state.phrases
@@ -916,7 +919,7 @@
     }
 
     async function loadPhrases() {
-        const { ok, data } = await apiRequest("/api/gem-out-of-scope-phrases");
+        const { ok, data } = await apiRequest("/api/gem-in-scope-phrases");
         if (!ok) {
             showAlert(alertElement, data.error || "Failed to load phrases.");
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -952,7 +955,7 @@
         phraseSubmitButton.disabled = true;
         try {
             const { ok, data } = await apiRequest(
-                id ? `/api/gem-out-of-scope-phrases/${id}` : "/api/gem-out-of-scope-phrases",
+                id ? `/api/gem-in-scope-phrases/${id}` : "/api/gem-in-scope-phrases",
                 id ? "PATCH" : "POST",
                 { phrase },
             );
@@ -985,11 +988,11 @@
         if (event.target.closest(".gem-phrase-delete-btn")) {
             const confirmed = await confirmDelete(
                 "Delete phrase",
-                `Delete out of scope phrase "${item.phrase}"?`,
+                `Delete in scope phrase "${item.phrase}"?`,
             );
             if (!confirmed) return;
             try {
-                const { ok, data } = await apiRequest(`/api/gem-out-of-scope-phrases/${id}`, "DELETE");
+                const { ok, data } = await apiRequest(`/api/gem-in-scope-phrases/${id}`, "DELETE");
                 if (!ok) {
                     showAlert(alertElement, data.error || "Failed to delete phrase.");
                     window.scrollTo({ top: 0, behavior: "smooth" });

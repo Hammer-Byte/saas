@@ -1,10 +1,10 @@
 import { logger } from "@hammerbyte/utils";
 import { executeSQLQuery } from "../libs/db.js";
 
-export async function createGemOutOfScopePhrase({ phrase, created_by = null }) {
+export async function createGemInScopePhrase({ phrase, created_by = null }) {
     return await executeSQLQuery(
         (sql) => sql`
-            INSERT INTO GEM_OUT_OF_SCOPE_PHRASES ${sql(
+            INSERT INTO GEM_IN_SCOPE_PHRASES ${sql(
                 { phrase, created_by },
                 "phrase",
                 "created_by",
@@ -13,54 +13,55 @@ export async function createGemOutOfScopePhrase({ phrase, created_by = null }) {
     )
         .then((result) => result.lastInsertRowid)
         .catch((error) => {
-            logger.error(`createGemOutOfScopePhrase: ${error}`);
+            logger.error(`createGemInScopePhrase: ${error}`);
         });
 }
 
-export async function updateGemOutOfScopePhraseById({ id, phrase }) {
+export async function updateGemInScopePhraseById({ id, phrase }) {
     return await executeSQLQuery(
         (sql) => sql`
-            UPDATE GEM_OUT_OF_SCOPE_PHRASES
+            UPDATE GEM_IN_SCOPE_PHRASES
             SET phrase = ${phrase}
             WHERE id = ${id}
         `,
     )
         .then(() => true)
         .catch((error) => {
-            logger.error(`updateGemOutOfScopePhraseById: ${error}`);
+            logger.error(`updateGemInScopePhraseById: ${error}`);
             return false;
         });
 }
 
-export async function deleteGemOutOfScopePhraseById({ id }) {
+export async function deleteGemInScopePhraseById({ id }) {
     await executeSQLQuery(
-        (sql) => sql`DELETE FROM GEM_OUT_OF_SCOPE_PHRASES WHERE id = ${id}`,
+        (sql) => sql`DELETE FROM GEM_IN_SCOPE_PHRASES WHERE id = ${id}`,
     ).catch((error) => {
-        logger.error(`deleteGemOutOfScopePhraseById: ${error}`);
+        logger.error(`deleteGemInScopePhraseById: ${error}`);
     });
 }
 
-export async function getGemOutOfScopePhraseById({ id }) {
+export async function getGemInScopePhraseById({ id }) {
     return await executeSQLQuery(
-        (sql) => sql`SELECT * FROM GEM_OUT_OF_SCOPE_PHRASES WHERE id = ${id}`,
+        (sql) => sql`SELECT * FROM GEM_IN_SCOPE_PHRASES WHERE id = ${id}`,
     )
         .then((result) => (result.length ? result[0] : null))
         .catch((error) => {
-            logger.error(`getGemOutOfScopePhraseById: ${error}`);
+            logger.error(`getGemInScopePhraseById: ${error}`);
             return null;
         });
 }
 
-export async function getAllGemOutOfScopePhrases() {
+/** All phrases, or null when the query fails (callers must not treat that as "no phrases"). */
+export async function getAllGemInScopePhrases() {
     return await executeSQLQuery(
         (sql) => sql`
-            SELECT * FROM GEM_OUT_OF_SCOPE_PHRASES
+            SELECT * FROM GEM_IN_SCOPE_PHRASES
             ORDER BY phrase ASC
         `,
     )
         .then((result) => Array.from(result ?? []))
         .catch((error) => {
-            logger.error(`getAllGemOutOfScopePhrases: ${error}`);
-            return [];
+            logger.error(`getAllGemInScopePhrases: ${error}`);
+            return null;
         });
 }

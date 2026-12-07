@@ -1,18 +1,18 @@
 import {
-    createGemOutOfScopePhrase,
-    deleteGemOutOfScopePhraseById,
-    getAllGemOutOfScopePhrases,
-    getGemOutOfScopePhraseById,
-    updateGemOutOfScopePhraseById,
-} from "../db/gem_out_of_scope_phrases.js";
+    createGemInScopePhrase,
+    deleteGemInScopePhraseById,
+    getAllGemInScopePhrases,
+    getGemInScopePhraseById,
+    updateGemInScopePhraseById,
+} from "../db/gem_in_scope_phrases.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
-/** Out of scope phrases tab authority. */
+/** In scope phrases tab authority. */
 async function requireScannerAuthority({ cookie, set }) {
     return await requireGemScannerAuthority({
         cookie,
         set,
-        all: [GEM_SCANNER_FEATURES.OUT_OF_SCOPE_PHRASES],
+        all: [GEM_SCANNER_FEATURES.IN_SCOPE_PHRASES],
     });
 }
 
@@ -26,19 +26,19 @@ function asPhrase(value) {
 
 async function findDuplicate(phrase, exceptId = null) {
     const lowered = phrase.toLowerCase();
-    const all = await getAllGemOutOfScopePhrases();
+    const all = (await getAllGemInScopePhrases()) ?? [];
     return all.find(
         (row) => row.phrase.toLowerCase() === lowered && Number(row.id) !== Number(exceptId),
     );
 }
 
-export async function listGemOutOfScopePhrases({ cookie, set }) {
+export async function listGemInScopePhrases({ cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
     set.status = 200;
-    return { phrases: await getAllGemOutOfScopePhrases() };
+    return { phrases: (await getAllGemInScopePhrases()) ?? [] };
 }
 
-export async function addGemOutOfScopePhrase({ body, cookie, set }) {
+export async function addGemInScopePhrase({ body, cookie, set }) {
     const currentUser = await requireScannerAuthority({ cookie, set });
     if (!currentUser) return authError(set);
 
@@ -52,7 +52,7 @@ export async function addGemOutOfScopePhrase({ body, cookie, set }) {
         return { error: "This phrase already exists" };
     }
 
-    const id = await createGemOutOfScopePhrase({ phrase, created_by: currentUser.id });
+    const id = await createGemInScopePhrase({ phrase, created_by: currentUser.id });
     if (!id) {
         set.status = 409;
         return { error: "Failed to create phrase (duplicate?)" };
@@ -61,14 +61,14 @@ export async function addGemOutOfScopePhrase({ body, cookie, set }) {
     set.status = 201;
     return {
         message: "Phrase created",
-        phrase: await getGemOutOfScopePhraseById({ id }),
+        phrase: await getGemInScopePhraseById({ id }),
     };
 }
 
-export async function updateGemOutOfScopePhrase({ params, body, cookie, set }) {
+export async function updateGemInScopePhrase({ params, body, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
 
-    const existing = await getGemOutOfScopePhraseById({ id: params.id });
+    const existing = await getGemInScopePhraseById({ id: params.id });
     if (!existing) {
         set.status = 404;
         return { error: "Phrase not found" };
@@ -84,7 +84,7 @@ export async function updateGemOutOfScopePhrase({ params, body, cookie, set }) {
         return { error: "This phrase already exists" };
     }
 
-    const ok = await updateGemOutOfScopePhraseById({ id: existing.id, phrase });
+    const ok = await updateGemInScopePhraseById({ id: existing.id, phrase });
     if (!ok) {
         set.status = 409;
         return { error: "Failed to update phrase (duplicate?)" };
@@ -93,19 +93,19 @@ export async function updateGemOutOfScopePhrase({ params, body, cookie, set }) {
     set.status = 200;
     return {
         message: "Phrase updated",
-        phrase: await getGemOutOfScopePhraseById({ id: existing.id }),
+        phrase: await getGemInScopePhraseById({ id: existing.id }),
     };
 }
 
-export async function deleteGemOutOfScopePhrase({ params, cookie, set }) {
+export async function deleteGemInScopePhrase({ params, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
 
-    const existing = await getGemOutOfScopePhraseById({ id: params.id });
+    const existing = await getGemInScopePhraseById({ id: params.id });
     if (!existing) {
         set.status = 404;
         return { error: "Phrase not found" };
     }
 
-    await deleteGemOutOfScopePhraseById({ id: existing.id });
+    await deleteGemInScopePhraseById({ id: existing.id });
     set.status = 204;
 }

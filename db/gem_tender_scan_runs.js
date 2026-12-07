@@ -135,6 +135,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 ITEMS.skipped_existing_total,
                 ITEMS.skipped_ra_total,
                 ITEMS.failed_total,
+                ITEMS.in_scope_total,
                 ITEMS.out_of_scope_total,
                 TIMESTAMPDIFF(
                     SECOND,
@@ -151,6 +152,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                     SUM(skipped_existing_count) AS skipped_existing_total,
                     SUM(skipped_ra_count) AS skipped_ra_total,
                     SUM(failed_count) AS failed_total,
+                    SUM(in_scope_count) AS in_scope_total,
                     SUM(out_of_scope_count) AS out_of_scope_total
                 FROM GEM_TENDER_SCAN_RUN_ITEMS
                 GROUP BY run_id

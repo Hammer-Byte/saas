@@ -65,7 +65,7 @@ import { getContractRequiredAttachmentsByContractId } from "../db/contract_requi
 import { getAllGemCategoryGroups } from "../db/gem_category_groups.js";
 import { getAllGemCategories } from "../db/gem_categories.js";
 import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
-import { getAllGemOutOfScopePhrases } from "../db/gem_out_of_scope_phrases.js";
+import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
 import {
@@ -1468,8 +1468,8 @@ export const uiRoutes = new Elysia()
                         tenderCategories: needsTenderCategories
                             ? await getAllGemTenderCategories()
                             : [],
-                        outOfScopePhrases: scannerAccess.outOfScope
-                            ? await getAllGemOutOfScopePhrases()
+                        inScopePhrases: scannerAccess.inScope
+                            ? (await getAllGemInScopePhrases()) ?? []
                             : [],
                     }),
                 );
