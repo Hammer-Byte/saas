@@ -1351,7 +1351,9 @@ export async function generateDBTables() {
                 'USE_GEM_SCANNER_DIRECT_SEARCH',
                 'USE_GEM_SCANNER_ADVANCE_SEARCH',
                 'USE_GEM_SCANNER_CATEGORIES',
-                'USE_GEM_SCANNER_IN_SCOPE_PHRASES'
+                'USE_GEM_SCANNER_IN_SCOPE_PHRASES',
+                'USE_GEM_SCANNER_SCOPE',
+                'USE_GEM_SCANNER_ELIGIBILITY_RULES'
             )
             AND NOT EXISTS (
                 SELECT 1 FROM ROLE_AUTHORITIES AS EXISTING

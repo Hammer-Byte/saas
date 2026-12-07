@@ -133,7 +133,7 @@
         const keywordCount = selectedKeywordIds.size;
         const categoryCount = selectedCategoryIds.size;
         const totalSelected = keywordCount + categoryCount;
-        const hideScan = activeScannerTab === "categories" || activeScannerTab === "in-scope";
+        const hideScan = !["direct", "advance"].includes(activeScannerTab);
 
         scannerScanButton.classList.toggle("d-none", hideScan);
         scannerScanButton.disabled = totalSelected === 0 || hideScan;
@@ -774,6 +774,10 @@
         const target = event.target?.getAttribute("data-bs-target") || "";
         if (target.includes("in-scope")) {
             activeScannerTab = "in-scope";
+        } else if (target.includes("scope")) {
+            activeScannerTab = "scope";
+        } else if (target.includes("rules")) {
+            activeScannerTab = "rules";
         } else if (target.includes("categories")) {
             activeScannerTab = "categories";
         } else if (target.includes("advance")) {
@@ -1046,6 +1050,42 @@
             }
         }
     });
+
+    // ---------- Scope / Eligibility rules (public texts) ----------
+
+    for (const form of document.querySelectorAll(".gem-public-text-form")) {
+        const field = form.dataset.field;
+        const body = form.querySelector(".gem-public-text-body");
+        const alertBox = form.querySelector(".gem-public-text-alert");
+        const saveButton = form.querySelector(".gem-public-text-save-btn");
+
+        const setAlert = (message, type) => {
+            alertBox.textContent = message || "";
+            alertBox.className = `alert alert-${type} gem-public-text-alert${message ? "" : " d-none"}`;
+        };
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            setAlert("");
+            saveButton.disabled = true;
+            try {
+                const { ok, data } = await apiRequest("/api/gem-public-texts", "PUT", {
+                    [field]: body.value,
+                });
+                if (!ok) {
+                    setAlert(data.error || "Failed to save.", "danger");
+                    return;
+                }
+                body.value = data.texts?.[field] ?? body.value;
+                setAlert("Saved.", "success");
+            } catch (error) {
+                console.error(error);
+                setAlert("Failed to save.", "danger");
+            } finally {
+                saveButton.disabled = false;
+            }
+        });
+    }
 
     function renderAll() {
         renderKeywords();

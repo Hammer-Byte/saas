@@ -875,8 +875,9 @@
         const title = document.getElementById("task-title")?.value?.trim() || "";
         const description = document.getElementById("task-description")?.value?.trim() || "";
         const expectedHoursRaw = document.getElementById("task-expected-hours")?.value || "";
-        const startAtRaw = document.getElementById("task-start-at")?.value || "";
-        const endAtRaw = document.getElementById("task-end-at")?.value || "";
+        const dateRaw = document.getElementById("task-date")?.value?.trim() || "";
+        const startTimeRaw = document.getElementById("task-start-time")?.value || "";
+        const endTimeRaw = document.getElementById("task-end-time")?.value || "";
         const assigneeRaw = document.getElementById("task-assignee")?.value || "";
         const projectRaw = document.getElementById("task-project")?.value || "";
         const priority = document.getElementById("task-priority")?.value || "p3";
@@ -908,22 +909,12 @@
             }
             payload.expected_hours = expectedHours;
         }
-        const startAt = window.getWritableDate?.("YYYY-MM-DD HH:mm:ss", startAtRaw);
-        const endAt = window.getWritableDate?.("YYYY-MM-DD HH:mm:ss", endAtRaw);
-        if (startAtRaw.trim()) {
-            if (!startAt) {
-                showAlert(taskFormAlert, "Enter a valid start date/time.", "danger");
-                return;
-            }
-            payload.start_at = startAt;
+        if ((startTimeRaw || endTimeRaw) && !dateRaw) {
+            showAlert(taskFormAlert, "Select a date for the start/end time.", "danger");
+            return;
         }
-        if (endAtRaw.trim()) {
-            if (!endAt) {
-                showAlert(taskFormAlert, "Enter a valid end date/time.", "danger");
-                return;
-            }
-            payload.end_at = endAt;
-        }
+        if (dateRaw && startTimeRaw) payload.start_at = `${dateRaw} ${startTimeRaw}:00`;
+        if (dateRaw && endTimeRaw) payload.end_at = `${dateRaw} ${endTimeRaw}:00`;
         if (sprintWeek && (payload.start_at || payload.end_at)) {
             const sunday = window.getSundayDate?.(sprintWeek);
             const startKey = payload.start_at ? String(payload.start_at).slice(0, 10) : null;
@@ -945,8 +936,8 @@
                 return;
             }
         }
-        if (payload.start_at && payload.end_at && String(payload.start_at) > String(payload.end_at)) {
-            showAlert(taskFormAlert, "Start must be before end.", "danger");
+        if (payload.start_at && payload.end_at && String(payload.start_at) >= String(payload.end_at)) {
+            showAlert(taskFormAlert, "End time must be after start time.", "danger");
             return;
         }
         if (assigneeRaw) payload.assignee_user_id = Number(assigneeRaw);

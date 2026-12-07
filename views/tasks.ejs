@@ -443,12 +443,16 @@
                             <div class="form-text">Max 9 hours.</div>
                         </div>
                         <div class="col-md-4">
-                            <label for="task-start-at" class="form-label">Start</label>
-                            <input type="datetime-local" class="form-control" id="task-start-at" name="start_at" />
+                            <label for="task-date" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="task-date" name="schedule_date" />
                         </div>
-                        <div class="col-md-4">
-                            <label for="task-end-at" class="form-label">End</label>
-                            <input type="datetime-local" class="form-control" id="task-end-at" name="end_at" />
+                        <div class="col-md-2">
+                            <label for="task-start-time" class="form-label">Start</label>
+                            <input type="time" class="form-control" id="task-start-time" name="start_time" />
+                        </div>
+                        <div class="col-md-2">
+                            <label for="task-end-time" class="form-label">End</label>
+                            <input type="time" class="form-control" id="task-end-time" name="end_time" />
                         </div>
                         <div class="col-md-6">
                             <label for="task-create-sprint-week" class="form-label">Sprint week</label>

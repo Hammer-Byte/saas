@@ -13,7 +13,11 @@
             ? "categories"
             : access.inScope
               ? "in-scope"
-              : null;
+              : access.scope
+                ? "scope"
+                : access.eligibilityRules
+                  ? "rules"
+                  : null;
     const paneClass = function (key, allowed) {
         if (!allowed) return "d-none";
         return "tab-pane fade" + (firstTab === key ? " show active" : "");
@@ -128,6 +132,38 @@
                     aria-selected="<%= firstTab === 'in-scope' %>"
                 >
                     In scope phrases
+                </button>
+            </li>
+            <% } %>
+            <% if (access.scope) { %>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="<%= tabClass('scope') %>"
+                    id="gem-scope-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-scope-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-scope-pane"
+                    aria-selected="<%= firstTab === 'scope' %>"
+                >
+                    Scope
+                </button>
+            </li>
+            <% } %>
+            <% if (access.eligibilityRules) { %>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="<%= tabClass('rules') %>"
+                    id="gem-rules-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-rules-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-rules-pane"
+                    aria-selected="<%= firstTab === 'rules' %>"
+                >
+                    Eligibility rules
                 </button>
             </li>
             <% } %>
@@ -272,6 +308,56 @@
                                 <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-phrases-more-btn">Show more</button>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <%# Scope %>
+            <div class="<%= paneClass('scope', access.scope) %>" id="gem-scope-pane" role="tabpanel" aria-labelledby="gem-scope-tab" tabindex="0">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <form class="gem-public-text-form" data-field="scope_text" novalidate>
+                            <h2 class="h5 mb-1">Scope</h2>
+                            <p class="text-secondary small mb-3">
+                                Free text describing which tenders are in scope. Public at <code>/api/scope</code> (plain text).
+                            </p>
+                            <div class="alert d-none gem-public-text-alert" role="alert"></div>
+                            <textarea
+                                class="form-control font-monospace gem-public-text-body"
+                                rows="18"
+                                maxlength="100000"
+                                spellcheck="true"
+                                aria-label="Scope text"
+                            ><%= (publicTexts || {}).scope_text || "" %></textarea>
+                            <div class="mt-3">
+                                <button type="submit" class="btn btn-primary gem-public-text-save-btn">Save</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <%# Eligibility rules %>
+            <div class="<%= paneClass('rules', access.eligibilityRules) %>" id="gem-rules-pane" role="tabpanel" aria-labelledby="gem-rules-tab" tabindex="0">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body p-4">
+                        <form class="gem-public-text-form" data-field="rules_text" novalidate>
+                            <h2 class="h5 mb-1">Eligibility rules</h2>
+                            <p class="text-secondary small mb-3">
+                                Free text describing the eligibility rules. Public at <code>/api/rules</code> (plain text).
+                            </p>
+                            <div class="alert d-none gem-public-text-alert" role="alert"></div>
+                            <textarea
+                                class="form-control font-monospace gem-public-text-body"
+                                rows="18"
+                                maxlength="100000"
+                                spellcheck="true"
+                                aria-label="Eligibility rules text"
+                            ><%= (publicTexts || {}).rules_text || "" %></textarea>
+                            <div class="mt-3">
+                                <button type="submit" class="btn btn-primary gem-public-text-save-btn">Save</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>

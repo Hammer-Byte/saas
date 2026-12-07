@@ -2,10 +2,35 @@ import {
     getGemPublicTexts,
     upsertGemPublicTexts,
 } from "../db/gem_public_texts.js";
-import { getCurrentUser } from "./authentication.js";
-import { canUseGemTenders } from "./gem_tenders.js";
+import {
+    GEM_SCANNER_FEATURES,
+    hasGemScannerAccess,
+    requireGemScannerAuthority,
+    scannerAuthError,
+} from "./gem_scanner_access.js";
 
 const MAX_TEXT_CHARS = 100000;
+
+/** Each text is edited from its own Scanner tab and guarded by that tab's authority. */
+const TEXT_FEATURES = {
+    scope_text: { feature: GEM_SCANNER_FEATURES.SCOPE, label: "Scope text" },
+    rules_text: { feature: GEM_SCANNER_FEATURES.ELIGIBILITY_RULES, label: "Rules text" },
+};
+
+function allowedTextFields(user) {
+    return Object.keys(TEXT_FEATURES).filter((field) =>
+        hasGemScannerAccess(user, TEXT_FEATURES[field].feature),
+    );
+}
+
+/** Current texts, for the Scanner page. Only the fields the session may see are returned. */
+export async function loadGemPublicTextsForSession(session) {
+    const user = { authorities: session?.authorities, super_admin: !!session?.super_admin };
+    const fields = allowedTextFields(user);
+    if (!fields.length) return {};
+    const texts = await ensureTextsRow();
+    return Object.fromEntries(fields.map((field) => [field, texts[field]]));
+}
 
 function asStoredTexts(row) {
     return {
@@ -44,49 +69,39 @@ export async function getPublicRulesText({ set }) {
     return texts.rules_text;
 }
 
-async function requireGemTendersPageUser({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return null;
-    }
-    if (!canUseGemTenders(currentUser)) {
-        set.status = 403;
-        return null;
-    }
-    return currentUser;
-}
-
 export async function getGemPublicTextsApi({ cookie, set }) {
-    if (!(await requireGemTendersPageUser({ cookie, set }))) {
-        return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
-    }
+    const currentUser = await requireGemScannerAuthority({
+        cookie,
+        set,
+        any: Object.values(TEXT_FEATURES).map((entry) => entry.feature),
+    });
+    if (!currentUser) return scannerAuthError(set);
     set.status = 200;
-    return { texts: await ensureTextsRow() };
+    return { texts: await loadGemPublicTextsForSession(currentUser) };
 }
 
 export async function updateGemPublicTextsApi({ body, cookie, set }) {
-    const currentUser = await requireGemTendersPageUser({ cookie, set });
-    if (!currentUser) {
-        return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
-    }
+    const currentUser = await requireGemScannerAuthority({
+        cookie,
+        set,
+        any: Object.values(TEXT_FEATURES).map((entry) => entry.feature),
+    });
+    if (!currentUser) return scannerAuthError(set);
 
+    const allowed = allowedTextFields(currentUser);
     const patch = {};
-    if (body?.scope_text !== undefined) {
-        const scope = String(body.scope_text ?? "");
-        if (scope.length > MAX_TEXT_CHARS) {
-            set.status = 400;
-            return { error: "Scope text is too long" };
+    for (const [field, { label }] of Object.entries(TEXT_FEATURES)) {
+        if (body?.[field] === undefined) continue;
+        if (!allowed.includes(field)) {
+            set.status = 403;
+            return { error: "Missing authority" };
         }
-        patch.scope_text = scope;
-    }
-    if (body?.rules_text !== undefined) {
-        const rules = String(body.rules_text ?? "");
-        if (rules.length > MAX_TEXT_CHARS) {
+        const value = String(body[field] ?? "");
+        if (value.length > MAX_TEXT_CHARS) {
             set.status = 400;
-            return { error: "Rules text is too long" };
+            return { error: `${label} is too long` };
         }
-        patch.rules_text = rules;
+        patch[field] = value;
     }
 
     if (!Object.keys(patch).length) {
@@ -95,14 +110,12 @@ export async function updateGemPublicTextsApi({ body, cookie, set }) {
     }
 
     try {
-        const row = await upsertGemPublicTexts({
-            ...patch,
-            updated_by: currentUser.id,
-        });
+        const row = await upsertGemPublicTexts({ ...patch, updated_by: currentUser.id });
+        const saved = asStoredTexts(row);
         set.status = 200;
         return {
-            message: "Texts saved",
-            texts: asStoredTexts(row),
+            message: "Saved",
+            texts: Object.fromEntries(allowed.map((field) => [field, saved[field]])),
         };
     } catch (error) {
         set.status = 500;

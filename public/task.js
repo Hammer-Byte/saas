@@ -31,13 +31,36 @@
     const commentEditIdInput = document.getElementById("task-comment-edit-id");
     const commentEditTextInput = document.getElementById("task-comment-edit-text");
 
+    const prioritySelect = document.getElementById("task-edit-priority");
+    prioritySelect?.addEventListener("change", () => {
+        prioritySelect.className = prioritySelect.className.replace(
+            /hb-task-select-priority--\S+/,
+            `hb-task-select-priority--${prioritySelect.value}`,
+        );
+    });
+
+    const tabButtons = document.querySelectorAll("#task-tabs [data-tab-key]");
+    const savedTab = window.location.hash.replace("#", "");
+    if (savedTab && window.bootstrap?.Tab) {
+        const savedButton = Array.from(tabButtons).find(
+            (button) => button.dataset.tabKey === savedTab,
+        );
+        if (savedButton) window.bootstrap.Tab.getOrCreateInstance(savedButton).show();
+    }
+    tabButtons.forEach((button) => {
+        button.addEventListener("shown.bs.tab", () => {
+            window.history.replaceState(null, "", `#${button.dataset.tabKey}`);
+        });
+    });
+
     function buildTaskPayload() {
         const title = document.getElementById("task-edit-title")?.value?.trim() || "";
         const description = document.getElementById("task-edit-description")?.value?.trim() || "";
         const expectedHoursRaw = document.getElementById("task-edit-expected-hours")?.value || "";
         const actualHoursRaw = document.getElementById("task-edit-actual-hours")?.value || "";
-        const startAtRaw = document.getElementById("task-edit-start-at")?.value || "";
-        const endAtRaw = document.getElementById("task-edit-end-at")?.value || "";
+        const dateRaw = document.getElementById("task-edit-date")?.value || "";
+        const startTimeRaw = document.getElementById("task-edit-start-time")?.value || "";
+        const endTimeRaw = document.getElementById("task-edit-end-time")?.value || "";
         const assigneeRaw = document.getElementById("task-edit-assignee")?.value || "";
         const reviewerRaw = document.getElementById("task-edit-reviewer")?.value || "";
         const projectRaw = document.getElementById("task-edit-project")?.value || "";
@@ -89,18 +112,12 @@
             payload.actual_hours = null;
         }
 
-        const startAt = startAtRaw.trim()
-            ? window.getWritableDate?.("YYYY-MM-DD HH:mm:ss", startAtRaw)
-            : null;
-        const endAt = endAtRaw.trim()
-            ? window.getWritableDate?.("YYYY-MM-DD HH:mm:ss", endAtRaw)
-            : null;
-        if (startAtRaw.trim() && !startAt) {
-            return { error: "Enter a valid start date/time." };
+        const dateKey = dateRaw.trim();
+        if ((startTimeRaw || endTimeRaw) && !dateKey) {
+            return { error: "Select a date for the start/end time." };
         }
-        if (endAtRaw.trim() && !endAt) {
-            return { error: "Enter a valid end date/time." };
-        }
+        const startAt = dateKey && startTimeRaw ? `${dateKey} ${startTimeRaw}:00` : null;
+        const endAt = dateKey && endTimeRaw ? `${dateKey} ${endTimeRaw}:00` : null;
         payload.start_at = startAt;
         payload.end_at = endAt;
 
@@ -124,8 +141,8 @@
             }
         }
 
-        if (startAt && endAt && String(startAt) > String(endAt)) {
-            return { error: "Start must be before end." };
+        if (startAt && endAt && String(startAt) >= String(endAt)) {
+            return { error: "End time must be after start time." };
         }
 
         if (!title) {
