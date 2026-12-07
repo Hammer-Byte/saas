@@ -4,6 +4,14 @@
     const stageSelect = document.getElementById("gem-tender-stage");
     const tenderCategorySelect = document.getElementById("gem-tender-category");
     const eligibilityFieldset = document.getElementById("gem-tender-eligibility");
+    const prioritySelect = document.getElementById("gem-tender-priority");
+    const reasonModalElement = document.getElementById("gem-tender-eligibility-reason-modal");
+    const reasonForm = document.getElementById("gem-tender-eligibility-reason-form");
+    const reasonTitle = document.getElementById("gem-tender-eligibility-reason-title");
+    const reasonHelp = document.getElementById("gem-tender-eligibility-reason-help");
+    const reasonAlert = document.getElementById("gem-tender-eligibility-reason-alert");
+    const reasonText = document.getElementById("gem-tender-eligibility-reason-text");
+    const reasonSubmit = document.getElementById("gem-tender-eligibility-reason-submit");
     const unlockButton = document.getElementById("gem-tender-unlock-btn");
     const lockButton = document.getElementById("gem-tender-lock-btn");
     const assigneeSelect = document.querySelector("select#gem-tender-assignee");
@@ -79,8 +87,113 @@
         }
     }
 
+    const saveBar = document.getElementById("gem-tender-save-bar");
+    const saveBarText = document.getElementById("gem-tender-save-bar-text");
+    const saveButton = document.getElementById("gem-tender-save-btn");
+    const discardButton = document.getElementById("gem-tender-discard-btn");
+
+    function selectedEligibility() {
+        const checked = eligibilityFieldset?.querySelector('input[name="gem-tender-eligibility"]:checked');
+        return checked ? checked.value : "";
+    }
+
+    function setEligibilityChecked(value) {
+        if (!eligibilityFieldset) return;
+        for (const input of eligibilityFieldset.querySelectorAll("input")) {
+            input.checked = input.value === value;
+        }
+    }
+
+    const baseline = {
+        assigneeUserId: detail.dataset.assigneeUserId || "",
+        tenderCategoryId: detail.dataset.tenderCategoryId || "",
+        eligibility: detail.dataset.eligibility || "",
+        priority: detail.dataset.priority || "p3",
+        stage: detail.dataset.stage || "",
+    };
+    let pendingEligibilityComment = null;
+
+    function currentDraft() {
+        return {
+            assigneeUserId: assigneeSelect ? assigneeSelect.value : baseline.assigneeUserId,
+            tenderCategoryId: tenderCategorySelect ? tenderCategorySelect.value : baseline.tenderCategoryId,
+            eligibility: eligibilityFieldset ? selectedEligibility() : baseline.eligibility,
+            priority: prioritySelect ? prioritySelect.value : baseline.priority,
+            stage: stageSelect ? stageSelect.value : baseline.stage,
+        };
+    }
+
+    function isDirty() {
+        const draft = currentDraft();
+        return (
+            draft.assigneeUserId !== baseline.assigneeUserId ||
+            draft.tenderCategoryId !== baseline.tenderCategoryId ||
+            draft.eligibility !== baseline.eligibility ||
+            draft.priority !== baseline.priority ||
+            draft.stage !== baseline.stage ||
+            !!pendingEligibilityComment
+        );
+    }
+
+    function syncSaveBar() {
+        const dirty = isDirty();
+        saveBar?.classList.toggle("d-none", !dirty);
+        if (saveBarText) {
+            saveBarText.textContent = dirty
+                ? "You have unsaved changes."
+                : "All changes saved.";
+        }
+        if (saveButton) saveButton.disabled = !dirty;
+        if (discardButton) discardButton.disabled = !dirty;
+        if (prioritySelect) {
+            prioritySelect.classList.toggle("gem-tender-priority-p1", prioritySelect.value === "p1");
+        }
+    }
+
+    function restoreBaseline() {
+        if (assigneeSelect) assigneeSelect.value = baseline.assigneeUserId;
+        if (tenderCategorySelect) tenderCategorySelect.value = baseline.tenderCategoryId;
+        setEligibilityChecked(baseline.eligibility);
+        if (prioritySelect) prioritySelect.value = baseline.priority;
+        if (stageSelect) stageSelect.value = baseline.stage;
+        pendingEligibilityComment = null;
+        syncSaveBar();
+    }
+
+    function buildSavePayload() {
+        const draft = currentDraft();
+        const payload = {};
+        if (draft.assigneeUserId !== baseline.assigneeUserId) {
+            payload.assignee_user_id = draft.assigneeUserId ? Number(draft.assigneeUserId) : null;
+        }
+        if (draft.tenderCategoryId !== baseline.tenderCategoryId) {
+            payload.tender_category_id = draft.tenderCategoryId
+                ? Number(draft.tenderCategoryId)
+                : null;
+        }
+        if (draft.eligibility !== baseline.eligibility) {
+            payload.eligibility = draft.eligibility;
+            if (pendingEligibilityComment) payload.comment = pendingEligibilityComment;
+        }
+        if (draft.priority !== baseline.priority) {
+            payload.priority = draft.priority;
+        }
+        // Stage only applies while the tender stays / becomes eligible.
+        const nextEligible =
+            draft.eligibility === "eligible" ||
+            (!draft.eligibility && baseline.eligibility === "eligible");
+        if (draft.stage !== baseline.stage && draft.stage !== "filed" && nextEligible) {
+            payload.stage = draft.stage;
+        }
+        return payload;
+    }
+
     unlockButton?.addEventListener("click", async () => {
         if (!isSuperAdmin) return;
+        if (isDirty()) {
+            showAlert(alertElement, "Save or discard your changes before unlocking.", "warning");
+            return;
+        }
         const confirmed = await window.showConfirm({
             title: "Unlock tender?",
             description:
@@ -97,6 +210,10 @@
 
     lockButton?.addEventListener("click", async () => {
         if (!isSuperAdmin) return;
+        if (isDirty()) {
+            showAlert(alertElement, "Save or discard your changes before locking.", "warning");
+            return;
+        }
         const confirmed = await window.showConfirm({
             title: "Lock tender again?",
             description: `This locks the tender as "${lockButton.dataset.lockMessage}". Nothing else changes.`,
@@ -116,76 +233,179 @@
     });
 
     assigneeSelect?.addEventListener("change", async () => {
-        const previous = detail.dataset.assigneeUserId || "";
+        const previous = baseline.assigneeUserId;
         const rawValue = assigneeSelect.value;
         if (!rawValue && previous) {
             const confirmed = await window.showConfirm({
                 title: "Unassign tender?",
-                description: "Unassigning clears the eligibility choice and the stage.",
+                description:
+                    "Unassigning clears the eligibility choice and the stage when you save.",
                 choices: [
                     { label: "Cancel", value: false, variant: "outline-secondary" },
-                    { label: "Unassign", value: true, variant: "danger" },
+                    { label: "Continue", value: true, variant: "danger" },
                 ],
             });
             if (!confirmed) {
                 assigneeSelect.value = previous;
+                syncSaveBar();
                 return;
             }
         }
-        const assignee_user_id = rawValue ? Number(rawValue) : null;
-        if (!(await applyPatch({ assignee_user_id }))) assigneeSelect.value = previous;
+        syncSaveBar();
     });
 
-    tenderCategorySelect?.addEventListener("change", async () => {
-        const previous = detail.dataset.tenderCategoryId || "";
-        const rawValue = tenderCategorySelect.value;
-        const tender_category_id = rawValue ? Number(rawValue) : null;
-        if (!(await applyPatch({ tender_category_id }))) tenderCategorySelect.value = previous;
+    tenderCategorySelect?.addEventListener("change", () => {
+        syncSaveBar();
     });
+
+    function askEligibilityReason(eligibility) {
+        const confirmText = ELIGIBILITY_CONFIRM[eligibility];
+        if (!confirmText || !reasonModalElement || !window.bootstrap?.Modal) {
+            return Promise.resolve(null);
+        }
+        return new Promise((resolve) => {
+            if (reasonTitle) reasonTitle.textContent = confirmText.title;
+            if (reasonHelp) reasonHelp.textContent = confirmText.description;
+            if (reasonText) reasonText.value = "";
+            if (reasonAlert) {
+                reasonAlert.textContent = "";
+                reasonAlert.classList.add("d-none");
+            }
+            if (reasonSubmit) reasonSubmit.disabled = true;
+            const modal = window.bootstrap.Modal.getOrCreateInstance(reasonModalElement);
+            let settled = false;
+            const finish = (value) => {
+                if (settled) return;
+                settled = true;
+                modal.hide();
+                resolve(value);
+            };
+            const onInput = () => {
+                if (reasonSubmit) reasonSubmit.disabled = !(reasonText?.value || "").trim();
+            };
+            const onSubmit = (event) => {
+                event.preventDefault();
+                const comment = (reasonText?.value || "").trim();
+                if (!comment) {
+                    if (reasonAlert) {
+                        reasonAlert.textContent = "A reason is required.";
+                        reasonAlert.classList.remove("d-none");
+                    }
+                    return;
+                }
+                cleanup();
+                finish(comment);
+            };
+            const onHidden = () => {
+                cleanup();
+                if (!settled) finish(null);
+            };
+            const cleanup = () => {
+                reasonForm?.removeEventListener("submit", onSubmit);
+                reasonText?.removeEventListener("input", onInput);
+                reasonModalElement.removeEventListener("hidden.bs.modal", onHidden);
+            };
+            reasonForm?.addEventListener("submit", onSubmit);
+            reasonText?.addEventListener("input", onInput);
+            reasonModalElement.addEventListener("hidden.bs.modal", onHidden);
+            modal.show();
+            window.setTimeout(() => reasonText?.focus(), 200);
+        });
+    }
+
+    if (eligibilityFieldset) {
+        eligibilityFieldset.dataset.draftEligibility = baseline.eligibility;
+    }
 
     eligibilityFieldset?.addEventListener("change", async (event) => {
         const radio = event.target.closest('input[name="gem-tender-eligibility"]');
         if (!radio) return;
-        const previous = detail.dataset.eligibility || "";
+        const previous = eligibilityFieldset.dataset.draftEligibility || baseline.eligibility;
         const eligibility = radio.value;
-        const restore = () => {
-            for (const input of eligibilityFieldset.querySelectorAll("input")) {
-                input.checked = input.value === previous;
-            }
-        };
-        const confirmText = ELIGIBILITY_CONFIRM[eligibility];
-        if (confirmText) {
-            const confirmed = await window.showConfirm({
-                ...confirmText,
-                choices: [
-                    { label: "Cancel", value: false, variant: "outline-secondary" },
-                    { label: "Confirm", value: true, variant: "danger" },
-                ],
-            });
-            if (!confirmed) {
-                restore();
+
+        if (ELIGIBILITY_CONFIRM[eligibility]) {
+            const comment = await askEligibilityReason(eligibility);
+            if (!comment) {
+                setEligibilityChecked(previous);
+                syncSaveBar();
                 return;
             }
+            pendingEligibilityComment = comment;
+        } else {
+            pendingEligibilityComment = null;
         }
-        eligibilityFieldset.disabled = true;
-        if (!(await applyPatch({ eligibility }))) {
-            eligibilityFieldset.disabled = false;
-            restore();
-        }
+        eligibilityFieldset.dataset.draftEligibility = eligibility;
+        syncSaveBar();
     });
 
-    stageSelect?.addEventListener("change", async () => {
-        const previous = detail.dataset.stage || "";
+    prioritySelect?.addEventListener("change", () => {
+        syncSaveBar();
+    });
+
+    stageSelect?.addEventListener("change", () => {
+        const previous = stageSelect.dataset.draftStage || baseline.stage;
         const stage = stageSelect.value;
         if (stage === "filed") {
             stageSelect.value = previous;
+            if (isDirty()) {
+                showAlert(
+                    alertElement,
+                    "Save or discard your other changes before filing this tender.",
+                    "warning",
+                );
+                return;
+            }
             if (fileModalElement) {
                 window.bootstrap.Modal.getOrCreateInstance(fileModalElement).show();
             }
             return;
         }
-        if (!(await applyPatch({ stage }))) stageSelect.value = previous;
+        stageSelect.dataset.draftStage = stage;
+        syncSaveBar();
     });
+    if (stageSelect) stageSelect.dataset.draftStage = baseline.stage;
+
+    discardButton?.addEventListener("click", () => {
+        restoreBaseline();
+        if (eligibilityFieldset) eligibilityFieldset.dataset.draftEligibility = baseline.eligibility;
+        if (stageSelect) stageSelect.dataset.draftStage = baseline.stage;
+        showAlert(alertElement, "Changes discarded.", "secondary");
+    });
+
+    saveButton?.addEventListener("click", async () => {
+        if (!isDirty()) return;
+        const payload = buildSavePayload();
+        if (!Object.keys(payload).length) {
+            restoreBaseline();
+            return;
+        }
+        if (
+            payload.eligibility &&
+            ELIGIBILITY_CONFIRM[payload.eligibility] &&
+            !String(payload.comment || "").trim()
+        ) {
+            showAlert(
+                alertElement,
+                "A reason comment is required for Not eligible / Out of scope.",
+                "danger",
+            );
+            return;
+        }
+        saveButton.disabled = true;
+        if (discardButton) discardButton.disabled = true;
+        if (!(await applyPatch(payload))) {
+            syncSaveBar();
+        }
+    });
+
+    window.addEventListener("beforeunload", (event) => {
+        if (!isDirty()) return;
+        event.preventDefault();
+        event.returnValue = "";
+    });
+
+    syncSaveBar();
+
 
     function selectedFilingFiles() {
         return Array.from(fileFilesInput?.files || []);

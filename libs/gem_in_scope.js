@@ -71,6 +71,7 @@ export async function markTenderOutOfScopeFromScan({ tenderRowId, userId }) {
             gem_tender_id: id,
             user_id: actorId,
             comment: `${NO_IN_SCOPE_PHRASE_REASON}, so it was marked out of scope.`,
+            kind: GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
         });
         for (const activity of [
             `Changed eligibility from ${eligibilityLabel(null)} to ${eligibilityLabel(

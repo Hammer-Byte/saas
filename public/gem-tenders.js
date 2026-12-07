@@ -846,11 +846,16 @@
                 const endAt = tender.end_date_time || "";
                 const tenderId = tender.tender_id || "";
                 const rowId = Number(tender.id || 0);
+                const priority = ["p1","p2","p3","p4","p5"].includes(String(tender.priority || "").toLowerCase())
+                    ? String(tender.priority).toLowerCase()
+                    : "p3";
+                const priorityLabel = (priority || "p3").toUpperCase();
 
                 return `<tr
-                    class="hb-row-link"
+                    class="hb-row-link${priority === "p1" ? " gem-tender-row-p1" : ""}"
                     data-href="/app/gem-tenders/${escapeHtml(rowId)}"
                     data-id="${escapeHtml(rowId)}"
+                    data-priority="${escapeHtml(priority)}"
                     data-tender-category-id="${escapeHtml(tenderCategoryId)}"
                     data-tender-category-name="${escapeHtml(tenderCategoryName)}"
                     data-locked="${isLocked ? "1" : "0"}"
@@ -877,6 +882,9 @@
                     </td>
                     <td data-col="tenderId">
                         <a href="/app/gem-tenders/${escapeHtml(rowId)}">${escapeHtml(tenderId)}</a>
+                    </td>
+                    <td data-col="priority">
+                        <span class="gem-tender-priority-tag gem-tender-priority-${escapeHtml(priority)}">${escapeHtml(priorityLabel)}</span>
                     </td>
                     <td
                         data-col="endAt"

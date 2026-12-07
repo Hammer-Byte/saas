@@ -145,6 +145,22 @@ export const TASK_PRIORITY_LABELS = {
     [TASK_PRIORITIES.P5]: "P5",
 };
 
+export const GEM_TENDER_PRIORITIES = {
+    P1: "p1",
+    P2: "p2",
+    P3: "p3",
+    P4: "p4",
+    P5: "p5",
+};
+
+export const GEM_TENDER_PRIORITY_LABELS = {
+    [GEM_TENDER_PRIORITIES.P1]: "P1",
+    [GEM_TENDER_PRIORITIES.P2]: "P2",
+    [GEM_TENDER_PRIORITIES.P3]: "P3",
+    [GEM_TENDER_PRIORITIES.P4]: "P4",
+    [GEM_TENDER_PRIORITIES.P5]: "P5",
+};
+
 /** Stage is NULL until the tender is marked eligible; only these values are allowed after. */
 export const GEM_TENDER_STAGES = {
     WAITING_FOR_DOCS: "waiting_for_docs",

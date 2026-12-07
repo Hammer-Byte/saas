@@ -3,6 +3,8 @@ import {
     AUTHORITIES,
     GEM_TENDER_ELIGIBILITY_CHOICES,
     GEM_TENDER_LOCK_MESSAGES,
+    GEM_TENDER_PRIORITIES,
+    GEM_TENDER_PRIORITY_LABELS,
     GEM_TENDER_SCAN_TYPES,
     GEM_TENDER_STAGE_LABELS,
     GEM_TENDER_STAGES,
@@ -70,6 +72,11 @@ const MANUAL_STAGE_VALUES = new Set(
 );
 
 const ELIGIBILITY_CHOICE_VALUES = new Set(Object.values(GEM_TENDER_ELIGIBILITY_CHOICES));
+const PRIORITY_VALUES = new Set(Object.values(GEM_TENDER_PRIORITIES));
+const REASON_COMMENT_CHOICES = new Set([
+    GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE,
+    GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
+]);
 
 function stageLabel(stage) {
     return GEM_TENDER_STAGE_LABELS[stage] || "No stage";
@@ -385,7 +392,8 @@ export async function updateGemTender({ params, body, cookie, set }) {
         bodyHasField(body, "eligibility") ||
         bodyHasField(body, "requires_review") ||
         bodyHasField(body, "stage") ||
-        bodyHasField(body, "quote");
+        bodyHasField(body, "quote") ||
+        bodyHasField(body, "priority");
 
     if (previousLocked && (assigneeProvided || touchingWork)) {
         set.status = 403;
@@ -503,6 +511,29 @@ export async function updateGemTender({ params, body, cookie, set }) {
     }
     const eligibilityChanging = nextChoice !== previousChoice;
     const nextEligible = nextChoice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE;
+    const reasonComment = asText(body?.comment).trim();
+    if (eligibilityChanging && REASON_COMMENT_CHOICES.has(nextChoice) && !reasonComment) {
+        set.status = 400;
+        return {
+            error:
+                nextChoice === GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE
+                    ? "A comment is required when marking out of scope"
+                    : "A comment is required when marking not eligible",
+        };
+    }
+
+    // ---- Priority ----
+    const previousPriority = String(gemTender.priority || GEM_TENDER_PRIORITIES.P3).toLowerCase();
+    let nextPriority = previousPriority;
+    if (bodyHasField(body, "priority")) {
+        const requested = String(body.priority || "").trim().toLowerCase();
+        if (!PRIORITY_VALUES.has(requested)) {
+            set.status = 400;
+            return { error: "Invalid priority" };
+        }
+        nextPriority = requested;
+    }
+    const priorityChanging = nextPriority !== previousPriority;
 
     // ---- Stage ----
     const patch = { id: gemTender.id };
@@ -518,6 +549,13 @@ export async function updateGemTender({ params, body, cookie, set }) {
                 previousStage,
                 patch: choicePatch,
             }),
+        );
+    }
+
+    if (priorityChanging) {
+        patch.priority = nextPriority;
+        activities.push(
+            `Changed priority from ${GEM_TENDER_PRIORITY_LABELS[previousPriority] || previousPriority.toUpperCase()} to ${GEM_TENDER_PRIORITY_LABELS[nextPriority] || nextPriority.toUpperCase()}`,
         );
     }
 
@@ -648,6 +686,18 @@ export async function updateGemTender({ params, body, cookie, set }) {
         }
     }
 
+    if (eligibilityChanging && REASON_COMMENT_CHOICES.has(nextChoice) && reasonComment) {
+        const commentId = await createGemTenderComment({
+            gem_tender_id: gemTender.id,
+            user_id: currentUser.id,
+            comment: reasonComment,
+            kind: nextChoice,
+        });
+        if (commentId) {
+            activities.push(`Added comment: "${quotePreview(reasonComment)}"`);
+        }
+    }
+
     if (activities.length) {
         await logActivities({
             gem_tender_id: gemTender.id,
@@ -726,7 +776,7 @@ async function startBulk({ body, cookie, set }) {
  * Runs `handle` per tender. It returns { skip }, { error } or { activities, after? } once it has saved its change;
  * the comment and activity log are then written here.
  */
-async function runBulk({ ids, currentUser, comment, verb, set, handle }) {
+async function runBulk({ ids, currentUser, comment, commentKind = null, verb, set, handle }) {
     let successCount = 0;
     let skippedCount = 0;
     const failures = [];
@@ -760,6 +810,7 @@ async function runBulk({ ids, currentUser, comment, verb, set, handle }) {
             gem_tender_id: gemTender.id,
             user_id: currentUser.id,
             comment,
+            kind: commentKind || outcome?.commentKind || null,
         });
         await logActivities({
             gem_tender_id: gemTender.id,
@@ -851,6 +902,7 @@ export async function bulkSetGemTenderEligibility({ body, cookie, set }) {
         ids,
         currentUser,
         comment,
+        commentKind: REASON_COMMENT_CHOICES.has(choice) ? choice : null,
         verb: `Marked ${eligibilityLabel(choice).toLowerCase()}:`,
         set,
         handle: async (gemTender) => {

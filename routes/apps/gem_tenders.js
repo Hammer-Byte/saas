@@ -2,6 +2,7 @@ import { t } from "elysia";
 import {
     GEM_TENDER_ELIGIBILITY_CHOICES,
     GEM_TENDER_FILING_MIN_DOCUMENTS,
+    GEM_TENDER_PRIORITIES,
     GEM_TENDER_STAGES,
 } from "../../constants.js";
 import {
@@ -32,6 +33,14 @@ const gemTenderEligibilityLiteral = t.Union([
     t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE),
     t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE),
     t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW),
+]);
+
+const gemTenderPriorityLiteral = t.Union([
+    t.Literal(GEM_TENDER_PRIORITIES.P1),
+    t.Literal(GEM_TENDER_PRIORITIES.P2),
+    t.Literal(GEM_TENDER_PRIORITIES.P3),
+    t.Literal(GEM_TENDER_PRIORITIES.P4),
+    t.Literal(GEM_TENDER_PRIORITIES.P5),
 ]);
 
 export default function (app) {
@@ -146,6 +155,8 @@ export default function (app) {
                 quote: t.Optional(t.String()),
                 stage: t.Optional(gemTenderManualStageLiteral),
                 eligibility: t.Optional(gemTenderEligibilityLiteral),
+                comment: t.Optional(t.String({ maxLength: 10000 })),
+                priority: t.Optional(gemTenderPriorityLiteral),
                 requires_review: t.Optional(t.Boolean()),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 assign_to_me: t.Optional(t.Boolean()),

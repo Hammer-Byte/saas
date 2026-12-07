@@ -5,8 +5,10 @@ export async function createGemTenderComment({
     gem_tender_id,
     user_id,
     comment,
+    kind = null,
     media_id = null,
 }) {
+    const commentKind = kind ? String(kind).slice(0, 32) : null;
     return await executeSQLQuery(
         (sql) => sql`
             INSERT INTO GEM_TENDER_COMMENTS ${sql(
@@ -14,11 +16,13 @@ export async function createGemTenderComment({
                     gem_tender_id,
                     user_id,
                     comment,
+                    kind: commentKind,
                     media_id,
                 },
                 "gem_tender_id",
                 "user_id",
                 "comment",
+                "kind",
                 "media_id",
             )}
         `,

@@ -845,6 +845,7 @@
                                     />
                                 </th>
                                 <th scope="col" data-col="tenderId">Tender ID</th>
+                                <th scope="col" data-col="priority" style="width: 3.5rem;">Pri</th>
                                 <th
                                     scope="col"
                                     data-col="endAt"
@@ -896,9 +897,15 @@
                                         const stageLabel = stageLabels[stage] || stage;
                                         const isLocked = !!Number(tender.locked);
                                         const isHidden = !!Number(tender.hidden) || tender.hidden === true;
+                                        const priority = ["p1","p2","p3","p4","p5"].includes(String(tender.priority || "").toLowerCase())
+                                            ? String(tender.priority).toLowerCase()
+                                            : "p3";
+                                        const priorityLabel = (GEM_TENDER_PRIORITY_LABELS || {})[priority] || priority.toUpperCase();
                                     %>
                                     <tr
+                                        class="<%= priority === 'p1' ? 'gem-tender-row-p1' : '' %>"
                                         data-id="<%= tender.id %>"
+                                        data-priority="<%= priority %>"
                                         data-tender-category-id="<%= tender.tender_category_id != null ? tender.tender_category_id : '' %>"
                                         data-tender-category-name="<%= tender.tender_category_name || '' %>"
                                         data-locked="<%= isLocked ? '1' : '0' %>"
@@ -931,6 +938,9 @@
                                         >
                                             <%= tender.tender_id %>
                                         </a>
+                                    </td>
+                                    <td data-col="priority">
+                                        <span class="gem-tender-priority-tag gem-tender-priority-<%= priority %>"><%= priorityLabel %></span>
                                     </td>
                                     <td
                                         data-col="endAt"
@@ -1184,6 +1194,35 @@
         color: #41464b;
         background: #e2e3e5;
         border-color: #c4c8cb;
+    }
+    .gem-tender-row-p1 {
+        background: #fff5f5 !important;
+        box-shadow: inset 4px 0 0 #dc3545;
+    }
+    .gem-tender-row-p1:hover {
+        background: #ffe8e8 !important;
+    }
+    .gem-tender-priority-tag {
+        display: inline-block;
+        min-width: 2rem;
+        text-align: center;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.15rem 0.4rem;
+        border-radius: 0.35rem;
+        border: 1px solid #ced4da;
+        background: #f8f9fa;
+        color: #495057;
+    }
+    .gem-tender-priority-p1 {
+        background: #dc3545;
+        border-color: #b02a37;
+        color: #fff;
+    }
+    .gem-tender-priority-p2 {
+        background: #fd7e14;
+        border-color: #e8590c;
+        color: #fff;
     }
     .gem-tender-stage-assigned {
         color: #164e63;

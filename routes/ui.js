@@ -138,6 +138,7 @@ import {
     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
     GEM_TENDER_FILING_MIN_DOCUMENTS,
     GEM_TENDER_PIPELINE_STAGES,
+    GEM_TENDER_PRIORITY_LABELS,
     GEM_TENDER_STAGE_LABELS,
     GEM_TENDER_LOCK_MESSAGES,
     INQUIRY_FOLLOWUP_DAY_OFFSETS,
@@ -1562,6 +1563,7 @@ export const uiRoutes = new Elysia()
                     }),
                     GEM_TENDER_STAGE_LABELS,
                     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
+                    GEM_TENDER_PRIORITY_LABELS,
                 }));
             })
             .get("/app/gem-tender-report", async ({ render, session, query, redirect }) => {
@@ -1641,6 +1643,7 @@ export const uiRoutes = new Elysia()
                         GEM_TENDER_STAGE_LABELS,
                         GEM_TENDER_PIPELINE_STAGES,
                         GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
+                        GEM_TENDER_PRIORITY_LABELS,
                         GEM_TENDER_FILING_MIN_DOCUMENTS,
                         GEM_TENDER_LOCK_MESSAGES,
                     }));

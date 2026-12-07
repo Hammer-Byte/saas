@@ -29,6 +29,7 @@ export async function createGemTender({
     document = null,
     document_media_id = null,
     in_scope_phrase = null,
+    location = null,
     start_date_time = null,
     end_date_time = null,
     ministry = null,
@@ -59,6 +60,7 @@ export async function createGemTender({
             ? Number(document_media_id)
             : null;
     const inScopePhrase = in_scope_phrase ? String(in_scope_phrase).slice(0, 255) : null;
+    const locationValue = location ? String(location).trim().slice(0, 512) || null : null;
 
     return await executeSQLQuery(
         (sql) => sql`
@@ -76,6 +78,7 @@ export async function createGemTender({
                     document,
                     document_media_id: documentMediaId,
                     in_scope_phrase: inScopePhrase,
+                    location: locationValue,
                     start_date_time: toDbDateTime(start_date_time),
                     end_date_time: toDbDateTime(end_date_time),
                     ministry,
@@ -101,6 +104,7 @@ export async function createGemTender({
                 "document",
                 "document_media_id",
                 "in_scope_phrase",
+                "location",
                 "start_date_time",
                 "end_date_time",
                 "ministry",
@@ -132,6 +136,7 @@ export async function updateGemTenderScanDetailsById({
     id,
     document = null,
     document_media_id = null,
+    location = null,
     start_date_time = null,
     end_date_time = null,
     ministry = null,
@@ -168,6 +173,7 @@ export async function updateGemTenderScanDetailsById({
             SET
                 document = ${document},
                 document_media_id = ${documentMediaId},
+                location = ${location ? String(location).trim().slice(0, 512) || null : null},
                 start_date_time = ${toDbDateTime(start_date_time)},
                 end_date_time = ${toDbDateTime(end_date_time)},
                 ministry = ${ministry},
@@ -500,6 +506,9 @@ export async function updateGemTenderById(patch = {}) {
     if (has("quote")) {
         pushAssignment("quote", patch.quote == null ? null : String(patch.quote));
     }
+    if (has("priority")) {
+        pushAssignment("priority", String(patch.priority || "p3").toLowerCase());
+    }
     if (has("stage")) {
         pushAssignment("stage", patch.stage == null ? null : String(patch.stage));
     }
@@ -588,6 +597,8 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET filed = ${value} WHERE id = ${id}`;
                     case "quote":
                         return sql`UPDATE GEM_TENDERS SET quote = ${value} WHERE id = ${id}`;
+                    case "priority":
+                        return sql`UPDATE GEM_TENDERS SET priority = ${value} WHERE id = ${id}`;
                     case "stage":
                         return sql`UPDATE GEM_TENDERS SET stage = ${value} WHERE id = ${id}`;
                     case "assignee_user_id":

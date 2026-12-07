@@ -1035,6 +1035,69 @@ function isReverseAuctionCard(cardText) {
     );
 }
 
+/**
+ * First consignee address from the Consignees/Reporting Officer table.
+ * Typical GeM layout: Address column starts with "PINCODE,rest of address" and may wrap.
+ * Redacted rows look like "***********CITY".
+ */
+function extractLocation(text) {
+    const source = String(text || "");
+    const section = source.match(/Consignees?\/Reporting Officer[\s\S]{0,2500}/i);
+    if (!section) return null;
+    const block = section[0];
+
+    const pinMatch = block.match(/(\d{6}),\s*([A-Za-z0-9*./+\-][^\n]{2,160})/);
+    if (pinMatch) {
+        const pin = pinMatch[1];
+        const parts = [pin, pinMatch[2].trim()];
+        const after = block.slice(pinMatch.index + pinMatch[0].length);
+        for (const rawLine of after.split(/\n/).slice(0, 4)) {
+            let line = String(rawLine || "").trim();
+            if (!line) continue;
+            if (
+                /^(Buyer|Additional|Terms|ATC|VPN|Document|ePBG|EMD|Bid\s+Specific|तकनीक|े\s*ता)/i.test(
+                    line,
+                )
+            ) {
+                break;
+            }
+            if (/^\d+$|^N\/A$|^Lumpsum$|^Based$/i.test(line)) break;
+            line = line
+                .replace(/\s{2,}(?:\d+(?:\s+\d+)?|Project\s*\/?|Number of|Lumpsum|Based|Days?)\s*$/i, "")
+                .replace(/\s{2,}/g, " ")
+                .trim();
+            if (line.length < 3) continue;
+            // Skip lone consignee-name lines (short, no street-like tokens).
+            if (
+                !/\d|[,/]|Road|Rd\b|Block|Complex|Street|Lane|Floor|Opp|Near|Society|Institute|Office|City|State|Colony|Nagar|Sector/i.test(
+                    line,
+                ) &&
+                line.split(/\s+/).length <= 3 &&
+                !/\d{6}/.test(line)
+            ) {
+                continue;
+            }
+            // Drop leading serial "1 Name" fragments from the left column bleed.
+            line = line.replace(/^\d+\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s+/, "").trim();
+            if (line.length >= 3) parts.push(line);
+        }
+        const cleaned = parts
+            .join(", ")
+            .replace(/\s{2,}/g, " ")
+            .replace(/,\s*,+/g, ",")
+            .replace(/^,\s*|,\s*$/g, "")
+            .trim();
+        if (cleaned) return cleaned.slice(0, 512);
+    }
+
+    const redacted = block.match(/\*{3,}([A-Za-z][A-Za-z .\-']{1,60})/);
+    if (redacted) {
+        const place = redacted[1].replace(/\s+/g, " ").trim();
+        if (place) return place.slice(0, 512);
+    }
+    return null;
+}
+
 const extractTenderDetails = (text, buffer) => {
     const end_date_time = firstCaptureFromRegexList(
         text,
@@ -1075,6 +1138,7 @@ const extractTenderDetails = (text, buffer) => {
         specification_links: extractSpecificationLinks({ buffer, pdfText: text }),
         quantity: extractQuantity(text),
         emd_amount: extractEmdAmount(text),
+        location: extractLocation(text),
     };
 };
 
@@ -1181,6 +1245,7 @@ const SCAN_DETAIL_FIELDS = [
     "department",
     "organization",
     "office",
+    "location",
     "hod_email",
     "buyer_email",
     "buyer_phone",
@@ -1245,6 +1310,7 @@ function buildScanDetailsForUpsert({
         department: gemTenderDetails.department,
         organization: gemTenderDetails.organization,
         office: gemTenderDetails.office,
+        location: preferScanText(gemTenderDetails.location, existingTender?.location),
         hod_email: preferScanText(gemTenderDetails.hod_email, existingTender?.hod_email),
         buyer_email: preferScanText(gemTenderDetails.buyer_email, existingTender?.buyer_email),
         buyer_phone: preferScanText(gemTenderDetails.buyer_phone, existingTender?.buyer_phone),
