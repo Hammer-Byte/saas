@@ -15,6 +15,9 @@ import inquiryFollowups from "./apps/inquiry_followups.js";
 import leads from "./apps/leads.js";
 import leadNotes from "./apps/lead_notes.js";
 import leadCommunications from "./apps/lead_communications.js";
+import suppliers from "./apps/suppliers.js";
+import supplierCategories from "./apps/supplier_categories.js";
+import supplierSubcategories from "./apps/supplier_subcategories.js";
 import consultationTopics from "./apps/consultation_topics.js";
 import consultationSlots from "./apps/consultation_slots.js";
 import consultationBookings from "./apps/consultation_bookings.js";
@@ -137,6 +140,9 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/leads", leads)
             .group("/lead-notes", leadNotes)
             .group("/lead-communications", leadCommunications)
+            .group("/suppliers", suppliers)
+            .group("/supplier-categories", supplierCategories)
+            .group("/supplier-subcategories", supplierSubcategories)
             .group("/consultation-topics", consultationTopics)
             .group("/consultation-slots", consultationSlots)
             .group("/consultation-bookings", consultationBookings)

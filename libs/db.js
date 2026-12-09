@@ -1146,6 +1146,91 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_CATEGORIES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_supplier_category_name (name)
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_SUBCATEGORIES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            category_id INT NOT NULL,
+            name VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_supplier_subcategory_name (category_id, name),
+            CONSTRAINT fk_supplier_subcategories_category
+                FOREIGN KEY (category_id)
+                REFERENCES SUPPLIER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIERS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(255) NULL,
+            website VARCHAR(255) NULL,
+            note TEXT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_PHONES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            supplier_id INT NOT NULL,
+            phone VARCHAR(32) NOT NULL,
+            is_whatsapp BOOLEAN NOT NULL DEFAULT FALSE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_supplier_phone (supplier_id, phone),
+            CONSTRAINT fk_supplier_phones_supplier
+                FOREIGN KEY (supplier_id)
+                REFERENCES SUPPLIERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_EMAILS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            supplier_id INT NOT NULL,
+            email VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_supplier_email (supplier_id, email),
+            CONSTRAINT fk_supplier_emails_supplier
+                FOREIGN KEY (supplier_id)
+                REFERENCES SUPPLIERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_CATEGORY_LINKS (
+            supplier_id INT NOT NULL,
+            category_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (supplier_id, category_id),
+            CONSTRAINT fk_supplier_category_links_supplier
+                FOREIGN KEY (supplier_id)
+                REFERENCES SUPPLIERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_supplier_category_links_category
+                FOREIGN KEY (category_id)
+                REFERENCES SUPPLIER_CATEGORIES(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS SUPPLIER_SUBCATEGORY_LINKS (
+            supplier_id INT NOT NULL,
+            subcategory_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (supplier_id, subcategory_id),
+            CONSTRAINT fk_supplier_subcategory_links_supplier
+                FOREIGN KEY (supplier_id)
+                REFERENCES SUPPLIERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_supplier_subcategory_links_subcategory
+                FOREIGN KEY (subcategory_id)
+                REFERENCES SUPPLIER_SUBCATEGORIES(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS LEADS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             full_name VARCHAR(128) NOT NULL,

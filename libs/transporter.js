@@ -30,7 +30,7 @@ class Transporter {
         this.transporter = transporter;
     }
 
-    transport({ recipient, subject, body, html_enabled = false, attachments, cc } = {}) {
+    transport({ recipient, subject, body, html_enabled = false, attachments, cc, bcc } = {}) {
         this.transporter.sendMail({
             from: this.smtp.auth.user,
             to: recipient,
@@ -38,6 +38,7 @@ class Transporter {
             ...(html_enabled ? { html: body } : { text: body }),
             attachments,
             ...(cc ? { cc } : {}),
+            ...(bcc ? { bcc } : {}),
         }, (error, info) => {
             if (error)
                 logger.error(error)

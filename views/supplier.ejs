@@ -1,0 +1,260 @@
+<%- include('common/header') %>
+
+<%
+    const categoryRows = categories || [];
+    const subcategoryRows = subcategories || [];
+    const supplierPhones = supplier.phones || [];
+    const supplierEmails = supplier.emails || [];
+    const supplierCategories = supplier.categories || [];
+    const supplierSubcategories = supplier.subcategories || [];
+    const displayName =
+        supplier.name ||
+        supplierEmails[0]?.email ||
+        supplierPhones[0]?.phone ||
+        "Unnamed supplier";
+
+    function phoneDigits(phone) {
+        return String(phone || "").replace(/\D/g, "");
+    }
+
+    const categoryCheckboxHtml = categoryRows.map((category) => {
+        const checked = supplierCategories.some(
+            (row) => Number(row.category_id) === Number(category.id),
+        );
+        return `
+        <div class="form-check">
+            <input
+                class="form-check-input supplier-category-option"
+                type="checkbox"
+                value="${category.id}"
+                id="supplier-detail-category-${category.id}"
+                ${checked ? "checked" : ""}
+            />
+            <label class="form-check-label" for="supplier-detail-category-${category.id}">
+                ${String(category.name).replace(/</g, "&lt;")}
+            </label>
+        </div>`;
+    }).join("");
+
+    const subcategoryCheckboxHtml = subcategoryRows.map((subcategory) => {
+        const checked = supplierSubcategories.some(
+            (row) => Number(row.subcategory_id) === Number(subcategory.id),
+        );
+        return `
+        <div class="form-check supplier-subcategory-option-wrap" data-category-id="${subcategory.category_id}">
+            <input
+                class="form-check-input supplier-subcategory-option"
+                type="checkbox"
+                value="${subcategory.id}"
+                data-category-id="${subcategory.category_id}"
+                id="supplier-detail-subcategory-${subcategory.id}"
+                ${checked ? "checked" : ""}
+            />
+            <label class="form-check-label" for="supplier-detail-subcategory-${subcategory.id}">
+                ${String(subcategory.category_name || "").replace(/</g, "&lt;")} / ${String(subcategory.name).replace(/</g, "&lt;")}
+            </label>
+        </div>`;
+    }).join("");
+%>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <p class="text-secondary small mb-1">
+                    <a href="/app" class="text-decoration-none">App</a> /
+                    <a href="/app/suppliers" class="text-decoration-none">Suppliers</a> /
+                    <a href="/app/suppliers/list" class="text-decoration-none">List</a> /
+                    <%= displayName %>
+                </p>
+                <h1 class="h3 mb-1"><%= displayName %></h1>
+                <p class="text-secondary mb-0">Supplier details and contacts.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#supplier-modal"
+                    id="open-edit-supplier-btn"
+                >
+                    Edit supplier
+                </button>
+                <button type="button" class="btn btn-outline-danger" id="delete-supplier-btn">Delete</button>
+                <a href="/app/suppliers/list" class="btn btn-outline-secondary">Back</a>
+            </div>
+        </div>
+
+        <div id="supplier-alert" class="alert d-none" role="alert"></div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="text-secondary small">Name</div>
+                        <div><%= supplier.name || "—" %></div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-secondary small">Website</div>
+                        <div>
+                            <% if (supplier.website) { %>
+                            <a href="<%= supplier.website %>" target="_blank" rel="noopener noreferrer">
+                                <%= supplier.website %>
+                            </a>
+                            <% } else { %>
+                            —
+                            <% } %>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-secondary small">Created On</div>
+                        <div>
+                            <% if (supplier.created_on) { %>
+                            <span
+                                data-readable-date="<%= supplier.created_on %>"
+                                data-date-format="DD/MM/YYYY HH:mm"
+                            ><%= supplier.created_on %></span>
+                            <% } else { %>
+                            —
+                            <% } %>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-secondary small mb-1">Categories</div>
+                        <% if (!supplierCategories.length) { %>
+                        <div>—</div>
+                        <% } else { %>
+                        <div class="d-flex flex-wrap gap-1">
+                            <% supplierCategories.forEach((row) => { %>
+                            <span class="badge text-bg-light border"><%= row.category_name %></span>
+                            <% }) %>
+                        </div>
+                        <% } %>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-secondary small mb-1">Subcategories</div>
+                        <% if (!supplierSubcategories.length) { %>
+                        <div>—</div>
+                        <% } else { %>
+                        <div class="d-flex flex-wrap gap-1">
+                            <% supplierSubcategories.forEach((row) => { %>
+                            <span class="badge text-bg-light border">
+                                <%= row.category_name %> / <%= row.subcategory_name %>
+                            </span>
+                            <% }) %>
+                        </div>
+                        <% } %>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-secondary small mb-1">Phones</div>
+                        <% if (!supplierPhones.length) { %>
+                        <div>—</div>
+                        <% } else { %>
+                        <ul class="list-unstyled mb-0">
+                            <% supplierPhones.forEach((phoneRow) => { %>
+                            <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                                <span><%= phoneRow.phone %></span>
+                                <a class="btn btn-sm btn-outline-secondary py-0 px-2" href="tel:<%= phoneRow.phone %>">Call</a>
+                                <% if (phoneRow.is_whatsapp) { %>
+                                <a
+                                    class="btn btn-sm btn-outline-success py-0 px-2"
+                                    href="https://wa.me/<%= phoneDigits(phoneRow.phone) %>"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >WhatsApp</a>
+                                <% } %>
+                            </li>
+                            <% }) %>
+                        </ul>
+                        <% } %>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="text-secondary small mb-1">Emails</div>
+                        <% if (!supplierEmails.length) { %>
+                        <div>—</div>
+                        <% } else { %>
+                        <ul class="list-unstyled mb-0">
+                            <% supplierEmails.forEach((emailRow) => { %>
+                            <li class="mb-1">
+                                <a href="mailto:<%= emailRow.email %>"><%= emailRow.email %></a>
+                            </li>
+                            <% }) %>
+                        </ul>
+                        <% } %>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-secondary small">Note</div>
+                        <div style="white-space: pre-wrap;"><%= supplier.note || "—" %></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<%- include('common/form-modal', {
+    id: 'supplier-modal',
+    formId: 'supplier-form',
+    modalTitle: 'Edit supplier',
+    dialogClass: 'modal-dialog modal-lg modal-dialog-scrollable',
+    body: `
+        <input type="hidden" id="supplier-id" value="${supplier.id}" />
+        <div class="mb-3">
+            <label for="supplier-name" class="form-label">Name</label>
+            <input type="text" class="form-control" id="supplier-name" maxlength="255" value="${String(supplier.name || "").replace(/"/g, "&quot;")}" />
+        </div>
+        <div class="mb-3">
+            <label for="supplier-website" class="form-label">Website</label>
+            <input type="url" class="form-control" id="supplier-website" maxlength="255" placeholder="https://" value="${String(supplier.website || "").replace(/"/g, "&quot;")}" />
+        </div>
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label mb-0">Phones</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="supplier-add-phone-btn">Add phone</button>
+            </div>
+            <div class="vstack gap-2" id="supplier-phones-list"></div>
+        </div>
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label mb-0">Emails</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="supplier-add-email-btn">Add email</button>
+            </div>
+            <div class="vstack gap-2" id="supplier-emails-list"></div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Categories <span class="text-danger">*</span></label>
+            <div class="border rounded p-2" id="supplier-categories-list" style="max-height: 10rem; overflow: auto;">
+                ${categoryCheckboxHtml || '<p class="text-secondary small mb-0">Add categories under Categorization first.</p>'}
+            </div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Subcategories <span class="text-danger">*</span></label>
+            <div class="border rounded p-2" id="supplier-subcategories-list" style="max-height: 10rem; overflow: auto;">
+                ${subcategoryCheckboxHtml || '<p class="text-secondary small mb-0">Add subcategories under Categorization first.</p>'}
+            </div>
+        </div>
+        <div class="mb-0">
+            <label for="supplier-note" class="form-label">Note</label>
+            <textarea class="form-control" id="supplier-note" rows="4">${String(supplier.note || "").replace(/</g, "&lt;")}</textarea>
+        </div>
+    `,
+}) %>
+
+<script>
+    window.__SUPPLIER_DETAIL__ = <%- JSON.stringify({
+        id: supplier.id,
+        name: supplier.name,
+        website: supplier.website,
+        note: supplier.note,
+        phones: supplierPhones,
+        emails: supplierEmails,
+        category_ids: supplierCategories.map((row) => Number(row.category_id)),
+        subcategory_ids: supplierSubcategories.map((row) => Number(row.subcategory_id)),
+    }) %>;
+</script>
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/supplier.js" defer></script>
+<%- include('common/footer') %>

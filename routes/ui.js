@@ -110,6 +110,13 @@ import {
 import { getAllServerViewersByServerId } from "../db/server_viewers.js";
 import { canUseCrm } from "../services/crm.js";
 import {
+    canUseSuppliers,
+    getSupplierDetail,
+    listSuppliersForPage,
+} from "../services/suppliers.js";
+import { getAllSupplierCategories } from "../db/supplier_categories.js";
+import { getAllSupplierSubcategories } from "../db/supplier_subcategories.js";
+import {
     canUseWhatsapp,
     getWhatsappTestPageData,
 } from "../services/whatsapp.js";
@@ -1237,6 +1244,106 @@ export const uiRoutes = new Elysia()
                     appPage(session, {
                         title: "Consultation settings — CRM — HammerByte",
                         settings: await getConsultationSettings(),
+                    }),
+                );
+            })
+            .get("/app/suppliers", async ({ render, session, redirect }) => {
+                if (
+                    !canUseSuppliers({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+                return render(
+                    "suppliers-hub",
+                    appPage(session, {
+                        title: "Suppliers — HammerByte",
+                    }),
+                );
+            })
+            .get("/app/suppliers/list", async ({ render, session, redirect }) => {
+                if (
+                    !canUseSuppliers({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
+                const [suppliers, categories, subcategories] = await Promise.all([
+                    listSuppliersForPage(),
+                    getAllSupplierCategories(),
+                    getAllSupplierSubcategories(),
+                ]);
+
+                return render(
+                    "suppliers",
+                    appPage(session, {
+                        title: "Suppliers list — HammerByte",
+                        suppliers,
+                        categories,
+                        subcategories,
+                    }),
+                );
+            })
+            .get("/app/suppliers/categorization", async ({ render, session, redirect }) => {
+                if (
+                    !canUseSuppliers({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
+                const [categories, subcategories] = await Promise.all([
+                    getAllSupplierCategories(),
+                    getAllSupplierSubcategories(),
+                ]);
+
+                return render(
+                    "supplier-categorization",
+                    appPage(session, {
+                        title: "Supplier categorization — HammerByte",
+                        categories,
+                        subcategories,
+                    }),
+                );
+            })
+            .get("/app/suppliers/:id", async ({ render, session, redirect, params }) => {
+                if (
+                    !canUseSuppliers({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
+                const supplier = await getSupplierDetail({ supplier_id: params.id });
+                if (!supplier) {
+                    return redirect("/not-found");
+                }
+
+                const [categories, subcategories] = await Promise.all([
+                    getAllSupplierCategories(),
+                    getAllSupplierSubcategories(),
+                ]);
+
+                return render(
+                    "supplier",
+                    appPage(session, {
+                        title: `Supplier — ${supplier.name || "Unnamed"}`,
+                        supplier,
+                        categories,
+                        subcategories,
                     }),
                 );
             })
