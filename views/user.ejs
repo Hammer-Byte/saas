@@ -157,20 +157,6 @@
                                         disabled
                                     />
                                 </div>
-                                <div class="col-md-6">
-                                    <label for="user-hourly-rate" class="form-label">Default rate per hour</label>
-                                    <input
-                                        type="number"
-                                        class="form-control"
-                                        id="user-hourly-rate"
-                                        name="hourly_rate"
-                                        min="0"
-                                        step="0.01"
-                                        value="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
-                                        disabled
-                                    />
-                                    <div class="form-text">Used when no project-specific rate applies.</div>
-                                </div>
                                 <% if (canManageRoles) { %>
                                     <div class="col-12" id="user-roles-section">
                                         <label class="form-label">Roles</label>
@@ -292,14 +278,23 @@
                             tabindex="0"
                         >
                             <div class="mb-4">
-                                <h3 class="h6 mb-1">Default rate</h3>
-                                <p class="mb-0">
-                                    <span id="user-default-rate-display">
-                                        <%= user.hourly_rate != null ? Number(user.hourly_rate).toFixed(2) : "—" %>
-                                    </span>
-                                    <span class="text-secondary small">per hour</span>
-                                </p>
-                                <p class="form-text mb-0">Edit the default on the Basic tab.</p>
+                                <h3 class="h6 mb-2">Default rate</h3>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-4">
+                                        <label for="user-hourly-rate" class="form-label">Rate per hour</label>
+                                        <input
+                                            type="number"
+                                            class="form-control"
+                                            id="user-hourly-rate"
+                                            name="hourly_rate"
+                                            min="0"
+                                            step="0.01"
+                                            value="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
+                                            disabled
+                                        />
+                                        <div class="form-text">Used when no project-specific rate applies. Save with Edit → Save.</div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="mb-3">

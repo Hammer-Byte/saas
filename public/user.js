@@ -16,7 +16,6 @@
     const projectRateValue = document.getElementById("user-project-rate-value");
     const projectRateSaveBtn = document.getElementById("user-project-rate-save-btn");
     const projectRatesTbody = document.getElementById("user-project-rates-tbody");
-    const defaultRateDisplay = document.getElementById("user-default-rate-display");
 
     if (!form) {
         return;
@@ -215,17 +214,6 @@
     });
 
     loginMethodSelect?.addEventListener("change", syncPasswordField);
-
-    getField("hourly_rate")?.addEventListener("input", () => {
-        if (!defaultRateDisplay) return;
-        const raw = (getField("hourly_rate")?.value || "").trim();
-        if (raw === "") {
-            defaultRateDisplay.textContent = "—";
-            return;
-        }
-        const amount = Number(raw);
-        defaultRateDisplay.textContent = Number.isFinite(amount) ? amount.toFixed(2) : "—";
-    });
 
     projectRateSaveBtn?.addEventListener("click", async () => {
         if (!editing || !userId) return;
