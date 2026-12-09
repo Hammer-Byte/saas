@@ -49,6 +49,13 @@ export default function (app) {
             params: t.Object({
                 id: t.Numeric(),
             }),
+            body: t.Object({
+                emails: t.Array(t.String({ format: "email", maxLength: 255 }), {
+                    minItems: 1,
+                }),
+                subject: t.String({ minLength: 1, maxLength: 512 }),
+                body: t.String({ minLength: 1 }),
+            }),
             detail: {
                 tags: ["Customer Invoices"],
                 summary: "Send invoice reminder emails with PDF attached",

@@ -256,11 +256,19 @@
                                     <th scope="col">Created at</th>
                                     <th scope="col">Month</th>
                                     <th scope="col">GST</th>
-                                    <th scope="col">Total</th>
+                                    <th scope="col">Payable</th>
+                                    <th scope="col">Pending</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <% invoices.forEach(function (invoice) { %>
+                                    <%
+                                        const payable = Number(invoice.total) + Number(invoice.gst);
+                                        const pending = Math.max(
+                                            payable - Number(invoice.paid_total || 0),
+                                            0,
+                                        );
+                                    %>
                                     <tr
                                         class="invoice-row"
                                         role="link"
@@ -278,7 +286,8 @@
                                             data-date-format="DD/MM/YYYY"
                                         ></td>
                                         <td><%= Number(invoice.gst).toFixed(2) %></td>
-                                        <td><%= Number(invoice.total).toFixed(2) %></td>
+                                        <td><%= payable.toFixed(2) %></td>
+                                        <td><%= pending.toFixed(2) %></td>
                                     </tr>
                                 <% }) %>
                             </tbody>

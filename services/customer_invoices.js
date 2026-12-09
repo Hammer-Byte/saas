@@ -129,26 +129,11 @@ export async function getCustomerInvoicePdf({ params, set }) {
     return pdf;
 }
 
-export async function createCustomerInvoiceReminder({ params, set }) {
-    const invoice = await getCustomerInvoiceById({ id: params.id });
-    if (!invoice) {
-        set.status = 404;
-        return { error: "Invoice not found" };
-    }
-
-    const customerEmails = await getCustomerEmailsByCustomerId({ customer_id: invoice.customer_id });
-    if (!customerEmails.length) {
-        set.status = 400;
-        return { error: "No customer emails" };
-    }
-
+export async function buildCustomerInvoiceReminderEmail({ invoice }) {
     const customer = await getCustomerById({ id: invoice.customer_id });
     const amountPaid = await getInvoicePaymentsTotalByCustomerInvoiceId({
         customer_invoice_id: invoice.id,
     });
-    const html = await getCustomerInvoiceHtml({ id: invoice.id });
-
-    const pdf = await generateInvoicePdf(html);
     const invoiceNumber = resolveInvoiceNumber({
         hbt_sequence: invoice.hbt_sequence,
         id: invoice.id,
@@ -158,7 +143,7 @@ export async function createCustomerInvoiceReminder({ params, set }) {
         id: invoice.id,
     });
     const grandTotal = Number(invoice.total || 0) + Number(invoice.gst || 0);
-    const reminderHtml = filer.prepareTemplated("templates/invoice_reminder.html", {
+    const bodyHtml = filer.prepareTemplated("templates/invoice_reminder.html", {
         invoice_number: invoiceNumber,
         customer_name: customer?.company || customer?.full_name || "--",
         invoice_date: getReadableDate("DD/MM/YYYY", invoice.created_on),
@@ -167,15 +152,56 @@ export async function createCustomerInvoiceReminder({ params, set }) {
         app_name: "HammerByte",
     });
 
-    for (const email of customerEmails) {
+    return {
+        invoiceNumber,
+        pdfFileName,
+        subject: `Invoice reminder — ${invoiceNumber}`,
+        bodyHtml,
+    };
+}
+
+export async function createCustomerInvoiceReminder({ params, body, set }) {
+    const invoice = await getCustomerInvoiceById({ id: params.id });
+    if (!invoice) {
+        set.status = 404;
+        return { error: "Invoice not found" };
+    }
+
+    const customerEmails = await getCustomerEmailsByCustomerId({
+        customer_id: invoice.customer_id,
+    });
+    if (!customerEmails.length) {
+        set.status = 400;
+        return { error: "No customer emails" };
+    }
+
+    const customerEmailSet = new Set(customerEmails);
+    const selectedEmails = body.emails.filter((email) => customerEmailSet.has(email));
+    if (!selectedEmails.length) {
+        set.status = 400;
+        return { error: "No valid customer emails selected" };
+    }
+
+    const subject = String(body.subject || "").trim();
+    const reminderBody = String(body.body || "").trim();
+    if (!subject || !reminderBody) {
+        set.status = 400;
+        return { error: "Subject and body are required" };
+    }
+
+    const reminderEmail = await buildCustomerInvoiceReminderEmail({ invoice });
+    const html = await getCustomerInvoiceHtml({ id: invoice.id });
+    const pdf = await generateInvoicePdf(html);
+
+    for (const email of selectedEmails) {
         transporter.transport({
             recipient: email,
-            subject: `Invoice reminder — ${invoiceNumber}`,
-            body: reminderHtml,
+            subject,
+            body: reminderBody,
             html_enabled: true,
             attachments: [
                 {
-                    filename: pdfFileName,
+                    filename: reminderEmail.pdfFileName,
                     content: pdf,
                     contentType: "application/pdf",
                 },

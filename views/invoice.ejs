@@ -124,6 +124,8 @@
                             type="button"
                             id="send-invoice-reminder-btn"
                             class="btn btn-outline-primary"
+                            data-bs-toggle="modal"
+                            data-bs-target="#invoice-reminder-modal"
                             <% if (!customerEmails || customerEmails.length === 0) { %>disabled title="Add a customer email first"<% } %>
                         >
                             Send reminder
@@ -352,6 +354,88 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="invoice-reminder-modal" tabindex="-1" aria-labelledby="invoice-reminder-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="invoice-reminder-form" class="hb-modal-scrollable-form" novalidate>
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="invoice-reminder-modal-label">Send reminder</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="invoice-reminder-form-alert" class="alert d-none" role="alert"></div>
+                    <p class="text-secondary small mb-3">Choose who receives this reminder, then edit the email if needed.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Recipients</label>
+                        <% (customerEmails || []).forEach(function (email, index) { %>
+                            <div class="form-check">
+                                <input
+                                    class="form-check-input"
+                                    type="checkbox"
+                                    name="emails"
+                                    value="<%= email %>"
+                                    id="invoice-reminder-email-<%= index %>"
+                                    checked
+                                />
+                                <label class="form-check-label" for="invoice-reminder-email-<%= index %>">
+                                    <%= email %>
+                                </label>
+                            </div>
+                        <% }) %>
+                    </div>
+                    <div class="mb-3">
+                        <label for="invoice-reminder-subject" class="form-label">Subject</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="invoice-reminder-subject"
+                            name="subject"
+                            maxlength="512"
+                            value="<%= reminderPreview?.subject || '' %>"
+                            required
+                        />
+                    </div>
+                    <div class="mb-3">
+                        <label for="invoice-reminder-body" class="form-label">Body</label>
+                        <textarea
+                            class="form-control font-monospace"
+                            id="invoice-reminder-body"
+                            name="body"
+                            rows="12"
+                            required
+                        ><%= reminderPreview?.bodyHtml || '' %></textarea>
+                        <div class="form-text">HTML email body. Changes update the preview below.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Preview</label>
+                        <iframe
+                            id="invoice-reminder-preview"
+                            title="Reminder email preview"
+                            class="w-100 border rounded bg-white"
+                            style="min-height: 280px;"
+                            sandbox=""
+                        ></iframe>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label">Attachment</label>
+                        <p class="mb-1">
+                            Attached:
+                            <a href="/api/customer-invoices/<%= invoice.id %>/pdf" target="_blank" rel="noopener">
+                                <%= reminderPreview?.pdfFileName || "invoice.pdf" %>
+                            </a>
+                        </p>
+                        <div class="form-text">This invoice PDF is always attached when the reminder is sent.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="invoice-reminder-submit">Send</button>
                 </div>
             </form>
         </div>

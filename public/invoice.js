@@ -132,31 +132,76 @@
         }
     });
 
-    sendInvoiceReminderButton?.addEventListener("click", async () => {
-        const invoiceId = invoiceForm?.dataset.invoiceId;
-        if (!invoiceId || sendInvoiceReminderButton.disabled) return;
+    const reminderForm = document.getElementById("invoice-reminder-form");
+    const reminderFormAlert = document.getElementById("invoice-reminder-form-alert");
+    const reminderSubmitButton = document.getElementById("invoice-reminder-submit");
+    const reminderModalElement = document.getElementById("invoice-reminder-modal");
+    const reminderSubjectField = document.getElementById("invoice-reminder-subject");
+    const reminderBodyField = document.getElementById("invoice-reminder-body");
+    const reminderPreviewFrame = document.getElementById("invoice-reminder-preview");
 
+    function refreshReminderPreview() {
+        if (!reminderPreviewFrame) return;
+        reminderPreviewFrame.srcdoc = reminderBodyField?.value || "";
+    }
+
+    reminderBodyField?.addEventListener("input", refreshReminderPreview);
+    reminderModalElement?.addEventListener("shown.bs.modal", refreshReminderPreview);
+    refreshReminderPreview();
+
+    reminderForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const invoiceId = invoiceForm?.dataset.invoiceId;
+        if (!invoiceId || sendInvoiceReminderButton?.disabled) return;
+
+        const emails = Array.from(
+            reminderForm.querySelectorAll('input[name="emails"]:checked'),
+        ).map((input) => input.value);
+        const subject = String(reminderSubjectField?.value || "").trim();
+        const body = String(reminderBodyField?.value || "").trim();
+
+        hideAlert(reminderFormAlert);
         hideAlert(invoiceAlert);
-        sendInvoiceReminderButton.disabled = true;
+
+        if (!emails.length) {
+            showAlert(reminderFormAlert, "Select at least one email.", "danger");
+            return;
+        }
+        if (!subject || !body) {
+            showAlert(reminderFormAlert, "Subject and body are required.", "danger");
+            return;
+        }
+
+        if (reminderSubmitButton) reminderSubmitButton.disabled = true;
 
         try {
             const response = await fetch(`/api/customer-invoices/${invoiceId}/reminder`, {
                 method: "POST",
                 credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ emails, subject, body }),
             });
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                showAlert(invoiceAlert, data.error || "Failed to send reminder.", "danger");
+                showAlert(
+                    reminderFormAlert,
+                    data.error || "Failed to send reminder.",
+                    "danger",
+                );
                 return;
             }
 
+            if (reminderModalElement) {
+                window.bootstrap.Modal.getOrCreateInstance(reminderModalElement).hide();
+            }
             showAlert(invoiceAlert, data.message || "Reminder sent.", "success");
         } catch (error) {
             console.error(error);
-            showAlert(invoiceAlert, "Failed to send reminder.", "danger");
+            showAlert(reminderFormAlert, "Failed to send reminder.", "danger");
         } finally {
-            sendInvoiceReminderButton.disabled = false;
+            if (reminderSubmitButton) reminderSubmitButton.disabled = false;
         }
     });
 

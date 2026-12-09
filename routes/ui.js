@@ -45,6 +45,7 @@ import {
     getCustomerInvoiceById,
     getCustomerInvoicesByProjectId,
 } from "../db/customer_invoices.js";
+import { buildCustomerInvoiceReminderEmail } from "../services/customer_invoices.js";
 import { getInvoiceItemsByCustomerInvoiceId } from "../db/invoice_items.js";
 import {
     getInvoicePaymentsByCreatedOnRange,
@@ -1021,6 +1022,7 @@ export const uiRoutes = new Elysia()
                     }),
                 );
 
+                const reminderEmail = await buildCustomerInvoiceReminderEmail({ invoice });
                 const invoicePage = appPage(session, {
                     invoice,
                     items,
@@ -1030,6 +1032,11 @@ export const uiRoutes = new Elysia()
                     customerEmails: await getCustomerEmailsByCustomerId({
                         customer_id: invoice.customer_id,
                     }),
+                    reminderPreview: {
+                        subject: reminderEmail.subject,
+                        bodyHtml: reminderEmail.bodyHtml,
+                        pdfFileName: reminderEmail.pdfFileName,
+                    },
                 });
 
                 return render("invoice", {
