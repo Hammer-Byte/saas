@@ -57,6 +57,43 @@
     min-height: 100vh;
 }
 
+/* Pending tasks banner on /app */
+.hb-pending-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.85rem 1.1rem;
+    border-radius: var(--hb-radius);
+    background: #b42318;
+    color: #fff;
+    border: 1px solid #912018;
+    box-shadow: 0 0 0 1px rgba(180, 35, 24, 0.35);
+}
+
+.hb-pending-banner__text {
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.hb-pending-banner__text strong {
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.hb-pending-banner__btn {
+    --bs-btn-color: #b42318;
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #fff;
+    --bs-btn-hover-bg: #fee4e2;
+    --bs-btn-hover-border-color: #fee4e2;
+    --bs-btn-hover-color: #912018;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 /* Navbar */
 .hb-navbar .btn-logout {
     --bs-btn-color: #fff;

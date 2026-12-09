@@ -176,6 +176,7 @@ import { getAllTaskActivitiesByTaskId } from "../db/task_activities.js";
 import { getAllTaskAttachmentsByTaskId } from "../db/task_attachments.js";
 import { getAllTaskCommentsByTaskId } from "../db/task_comments.js";
 import { buildSprintBurnReport, buildTaskReport } from "../services/task_report.js";
+import { countPendingTasksForUser } from "../libs/task_workflow.js";
 import {
     addIstCalendarDays,
     buildSprintWeekOptions,
@@ -355,11 +356,20 @@ export const uiRoutes = new Elysia()
             .derive(async ({ cookie }) => ({
                 session: await getCurrentUser({ cookie }),
             }))
-            .get("/app", ({ render, session }) =>
-                render("app", appPage(session, {
-                    title: "App — HammerByte",
-                })),
-            )
+            .get("/app", async ({ render, session }) => {
+                const allTasks = await getAllTasks();
+                const pendingTaskCount = countPendingTasksForUser({
+                    tasks: allTasks,
+                    userId: session?.id,
+                });
+                return render(
+                    "app",
+                    appPage(session, {
+                        title: "App — HammerByte",
+                        pendingTaskCount,
+                    }),
+                );
+            })
             .get("/app/saas", ({ render, session, redirect }) => {
                 const authorities = session?.authorities ?? [];
                 const canSee =

@@ -1,5 +1,5 @@
 (() => {
-    const FILTERS_STORAGE_KEY = "tasks-filters-v2";
+    const FILTERS_STORAGE_KEY = "tasks-filters-v3";
     const TERMINAL_STATES = new Set(["done"]);
     const PRIORITY_ORDER = { p1: 1, p2: 2, p3: 3, p4: 4, p5: 5 };
     const STATE_LABELS = {
@@ -27,6 +27,8 @@
     const assigneeFilter = document.getElementById("tasks-filter-assignee");
     const projectFilter = document.getElementById("tasks-filter-project");
     const priorityFilter = document.getElementById("tasks-filter-priority");
+    const pendingFilter = document.getElementById("tasks-filter-pending");
+    const pendingFilterPanel = document.getElementById("tasks-filter-pending-panel");
     const overdueFilter = document.getElementById("tasks-filter-overdue");
     const dueSoonFilter = document.getElementById("tasks-filter-due-soon");
     const notInvoicedFilter = document.getElementById("tasks-filter-not-invoiced");
@@ -40,6 +42,8 @@
     const sprintCurrentButton = document.getElementById("tasks-sprint-current");
     const sprintLabel = document.getElementById("tasks-sprint-label");
     const expectedHoursTotal = document.getElementById("tasks-expected-hours-total");
+    const urlParams = new URLSearchParams(window.location.search);
+    const forcePendingFromUrl = urlParams.get("pending") === "1";
 
     const tableView = document.getElementById("tasks-table-view");
     const boardView = document.getElementById("tasks-board-view");
@@ -114,8 +118,22 @@
         return `${mondayDisplay} – ${sundayDisplay}`;
     }
 
+    function isPendingFilterOn() {
+        return !!(pendingFilter?.checked || pendingFilterPanel?.checked);
+    }
+
+    function setPendingFilter(checked) {
+        if (pendingFilter) pendingFilter.checked = !!checked;
+        if (pendingFilterPanel) pendingFilterPanel.checked = !!checked;
+    }
+
     function syncSprintLabel() {
-        if (sprintLabel) sprintLabel.textContent = formatSprintLabel(selectedSprintWeek);
+        if (!sprintLabel) return;
+        if (isPendingFilterOn()) {
+            sprintLabel.textContent = "Pending (past sprints)";
+            return;
+        }
+        sprintLabel.textContent = formatSprintLabel(selectedSprintWeek);
     }
 
     function shiftSprintWeek(days) {
@@ -143,6 +161,7 @@
             assignee: assigneeFilter?.value || "",
             project: projectFilter?.value || "",
             priority: priorityFilter?.value || "",
+            pending: isPendingFilterOn(),
             overdue: !!overdueFilter?.checked,
             dueSoon: !!dueSoonFilter?.checked,
             notInvoiced: !!notInvoicedFilter?.checked,
@@ -154,9 +173,26 @@
         writeStoredFilters(collectFilters());
     }
 
+    function applyDefaultPendingFilters() {
+        if (assigneeFilter) assigneeFilter.value = "__me__";
+        setPendingFilter(true);
+        if (stateFilter) stateFilter.value = "";
+        if (overdueFilter) overdueFilter.checked = false;
+        if (dueSoonFilter) dueSoonFilter.checked = false;
+        if (notInvoicedFilter) notInvoicedFilter.checked = false;
+    }
+
     function restoreFilters() {
+        if (forcePendingFromUrl) {
+            applyDefaultPendingFilters();
+            return;
+        }
+
         const filters = readStoredFilters();
-        if (!filters) return;
+        if (!filters) {
+            applyDefaultPendingFilters();
+            return;
+        }
         if (filters.view === "board" && viewBoardInput) {
             viewBoardInput.checked = true;
         } else if (viewTableInput) {
@@ -172,6 +208,12 @@
         }
         if (priorityFilter && typeof filters.priority === "string") {
             priorityFilter.value = filters.priority;
+        }
+        if (typeof filters.pending === "boolean") {
+            setPendingFilter(filters.pending);
+        } else {
+            applyDefaultPendingFilters();
+            return;
         }
         if (overdueFilter && typeof filters.overdue === "boolean") {
             overdueFilter.checked = filters.overdue;
@@ -213,6 +255,17 @@
         return endMs < Date.now();
     }
 
+    function isItemPendingPastSprint(item) {
+        const state = (item.dataset.state || "").trim();
+        if (TERMINAL_STATES.has(state)) return false;
+        const weekStart = (item.dataset.sprintWeekStart || "").slice(0, 10);
+        if (!weekStart) return false;
+        const sundayKey = window.getSundayDate?.(weekStart);
+        if (!sundayKey) return false;
+        const todayKey = window.getIstDate?.() || new Date().toISOString().slice(0, 10);
+        return sundayKey < todayKey;
+    }
+
     function isItemDueSoon(item) {
         const state = (item.dataset.state || "").trim();
         if (TERMINAL_STATES.has(state)) return false;
@@ -229,6 +282,7 @@
         const assigneeValue = (assigneeFilter?.value || "").trim();
         const projectValue = (projectFilter?.value || "").trim();
         const priorityValue = (priorityFilter?.value || "").trim();
+        const pendingOnly = isPendingFilterOn();
         const overdueOnly = !!overdueFilter?.checked;
         const dueSoonOnly = !!dueSoonFilter?.checked;
         const notInvoicedOnly = !!notInvoicedFilter?.checked;
@@ -265,13 +319,14 @@
 
         const itemPriority = (item.dataset.priority || "").trim();
         const matchesPriority = !priorityValue || itemPriority === priorityValue;
+        const matchesPending = !pendingOnly || isItemPendingPastSprint(item);
         const matchesOverdue = !overdueOnly || isItemOverdue(item);
         const matchesDueSoon = !dueSoonOnly || isItemDueSoon(item);
         const matchesNotInvoiced =
             !notInvoicedOnly || !(item.dataset.customerInvoiceId || "").trim();
 
         const itemSprint = (item.dataset.sprintWeekStart || "").slice(0, 10);
-        const matchesSprint = itemSprint === selectedSprintWeek;
+        const matchesSprint = pendingOnly || itemSprint === selectedSprintWeek;
 
         return (
             matchesSearch &&
@@ -279,6 +334,7 @@
             matchesAssignee &&
             matchesProject &&
             matchesPriority &&
+            matchesPending &&
             matchesOverdue &&
             matchesDueSoon &&
             matchesNotInvoiced &&
@@ -342,7 +398,7 @@
     }
 
     function syncOverdueHighlight(item) {
-        const overdue = isItemOverdue(item);
+        const overdue = isItemOverdue(item) || isItemPendingPastSprint(item);
         item.classList.toggle("task-overdue", overdue);
         item.classList.toggle("table-danger", overdue && item.tagName === "TR");
     }
@@ -401,14 +457,19 @@
 
         const totalRows = tableRows().length;
         if (filterStatus) {
-            filterStatus.textContent =
-                totalRows > 0 ? `Showing ${visibleCount} of ${totalRows} sprint tasks` : "";
+            if (totalRows > 0) {
+                const pendingNote = isPendingFilterOn() ? " (pending past sprints)" : "";
+                filterStatus.textContent = `Showing ${visibleCount} of ${totalRows} sprint tasks${pendingNote}`;
+            } else {
+                filterStatus.textContent = "";
+            }
         }
 
         emptyState?.classList.toggle("d-none", totalRows === 0 ? false : visibleCount > 0);
         if (totalRows === 0) emptyState?.classList.remove("d-none");
         tableWrap?.classList.toggle("d-none", totalRows === 0);
 
+        syncSprintLabel();
         syncBulkBar();
         saveFilters();
     }
@@ -682,11 +743,19 @@
         },
     });
 
+    function onPendingFilterChange(source) {
+        const checked = !!source?.checked;
+        setPendingFilter(checked);
+        applyFilters();
+    }
+
     searchInput?.addEventListener("input", applyFilters);
     stateFilter?.addEventListener("change", applyFilters);
     assigneeFilter?.addEventListener("change", applyFilters);
     projectFilter?.addEventListener("change", applyFilters);
     priorityFilter?.addEventListener("change", applyFilters);
+    pendingFilter?.addEventListener("change", () => onPendingFilterChange(pendingFilter));
+    pendingFilterPanel?.addEventListener("change", () => onPendingFilterChange(pendingFilterPanel));
     overdueFilter?.addEventListener("change", applyFilters);
     dueSoonFilter?.addEventListener("change", applyFilters);
     notInvoicedFilter?.addEventListener("change", applyFilters);
@@ -704,14 +773,22 @@
         if (assigneeFilter) assigneeFilter.value = "";
         if (projectFilter) projectFilter.value = "";
         if (priorityFilter) priorityFilter.value = "";
+        setPendingFilter(false);
         if (overdueFilter) overdueFilter.checked = false;
         if (dueSoonFilter) dueSoonFilter.checked = false;
         if (notInvoicedFilter) notInvoicedFilter.checked = false;
         applyFilters();
     });
-    sprintPrevButton?.addEventListener("click", () => shiftSprintWeek(-7));
-    sprintNextButton?.addEventListener("click", () => shiftSprintWeek(7));
+    sprintPrevButton?.addEventListener("click", () => {
+        if (isPendingFilterOn()) setPendingFilter(false);
+        shiftSprintWeek(-7);
+    });
+    sprintNextButton?.addEventListener("click", () => {
+        if (isPendingFilterOn()) setPendingFilter(false);
+        shiftSprintWeek(7);
+    });
     sprintCurrentButton?.addEventListener("click", () => {
+        if (isPendingFilterOn()) setPendingFilter(false);
         selectedSprintWeek = window.getMondayDate?.(new Date()) || selectedSprintWeek;
         syncSprintLabel();
         applyFilters();

@@ -64,6 +64,20 @@
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="tasks-sprint-current">This week</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" id="tasks-sprint-next">Next</button>
                 <span class="fw-semibold" id="tasks-sprint-label">—</span>
+                <div class="d-flex align-items-center gap-2 ms-md-2">
+                    <label for="tasks-filter-project" class="form-label small mb-0 text-secondary">Project</label>
+                    <select class="form-select form-select-sm" id="tasks-filter-project" style="min-width: 10rem; max-width: 16rem;">
+                        <option value="">All</option>
+                        <option value="none">No project</option>
+                        <% (projects || []).forEach(function (project) { %>
+                            <option value="<%= project.id %>"><%= project.title %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="form-check mb-0 ms-md-1">
+                    <input class="form-check-input" type="checkbox" id="tasks-filter-pending" />
+                    <label class="form-check-label small" for="tasks-filter-pending">Pending</label>
+                </div>
                 <div class="ms-md-auto d-flex align-items-center gap-3">
                     <div class="form-check form-check-inline mb-0">
                         <input class="form-check-input" type="radio" name="tasks-view" id="tasks-view-table" value="table" checked />
@@ -377,16 +391,6 @@
             </select>
         </div>
         <div class="mb-3">
-            <label for="tasks-filter-project" class="form-label">Project</label>
-            <select class="form-select form-select-sm" id="tasks-filter-project">
-                <option value="">All</option>
-                <option value="none">No project</option>
-                <% (projects || []).forEach(function (project) { %>
-                    <option value="<%= project.id %>"><%= project.title %></option>
-                <% }) %>
-            </select>
-        </div>
-        <div class="mb-3">
             <label for="tasks-filter-priority" class="form-label">Priority</label>
             <select class="form-select form-select-sm" id="tasks-filter-priority">
                 <option value="">All</option>
@@ -397,8 +401,12 @@
         </div>
         <div class="mb-3">
             <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="tasks-filter-pending-panel" />
+                <label class="form-check-label" for="tasks-filter-pending-panel">Pending (past sprint)</label>
+            </div>
+            <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="tasks-filter-overdue" />
-                <label class="form-check-label" for="tasks-filter-overdue">Overdue</label>
+                <label class="form-check-label" for="tasks-filter-overdue">Overdue (end time)</label>
             </div>
             <div class="form-check">
                 <input class="form-check-input" type="checkbox" id="tasks-filter-due-soon" />

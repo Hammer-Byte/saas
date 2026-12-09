@@ -9,6 +9,18 @@
             <p class="text-secondary mb-0">Choose a section to manage your SaaS platform.</p>
         </div>
 
+        <% const pendingCount = Number(pendingTaskCount || 0); %>
+        <% if (pendingCount > 0) { %>
+            <div class="hb-pending-banner mb-4" role="alert">
+                <div class="hb-pending-banner__text">
+                    Your <strong><%= pendingCount %></strong> task<%= pendingCount === 1 ? "" : "s" %> are pending
+                </div>
+                <a href="/app/tasks?pending=1" class="btn btn-light btn-sm hb-pending-banner__btn">
+                    View pending
+                </a>
+            </div>
+        <% } %>
+
         <div class="row g-4">
             <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_PROJECTS)) { %>
             <div class="col-12 col-sm-6 col-lg-3">

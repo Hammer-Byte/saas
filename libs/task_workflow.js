@@ -1,4 +1,5 @@
 import { TASK_STATES } from "../constants.js";
+import { getIstDate, getSundayDate } from "./date.js";
 
 const ALLOWED_TRANSITIONS = {
     [TASK_STATES.BACKLOG]: new Set([TASK_STATES.ANALYZING, TASK_STATES.IN_PROGRESS]),
@@ -57,6 +58,52 @@ export function canUserMoveTask({ task, currentUser }) {
         return true;
     }
     return false;
+}
+
+/**
+ * Pending = sprint week assigned, week has ended, and task is not done.
+ */
+export function isTaskPendingPastSprint(task, { today = getIstDate() } = {}) {
+    if (!task) {
+        return false;
+    }
+    const state = task.state || TASK_STATES.BACKLOG;
+    if (state === TASK_STATES.DONE) {
+        return false;
+    }
+    const weekStart = task.sprint_week_start
+        ? String(task.sprint_week_start).slice(0, 10)
+        : "";
+    if (!weekStart) {
+        return false;
+    }
+    const weekEnd = getSundayDate(weekStart);
+    if (!weekEnd) {
+        return false;
+    }
+    const todayKey = today ? String(today).slice(0, 10) : getIstDate();
+    return weekEnd < todayKey;
+}
+
+export function countPendingTasksForUser({
+    tasks,
+    userId,
+    today = getIstDate(),
+} = {}) {
+    const assigneeId = Number(userId || 0);
+    if (!(assigneeId >= 1) || !Array.isArray(tasks)) {
+        return 0;
+    }
+    let count = 0;
+    for (const task of tasks) {
+        if (Number(task.assignee_user_id || 0) !== assigneeId) {
+            continue;
+        }
+        if (isTaskPendingPastSprint(task, { today })) {
+            count += 1;
+        }
+    }
+    return count;
 }
 
 /**

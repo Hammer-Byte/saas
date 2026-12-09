@@ -1055,6 +1055,10 @@ export async function deleteTask({ params, cookie, set }) {
         set.status = 401;
         return { error: "Unauthorized" };
     }
+    if (!isTaskAdminUser(currentUser)) {
+        set.status = 403;
+        return { error: "Only admins can delete a task" };
+    }
 
     const existingTask = await getTaskById({ id: params.id });
     if (!existingTask) {

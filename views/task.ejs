@@ -134,9 +134,9 @@
             data-assignee-id="<%= assigneeUserId || '' %>"
             data-reviewer-id="<%= reviewerUserId || '' %>"
             data-initial-assignee-id="<%= assigneeUserId || '' %>"
-            data-assignee-hourly-rate="<%= Number.isFinite(assigneeHourlyRate) ? assigneeHourlyRate : '' %>"
+            data-assignee-hourly-rate="<%= taskAdmin && Number.isFinite(assigneeHourlyRate) ? assigneeHourlyRate : '' %>"
             data-burnt-hours="<%= Number.isFinite(burntHours) ? burntHours : '' %>"
-            data-assignee-charge="<%= assigneeCharge > 0 ? assigneeCharge : '' %>"
+            data-assignee-charge="<%= taskAdmin && assigneeCharge > 0 ? assigneeCharge : '' %>"
             data-invoiced="<%= invoiced ? '1' : '0' %>"
             data-can-add-to-invoice="<%= canAddToInvoice ? '1' : '0' %>"
         >
@@ -334,15 +334,17 @@
                         <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-3">
                             <button type="submit" class="btn btn-primary" id="task-save-btn">Save</button>
                             <button type="button" class="btn btn-outline-secondary" id="task-duplicate-btn">Duplicate</button>
-                            <button
-                                type="button"
-                                class="btn btn-sm btn-outline-danger hb-icon-btn"
-                                id="task-delete-btn"
-                                title="Delete"
-                                aria-label="Delete"
-                            >
-                                <%- trashSvg %>
-                            </button>
+                            <% if (taskAdmin) { %>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger hb-icon-btn"
+                                    id="task-delete-btn"
+                                    title="Delete"
+                                    aria-label="Delete"
+                                >
+                                    <%- trashSvg %>
+                                </button>
+                            <% } %>
                         </div>
                     <% } %>
                 </form>
@@ -378,6 +380,7 @@
                     <span class="badge rounded-pill text-bg-light ms-1"><%= commentCount %></span>
                 </button>
             </li>
+            <% if (taskAdmin) { %>
             <li class="nav-item" role="presentation">
                 <button
                     class="nav-link"
@@ -391,6 +394,7 @@
                     <%- icon('costing') %>Costing
                 </button>
             </li>
+            <% } %>
             <li class="nav-item" role="presentation">
                 <button
                     class="nav-link"
@@ -509,6 +513,7 @@
                 </ul>
             </div>
 
+            <% if (taskAdmin) { %>
             <div class="tab-pane fade" id="task-costing-pane" role="tabpanel">
                 <div class="row g-2 mb-3">
                     <div class="col-md-4">
@@ -554,17 +559,16 @@
                     >
                         Add to invoice
                     </button>
-                <% } else if (taskAdmin) { %>
+                <% } else { %>
                     <p class="text-secondary small mb-1">Add to invoice becomes available when:</p>
                     <ul class="small mb-0 hb-task-checklist">
                         <li class="<%= taskState === TASK_STATES.DONE ? 'is-met' : '' %>">Task is Done</li>
                         <li class="<%= projectId ? 'is-met' : '' %>">A project is assigned</li>
                         <li class="<%= burntHours > 0 ? 'is-met' : '' %>">Burnt efforts are greater than 0</li>
                     </ul>
-                <% } else { %>
-                    <p class="text-secondary small mb-0">Not invoiced yet.</p>
                 <% } %>
             </div>
+            <% } %>
 
             <div class="tab-pane fade" id="task-activities-pane" role="tabpanel">
                 <div id="task-activities-empty" class="text-secondary <%= activityCount ? 'd-none' : '' %>">
