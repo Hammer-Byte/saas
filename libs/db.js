@@ -214,6 +214,25 @@ export async function generateDBTables() {
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY unique_user_role (user_id, role_id)
         )`,
+        `CREATE TABLE IF NOT EXISTS USER_PROJECT_HOURLY_RATES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            project_id INT NOT NULL,
+            hourly_rate DECIMAL(10, 2) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_user_project_hourly_rate (user_id, project_id),
+            CONSTRAINT fk_user_project_hourly_rates_user
+                FOREIGN KEY (user_id)
+                REFERENCES USERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_user_project_hourly_rates_project
+                FOREIGN KEY (project_id)
+                REFERENCES CUSTOMER_PROJECTS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVICES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             title VARCHAR(56) NOT NULL UNIQUE,

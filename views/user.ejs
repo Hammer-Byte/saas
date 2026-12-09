@@ -62,6 +62,20 @@
                     <li class="nav-item" role="presentation">
                         <button
                             class="nav-link"
+                            id="user-costing-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-costing-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-costing-pane"
+                            aria-selected="false"
+                        >
+                            Costing
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link"
                             id="user-contracts-tab"
                             data-bs-toggle="tab"
                             data-bs-target="#user-contracts-pane"
@@ -144,7 +158,7 @@
                                     />
                                 </div>
                                 <div class="col-md-6">
-                                    <label for="user-hourly-rate" class="form-label">Rate per hour</label>
+                                    <label for="user-hourly-rate" class="form-label">Default rate per hour</label>
                                     <input
                                         type="number"
                                         class="form-control"
@@ -155,6 +169,7 @@
                                         value="<%= user.hourly_rate != null ? user.hourly_rate : '' %>"
                                         disabled
                                     />
+                                    <div class="form-text">Used when no project-specific rate applies.</div>
                                 </div>
                                 <% if (canManageRoles) { %>
                                     <div class="col-12" id="user-roles-section">
@@ -265,6 +280,108 @@
                                         <label class="form-check-label" for="user-login-active">Allow login</label>
                                     </div>
                                     <div class="form-text">When unchecked, the user is signed out and cannot log in.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            class="tab-pane fade"
+                            id="user-costing-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-costing-tab"
+                            tabindex="0"
+                        >
+                            <div class="mb-4">
+                                <h3 class="h6 mb-1">Default rate</h3>
+                                <p class="mb-0">
+                                    <span id="user-default-rate-display">
+                                        <%= user.hourly_rate != null ? Number(user.hourly_rate).toFixed(2) : "—" %>
+                                    </span>
+                                    <span class="text-secondary small">per hour</span>
+                                </p>
+                                <p class="form-text mb-0">Edit the default on the Basic tab.</p>
+                            </div>
+
+                            <div class="mb-3">
+                                <h3 class="h6 mb-2">Project-specific rates</h3>
+                                <p class="text-secondary small mb-3">
+                                    When a task is under a project with a rate here, that rate is used for costing instead of the default.
+                                </p>
+                                <div class="row g-2 align-items-end mb-3" id="user-project-rate-add">
+                                    <div class="col-md-6">
+                                        <label for="user-project-rate-project" class="form-label">Project</label>
+                                        <select
+                                            class="form-select"
+                                            id="user-project-rate-project"
+                                            disabled
+                                        >
+                                            <option value="">Select project…</option>
+                                            <% (projects || []).forEach(function (project) { %>
+                                                <option value="<%= project.id %>">
+                                                    <%= project.title %><% if (project.customer_name) { %> — <%= project.customer_name %><% } %>
+                                                </option>
+                                            <% }) %>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="user-project-rate-value" class="form-label">Rate per hour</label>
+                                        <input
+                                            type="number"
+                                            class="form-control"
+                                            id="user-project-rate-value"
+                                            min="0"
+                                            step="0.01"
+                                            disabled
+                                        />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-primary w-100"
+                                            id="user-project-rate-save-btn"
+                                            disabled
+                                        >
+                                            Add / update
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0" id="user-project-rates-table">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th scope="col">Project</th>
+                                                <th scope="col">Customer</th>
+                                                <th scope="col">Rate</th>
+                                                <th scope="col" class="text-end" style="width: 5rem;"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="user-project-rates-tbody">
+                                            <% if (!(projectRates || []).length) { %>
+                                                <tr id="user-project-rates-empty">
+                                                    <td colspan="4" class="text-secondary text-center py-3">
+                                                        No project-specific rates yet.
+                                                    </td>
+                                                </tr>
+                                            <% } %>
+                                            <% (projectRates || []).forEach(function (rate) { %>
+                                                <tr data-project-id="<%= rate.project_id %>">
+                                                    <td><%= rate.project_title || ("Project #" + rate.project_id) %></td>
+                                                    <td class="text-secondary"><%= rate.customer_name || "—" %></td>
+                                                    <td><%= Number(rate.hourly_rate).toFixed(2) %></td>
+                                                    <td class="text-end">
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-danger user-project-rate-delete-btn"
+                                                            data-project-id="<%= rate.project_id %>"
+                                                            disabled
+                                                        >
+                                                            Delete
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         </div>

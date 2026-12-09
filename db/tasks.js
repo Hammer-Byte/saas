@@ -73,7 +73,14 @@ export async function getTaskById({ id }) {
                 ASSIGNEE.full_name AS assignee_full_name,
                 ASSIGNEE.email AS assignee_email,
                 ASSIGNEE.personal_email AS assignee_personal_email,
-                ASSIGNEE.hourly_rate AS assignee_hourly_rate,
+                COALESCE(
+                    PROJECT_RATE.hourly_rate,
+                    ASSIGNEE.hourly_rate
+                ) AS assignee_hourly_rate,
+                CASE
+                    WHEN PROJECT_RATE.hourly_rate IS NOT NULL THEN 'project'
+                    ELSE 'default'
+                END AS assignee_hourly_rate_source,
                 REVIEWER.full_name AS reviewer_full_name,
                 REVIEWER.email AS reviewer_email,
                 REVIEWER.personal_email AS reviewer_personal_email,
@@ -90,6 +97,9 @@ export async function getTaskById({ id }) {
             LEFT JOIN CUSTOMER_PROJECTS ON CUSTOMER_PROJECTS.id = TASKS.project_id
             LEFT JOIN CUSTOMERS ON CUSTOMERS.id = CUSTOMER_PROJECTS.customer_id
             LEFT JOIN CUSTOMER_INVOICES ON CUSTOMER_INVOICES.id = TASKS.customer_invoice_id
+            LEFT JOIN USER_PROJECT_HOURLY_RATES AS PROJECT_RATE
+                ON PROJECT_RATE.user_id = TASKS.assignee_user_id
+               AND PROJECT_RATE.project_id = TASKS.project_id
             WHERE TASKS.id = ${id}
         `,
     )

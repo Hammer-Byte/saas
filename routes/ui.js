@@ -52,6 +52,7 @@ import {
 } from "../db/invoice_payments.js";
 import { getAllUsers, getUserByEmail, getUserById } from "../db/users.js";
 import { getUserRolesByUserId } from "../db/user_roles.js";
+import { getUserProjectHourlyRatesByUserId } from "../db/user_project_hourly_rates.js";
 import {
     getAllContracts,
     getContractById,
@@ -1476,6 +1477,10 @@ export const uiRoutes = new Elysia()
                     title: `${user.full_name} — Users — HammerByte`,
                     user,
                     contracts,
+                    projects: await getAllCustomerProjects(),
+                    projectRates: await getUserProjectHourlyRatesByUserId({
+                        user_id: user.id,
+                    }),
                     allRoles: await getAllRoles(),
                     userRoles: await getUserRolesByUserId({ user_id: user.id }),
                     USER_LOGIN_METHODS,

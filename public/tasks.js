@@ -1,6 +1,7 @@
 (() => {
     const FILTERS_STORAGE_KEY = "tasks-filters-v3";
     const TERMINAL_STATES = new Set(["done"]);
+    const PENDING_EXCLUDED_STATES = new Set(["done", "under_review"]);
     const PRIORITY_ORDER = { p1: 1, p2: 2, p3: 3, p4: 4, p5: 5 };
     const STATE_LABELS = {
         backlog: "Backlog",
@@ -130,7 +131,7 @@
     function syncSprintLabel() {
         if (!sprintLabel) return;
         if (isPendingFilterOn()) {
-            sprintLabel.textContent = "Pending (past sprints)";
+            sprintLabel.textContent = "Pending (overdue)";
             return;
         }
         sprintLabel.textContent = formatSprintLabel(selectedSprintWeek);
@@ -255,15 +256,12 @@
         return endMs < Date.now();
     }
 
-    function isItemPendingPastSprint(item) {
+    function isItemPending(item) {
         const state = (item.dataset.state || "").trim();
-        if (TERMINAL_STATES.has(state)) return false;
-        const weekStart = (item.dataset.sprintWeekStart || "").slice(0, 10);
-        if (!weekStart) return false;
-        const sundayKey = window.getSundayDate?.(weekStart);
-        if (!sundayKey) return false;
-        const todayKey = window.getIstDate?.() || new Date().toISOString().slice(0, 10);
-        return sundayKey < todayKey;
+        if (PENDING_EXCLUDED_STATES.has(state)) return false;
+        const endMs = parseDateTimeMs(item.dataset.endAt);
+        if (endMs == null) return false;
+        return endMs < Date.now();
     }
 
     function isItemDueSoon(item) {
@@ -319,7 +317,7 @@
 
         const itemPriority = (item.dataset.priority || "").trim();
         const matchesPriority = !priorityValue || itemPriority === priorityValue;
-        const matchesPending = !pendingOnly || isItemPendingPastSprint(item);
+        const matchesPending = !pendingOnly || isItemPending(item);
         const matchesOverdue = !overdueOnly || isItemOverdue(item);
         const matchesDueSoon = !dueSoonOnly || isItemDueSoon(item);
         const matchesNotInvoiced =
@@ -398,7 +396,7 @@
     }
 
     function syncOverdueHighlight(item) {
-        const overdue = isItemOverdue(item) || isItemPendingPastSprint(item);
+        const overdue = isItemOverdue(item) || isItemPending(item);
         item.classList.toggle("task-overdue", overdue);
         item.classList.toggle("table-danger", overdue && item.tagName === "TR");
     }
@@ -458,7 +456,7 @@
         const totalRows = tableRows().length;
         if (filterStatus) {
             if (totalRows > 0) {
-                const pendingNote = isPendingFilterOn() ? " (pending past sprints)" : "";
+                const pendingNote = isPendingFilterOn() ? " (pending overdue)" : "";
                 filterStatus.textContent = `Showing ${visibleCount} of ${totalRows} sprint tasks${pendingNote}`;
             } else {
                 filterStatus.textContent = "";

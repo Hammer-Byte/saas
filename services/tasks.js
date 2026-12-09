@@ -36,6 +36,7 @@ import {
 import { createTaskComment } from "../db/task_comments.js";
 import { updateCustomerInvoiceTotal } from "./customer_invoices.js";
 import { getCurrentUser } from "./authentication.js";
+import { resolveAssigneeHourlyRate } from "./users.js";
 
 function transitionHttpStatus(code) {
     if (code === "reviewer_only" || code === "move_forbidden") {
@@ -132,12 +133,16 @@ function roundMoney(value) {
 async function recalculateTaskCharge({
     taskId,
     assigneeUserId = null,
+    projectId = null,
     actualHours = null,
 }) {
     let charge = 0;
     if (assigneeUserId >= 1) {
-        const assignee = await getUserById({ id: assigneeUserId });
-        charge = roundMoney((actualHours || 0) * (assignee?.hourly_rate || 0));
+        const { rate } = await resolveAssigneeHourlyRate({
+            userId: assigneeUserId,
+            projectId,
+        });
+        charge = roundMoney((actualHours || 0) * (rate || 0));
     }
 
     await updateTaskChargeById({ id: taskId, charge });
@@ -346,6 +351,7 @@ export async function addTask({ body, cookie, set }) {
     await recalculateTaskCharge({
         taskId,
         assigneeUserId,
+        projectId,
         actualHours: actualHoursResult.hours,
     });
 
@@ -606,6 +612,7 @@ export async function updateTask({ body, cookie, set }) {
     await recalculateTaskCharge({
         taskId: existingTask.id,
         assigneeUserId: nextAssigneeUserId,
+        projectId,
         actualHours: actualHoursResult.hours,
     });
 
@@ -828,6 +835,15 @@ export async function updateTaskState({ params, body, cookie, set }) {
         reviewer_user_id: transition.reviewerUserId,
         sprint_week_start: sprintWeekStart,
     });
+
+    if (Number(transition.assigneeUserId || 0) !== previousAssigneeUserId) {
+        await recalculateTaskCharge({
+            taskId: existingTask.id,
+            assigneeUserId: transition.assigneeUserId,
+            projectId: existingTask.project_id,
+            actualHours: existingTask.actual_hours,
+        });
+    }
 
     if (transition.requireComment && transition.comment) {
         await createTaskComment({

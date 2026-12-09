@@ -12,6 +12,11 @@
     const roleCheckboxes = Array.from(document.querySelectorAll(".user-role-checkbox"));
     const detailActions = document.getElementById("user-detail-actions");
     const contractsPane = document.getElementById("user-contracts-pane");
+    const projectRateProject = document.getElementById("user-project-rate-project");
+    const projectRateValue = document.getElementById("user-project-rate-value");
+    const projectRateSaveBtn = document.getElementById("user-project-rate-save-btn");
+    const projectRatesTbody = document.getElementById("user-project-rates-tbody");
+    const defaultRateDisplay = document.getElementById("user-default-rate-display");
 
     if (!form) {
         return;
@@ -111,6 +116,67 @@
         syncPasswordField();
     }
 
+    function setProjectRateControlsEnabled(enabled) {
+        if (projectRateProject) projectRateProject.disabled = !enabled;
+        if (projectRateValue) projectRateValue.disabled = !enabled;
+        if (projectRateSaveBtn) projectRateSaveBtn.disabled = !enabled;
+        for (const button of document.querySelectorAll(".user-project-rate-delete-btn")) {
+            button.disabled = !enabled;
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+    }
+
+    function renderProjectRates(rates) {
+        if (!projectRatesTbody) return;
+        const rows = Array.isArray(rates) ? rates : [];
+        if (!rows.length) {
+            projectRatesTbody.innerHTML = `
+                <tr id="user-project-rates-empty">
+                    <td colspan="4" class="text-secondary text-center py-3">
+                        No project-specific rates yet.
+                    </td>
+                </tr>
+            `;
+            setProjectRateControlsEnabled(editing);
+            return;
+        }
+
+        projectRatesTbody.innerHTML = rows
+            .map((rate) => {
+                const projectId = Number(rate.project_id || 0);
+                const title = escapeHtml(rate.project_title || `Project #${projectId}`);
+                const customer = escapeHtml(rate.customer_name || "—");
+                const amount = Number(rate.hourly_rate);
+                const display = Number.isFinite(amount) ? amount.toFixed(2) : "—";
+                return `
+                    <tr data-project-id="${projectId}">
+                        <td>${title}</td>
+                        <td class="text-secondary">${customer}</td>
+                        <td>${display}</td>
+                        <td class="text-end">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-danger user-project-rate-delete-btn"
+                                data-project-id="${projectId}"
+                                ${editing ? "" : "disabled"}
+                            >
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            })
+            .join("");
+    }
+
     function setEditing(enabled) {
         editing = enabled;
         for (const name of editableNames) {
@@ -123,6 +189,7 @@
         for (const checkbox of roleCheckboxes) {
             checkbox.disabled = !enabled;
         }
+        setProjectRateControlsEnabled(enabled);
 
         editButton?.classList.toggle("d-none", enabled);
         saveButton?.classList.toggle("d-none", !enabled);
@@ -148,6 +215,96 @@
     });
 
     loginMethodSelect?.addEventListener("change", syncPasswordField);
+
+    getField("hourly_rate")?.addEventListener("input", () => {
+        if (!defaultRateDisplay) return;
+        const raw = (getField("hourly_rate")?.value || "").trim();
+        if (raw === "") {
+            defaultRateDisplay.textContent = "—";
+            return;
+        }
+        const amount = Number(raw);
+        defaultRateDisplay.textContent = Number.isFinite(amount) ? amount.toFixed(2) : "—";
+    });
+
+    projectRateSaveBtn?.addEventListener("click", async () => {
+        if (!editing || !userId) return;
+        hideAlert(pageAlert);
+
+        const projectId = Number(projectRateProject?.value || 0);
+        const rateRaw = (projectRateValue?.value || "").trim();
+        if (!(projectId >= 1)) {
+            showAlert(pageAlert, "Select a project.", "danger");
+            return;
+        }
+        const hourlyRate = Number(rateRaw);
+        if (!Number.isFinite(hourlyRate) || hourlyRate < 0) {
+            showAlert(pageAlert, "Enter a valid project hourly rate.", "danger");
+            return;
+        }
+
+        projectRateSaveBtn.disabled = true;
+        try {
+            const response = await fetch(`/api/users/${userId}/project-rates`, {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ project_id: projectId, hourly_rate: hourlyRate }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to save project rate.", "danger");
+                return;
+            }
+            renderProjectRates(data.rates || []);
+            if (projectRateValue) projectRateValue.value = "";
+            showAlert(pageAlert, data.message || "Project rate saved.", "success");
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to save project rate.", "danger");
+        } finally {
+            setProjectRateControlsEnabled(editing);
+        }
+    });
+
+    projectRatesTbody?.addEventListener("click", async (event) => {
+        const button = event.target.closest(".user-project-rate-delete-btn");
+        if (!button || !editing || !userId) return;
+
+        const projectId = Number(button.dataset.projectId || 0);
+        if (!(projectId >= 1)) return;
+
+        const confirmed = await window.showConfirm?.({
+            title: "Remove project rate?",
+            description: "This project will fall back to the default hourly rate.",
+            choices: [
+                { label: "Cancel", variant: "secondary", value: false },
+                { label: "Delete", variant: "danger", value: true },
+            ],
+        });
+        if (!confirmed) return;
+
+        hideAlert(pageAlert);
+        button.disabled = true;
+        try {
+            const response = await fetch(`/api/users/${userId}/project-rates/${projectId}`, {
+                method: "DELETE",
+                credentials: "same-origin",
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to remove project rate.", "danger");
+                return;
+            }
+            renderProjectRates(data.rates || []);
+            showAlert(pageAlert, data.message || "Project rate removed.", "success");
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to remove project rate.", "danger");
+        } finally {
+            setProjectRateControlsEnabled(editing);
+        }
+    });
 
     for (const checkbox of roleCheckboxes) {
         checkbox.addEventListener("change", async () => {

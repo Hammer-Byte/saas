@@ -15,6 +15,13 @@ import {
     updateUserLoginActiveById,
 } from "../db/users.js";
 import { deactivateUserAuthenticationTokensByUserId } from "../db/user_authentication_tokens.js";
+import { getCustomerProjectById } from "../db/customer_projects.js";
+import {
+    deleteUserProjectHourlyRate,
+    getUserProjectHourlyRate,
+    getUserProjectHourlyRatesByUserId,
+    upsertUserProjectHourlyRate,
+} from "../db/user_project_hourly_rates.js";
 
 const LOGIN_METHOD_VALUES = new Set(Object.values(USER_LOGIN_METHODS));
 const LOGIN_EMAIL_VALUES = new Set(Object.values(USER_LOGIN_EMAILS));
@@ -337,4 +344,109 @@ export async function updateUserLoginActive({ params, body, set }) {
         message: body.login_active ? "User login unblocked" : "User login blocked",
         user,
     };
+}
+
+/**
+ * Resolve effective hourly rate for an assignee on a task project.
+ * Project-specific rate wins when present; otherwise default USERS.hourly_rate.
+ */
+export async function resolveAssigneeHourlyRate({ userId, projectId = null }) {
+    const assigneeId = Number(userId || 0);
+    if (!(assigneeId >= 1)) {
+        return { rate: 0, source: "default" };
+    }
+
+    const project = Number(projectId || 0);
+    if (project >= 1) {
+        const projectRate = await getUserProjectHourlyRate({
+            user_id: assigneeId,
+            project_id: project,
+        });
+        if (projectRate && projectRate.hourly_rate != null) {
+            const rate = Number(projectRate.hourly_rate);
+            if (Number.isFinite(rate) && rate >= 0) {
+                return { rate, source: "project" };
+            }
+        }
+    }
+
+    const user = await getUserById({ id: assigneeId });
+    const rate = Number(user?.hourly_rate || 0);
+    return {
+        rate: Number.isFinite(rate) && rate >= 0 ? rate : 0,
+        source: "default",
+    };
+}
+
+export async function listUserProjectRates({ params, set }) {
+    const userId = Number(params.id || 0);
+    const existingUser = await getUserById({ id: userId });
+    if (!existingUser) {
+        set.status = 404;
+        return { error: "User not found" };
+    }
+
+    const rates = await getUserProjectHourlyRatesByUserId({ user_id: userId });
+    set.status = 200;
+    return { rates };
+}
+
+export async function upsertUserProjectRate({ params, body, set }) {
+    const userId = Number(params.id || 0);
+    const existingUser = await getUserById({ id: userId });
+    if (!existingUser) {
+        set.status = 404;
+        return { error: "User not found" };
+    }
+
+    const projectId = Number(body.project_id || 0);
+    if (!(projectId >= 1)) {
+        set.status = 400;
+        return { error: "Project is required" };
+    }
+
+    const project = await getCustomerProjectById({ id: projectId });
+    if (!project) {
+        set.status = 404;
+        return { error: "Project not found" };
+    }
+
+    const hourlyRateResult = normalizeHourlyRate(body.hourly_rate);
+    if (hourlyRateResult.error) {
+        set.status = 400;
+        return { error: hourlyRateResult.error };
+    }
+    if (hourlyRateResult.rate == null) {
+        set.status = 400;
+        return { error: "Hourly rate is required" };
+    }
+
+    await upsertUserProjectHourlyRate({
+        user_id: userId,
+        project_id: projectId,
+        hourly_rate: hourlyRateResult.rate,
+    });
+
+    const rates = await getUserProjectHourlyRatesByUserId({ user_id: userId });
+    set.status = 200;
+    return { message: "Project rate saved", rates };
+}
+
+export async function deleteUserProjectRate({ params, set }) {
+    const userId = Number(params.id || 0);
+    const projectId = Number(params.projectId || 0);
+    const existingUser = await getUserById({ id: userId });
+    if (!existingUser) {
+        set.status = 404;
+        return { error: "User not found" };
+    }
+    if (!(projectId >= 1)) {
+        set.status = 400;
+        return { error: "Project is required" };
+    }
+
+    await deleteUserProjectHourlyRate({ user_id: userId, project_id: projectId });
+    const rates = await getUserProjectHourlyRatesByUserId({ user_id: userId });
+    set.status = 200;
+    return { message: "Project rate removed", rates };
 }

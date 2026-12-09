@@ -1,5 +1,5 @@
 import { TASK_STATES } from "../constants.js";
-import { getIstDate, getSundayDate } from "./date.js";
+import { getIstDateTime, toDbDateTime } from "./date.js";
 
 const ALLOWED_TRANSITIONS = {
     [TASK_STATES.BACKLOG]: new Set([TASK_STATES.ANALYZING, TASK_STATES.IN_PROGRESS]),
@@ -61,34 +61,36 @@ export function canUserMoveTask({ task, currentUser }) {
 }
 
 /**
- * Pending = sprint week assigned, week has ended, and task is not done.
+ * Pending = end_at is set and in the past, and state is not under_review or done.
  */
-export function isTaskPendingPastSprint(task, { today = getIstDate() } = {}) {
+export function isTaskPending(task, { now = getIstDateTime() } = {}) {
     if (!task) {
         return false;
     }
     const state = task.state || TASK_STATES.BACKLOG;
-    if (state === TASK_STATES.DONE) {
+    if (state === TASK_STATES.DONE || state === TASK_STATES.UNDER_REVIEW) {
         return false;
     }
-    const weekStart = task.sprint_week_start
-        ? String(task.sprint_week_start).slice(0, 10)
-        : "";
-    if (!weekStart) {
+    const endAt = toDbDateTime(task.end_at);
+    if (!endAt) {
         return false;
     }
-    const weekEnd = getSundayDate(weekStart);
-    if (!weekEnd) {
+    const nowKey = now ? toDbDateTime(now) || String(now).slice(0, 19).replace("T", " ") : getIstDateTime();
+    if (!nowKey) {
         return false;
     }
-    const todayKey = today ? String(today).slice(0, 10) : getIstDate();
-    return weekEnd < todayKey;
+    return endAt < nowKey;
+}
+
+/** @deprecated Use isTaskPending — kept as alias for older call sites. */
+export function isTaskPendingPastSprint(task, options) {
+    return isTaskPending(task, options);
 }
 
 export function countPendingTasksForUser({
     tasks,
     userId,
-    today = getIstDate(),
+    now = getIstDateTime(),
 } = {}) {
     const assigneeId = Number(userId || 0);
     if (!(assigneeId >= 1) || !Array.isArray(tasks)) {
@@ -99,7 +101,7 @@ export function countPendingTasksForUser({
         if (Number(task.assignee_user_id || 0) !== assigneeId) {
             continue;
         }
-        if (isTaskPendingPastSprint(task, { today })) {
+        if (isTaskPending(task, { now })) {
             count += 1;
         }
     }

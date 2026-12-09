@@ -19,6 +19,10 @@
     const weekOptions = sprintWeekOptions || [];
     const burntHours = task.actual_hours != null ? Number(task.actual_hours) : 0;
     const assigneeHourlyRate = task.assignee_hourly_rate != null ? Number(task.assignee_hourly_rate) : 0;
+    const assigneeHourlyRateSource =
+        task.assignee_hourly_rate_source === "project" ? "project" : "default";
+    const assigneeHourlyRateSourceLabel =
+        assigneeHourlyRateSource === "project" ? "Project rate" : "Default rate";
     const assigneeCharge =
         Number.isFinite(burntHours) && Number.isFinite(assigneeHourlyRate)
             ? Math.round(burntHours * assigneeHourlyRate * 100) / 100
@@ -519,7 +523,12 @@
                     <div class="col-md-4">
                         <div class="hb-task-cost-box">
                             <div class="hb-task-cost-label"><%- icon('assignee') %>Assignee hourly rate</div>
-                            <div class="hb-task-cost-value"><%= assigneeHourlyRate > 0 ? assigneeHourlyRate.toFixed(2) : "—" %></div>
+                            <div class="hb-task-cost-value">
+                                <%= assigneeHourlyRate > 0 ? assigneeHourlyRate.toFixed(2) : "—" %>
+                                <% if (assigneeHourlyRate > 0) { %>
+                                    <div class="small fw-normal text-secondary"><%= assigneeHourlyRateSourceLabel %></div>
+                                <% } %>
+                            </div>
                         </div>
                     </div>
                     <div class="col-md-4">

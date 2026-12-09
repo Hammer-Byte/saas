@@ -5,7 +5,15 @@ import {
     USER_PHONE_PATTERN,
     USER_PROFESSIONAL_EMAIL_PATTERN,
 } from "../../constants.js";
-import { addUser, deleteUser, updateUser, updateUserLoginActive } from "../../services/users.js";
+import {
+    addUser,
+    deleteUser,
+    deleteUserProjectRate,
+    listUserProjectRates,
+    updateUser,
+    updateUserLoginActive,
+    upsertUserProjectRate,
+} from "../../services/users.js";
 import { getUserRoles } from "../../services/user_roles.js";
 
 const loginMethodSchema = t.Union([
@@ -96,6 +104,38 @@ export default function (app) {
             detail: {
                 tags: ["Users"],
                 summary: "List roles for a user",
+            },
+        })
+        .get("/:id/project-rates", listUserProjectRates, {
+            params: t.Object({
+                id: t.Numeric(),
+            }),
+            detail: {
+                tags: ["Users"],
+                summary: "List project-specific hourly rates for a user",
+            },
+        })
+        .put("/:id/project-rates", upsertUserProjectRate, {
+            params: t.Object({
+                id: t.Numeric(),
+            }),
+            body: t.Object({
+                project_id: t.Numeric({ minimum: 1 }),
+                hourly_rate: t.Numeric({ minimum: 0 }),
+            }),
+            detail: {
+                tags: ["Users"],
+                summary: "Upsert a project-specific hourly rate for a user",
+            },
+        })
+        .delete("/:id/project-rates/:projectId", deleteUserProjectRate, {
+            params: t.Object({
+                id: t.Numeric(),
+                projectId: t.Numeric(),
+            }),
+            detail: {
+                tags: ["Users"],
+                summary: "Delete a project-specific hourly rate for a user",
             },
         })
         .patch("/:id/login-active", updateUserLoginActive, {
