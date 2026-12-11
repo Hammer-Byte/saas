@@ -25,6 +25,17 @@ export function canManageGemVendors(currentUser) {
     return hasAuthority(currentUser.authorities, AUTHORITIES.MANAGE_GEM_VENDORS);
 }
 
+/** Assign vendors on an eligible tender detail (separate from catalog management). */
+export function canAssignGemTenderVendors(currentUser) {
+    if (!currentUser?.id) {
+        return false;
+    }
+    if (currentUser.super_admin) {
+        return true;
+    }
+    return hasAuthority(currentUser.authorities, AUTHORITIES.ASSIGN_GEM_TENDER_VENDOR);
+}
+
 async function requireManager({ cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });
     if (!currentUser?.id) {

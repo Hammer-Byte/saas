@@ -47,7 +47,7 @@ import {
     isWorkableEligibilityChoice,
 } from "../libs/gem_tender_eligibility.js";
 import { getCurrentUser } from "./authentication.js";
-import { canManageGemVendors } from "./gem_vendors.js";
+import { canAssignGemTenderVendors } from "./gem_vendors.js";
 
 /** Super admin or users with the GEM Tenders page authority. */
 export function canUseGemTenders(currentUser) {
@@ -720,10 +720,10 @@ export async function updateGemTender({ params, body, cookie, set }) {
     let nextVendorIds = null;
     let previousVendorLinks = [];
     if (vendorsProvided) {
-        if (!canManageGemVendors(currentUser)) {
+        if (!canAssignGemTenderVendors(currentUser)) {
             set.status = 403;
             return {
-                error: "Only a super admin or users with manage GEM vendors authority can set vendors",
+                error: "Only a super admin or users with assign GEM tender vendor authority can set vendors",
             };
         }
         if (!nextEligible) {

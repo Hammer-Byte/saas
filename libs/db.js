@@ -851,7 +851,7 @@ export async function generateDBTables() {
             ON DELETE CASCADE ON UPDATE CASCADE`,
         `UPDATE AUTHORITIES
             SET title = 'MANAGE_GEM_VENDORS',
-                description = 'Manage GEM vendors catalog and assign vendors on eligible tenders'
+                description = 'Manage GEM vendors catalog and AI rules on Scanner'
             WHERE title = 'MANAGE_GEM_ASSISTANTS'`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,

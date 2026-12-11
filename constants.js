@@ -99,6 +99,7 @@ export const AUTHORITIES = {
     USE_GEM_SCANNER_SCOPE: "USE_GEM_SCANNER_SCOPE",
     USE_GEM_SCANNER_ELIGIBILITY_RULES: "USE_GEM_SCANNER_ELIGIBILITY_RULES",
     ASSIGN_GEM_TENDER_ASSIGNEE: "ASSIGN_GEM_TENDER_ASSIGNEE",
+    ASSIGN_GEM_TENDER_VENDOR: "ASSIGN_GEM_TENDER_VENDOR",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "MARK_GEM_TENDER_MASS_STAGE_CHANGE",
     ASSIGN_INQUIRY_ASSIGNEE: "ASSIGN_INQUIRY_ASSIGNEE",
     USE_PAGE_APPLICATIONS: "USE_PAGE_APPLICATIONS",
@@ -386,6 +387,7 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_GEM_SCANNER_SCOPE: "Scanner: use the Scope tab (view and edit the public scope text)",
     USE_GEM_SCANNER_ELIGIBILITY_RULES: "Scanner: use the Eligibility rules tab (view and edit the public rules text)",
     ASSIGN_GEM_TENDER_ASSIGNEE: "Assign any user as GEM tender assignee",
+    ASSIGN_GEM_TENDER_VENDOR: "Assign vendors on eligible GEM tenders",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "Bulk change GEM tender stage (comment required)",
     ASSIGN_INQUIRY_ASSIGNEE: "Assign any user as inquiry assignee",
     USE_PAGE_APPLICATIONS: "View Applications page",
@@ -399,5 +401,5 @@ export const AUTHORITY_DESCRIPTIONS = {
     MANAGE_USER_ROLES: "Assign roles to users",
     MANAGE_INTERNAL_DOCUMENTS: "Add, edit, and delete internal documents",
     MANAGE_GEM_DOCUMENTS: "Add, edit, and delete GEM section documents",
-    MANAGE_GEM_VENDORS: "Manage GEM vendors catalog and assign vendors on eligible tenders",
+    MANAGE_GEM_VENDORS: "Manage GEM vendors catalog and AI rules on Scanner",
 };

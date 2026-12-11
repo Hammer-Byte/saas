@@ -98,7 +98,7 @@ import {
     canManageGemDocuments,
     canUseGemSection,
 } from "../services/gem_documents.js";
-import { canManageGemVendors } from "../services/gem_vendors.js";
+import { canAssignGemTenderVendors } from "../services/gem_vendors.js";
 import {
     attachVendorsToCategories,
     attachCategoriesToVendors,
@@ -1841,7 +1841,7 @@ export const uiRoutes = new Elysia()
                         super_admin: !!session?.super_admin,
                         authorities: session?.authorities ?? [],
                     };
-                    const canManageVendors = canManageGemVendors(currentUser);
+                    const canManageVendors = canAssignGemTenderVendors(currentUser);
                     const tenderVendors = await getGemTenderVendorsByTenderId({
                         gem_tender_id: tender.id,
                     });
