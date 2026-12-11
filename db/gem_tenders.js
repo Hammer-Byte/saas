@@ -246,7 +246,7 @@ export async function clearGemTenderCachedSourceMedia({ id, specification_links 
 }
 
 /**
- * One-shot: make requires_review mutually exclusive with eligible / closed flags.
+ * One-shot: make requires_review mutually exclusive with eligible / in_scope / closed flags.
  * Idempotent — safe to run on every boot.
  */
 export async function normalizeGemTenderRequiresReviewFlags() {
@@ -255,13 +255,14 @@ export async function normalizeGemTenderRequiresReviewFlags() {
             UPDATE GEM_TENDERS
             SET
                 eligible = 0,
+                in_scope = 0,
                 stage = NULL,
                 requires_review = 1
-            WHERE eligible = 1
-              AND requires_review = 1
+            WHERE requires_review = 1
+              AND (eligible = 1 OR in_scope = 1)
         `,
     ).catch((error) => {
-        logger.error(`normalizeGemTenderRequiresReviewFlags (eligible): ${error}`);
+        logger.error(`normalizeGemTenderRequiresReviewFlags (workable): ${error}`);
     });
 
     await executeSQLQuery(
@@ -404,13 +405,14 @@ export async function getGemTenderAssigneeWorkload({ from, to }) {
                     GEM_TENDERS.assignee_user_id IS NOT NULL
                     AND GEM_TENDERS.locked = 0
                     AND GEM_TENDERS.eligible = FALSE
+                    AND GEM_TENDERS.in_scope = FALSE
                     AND GEM_TENDERS.ineligible = FALSE
                     AND GEM_TENDERS.out_of_scope = FALSE
                 ) AS open_undecided,
                 SUM(
                     GEM_TENDERS.assignee_user_id IS NOT NULL
                     AND GEM_TENDERS.locked = 0
-                    AND GEM_TENDERS.eligible = TRUE
+                    AND (GEM_TENDERS.eligible = TRUE OR GEM_TENDERS.in_scope = TRUE)
                     AND (GEM_TENDERS.stage IS NULL OR GEM_TENDERS.stage <> ${GEM_TENDER_STAGES.FILED})
                 ) AS open_in_progress,
                 SUM(
@@ -490,6 +492,7 @@ export async function updateGemTenderById(patch = {}) {
     }
     for (const flag of [
         "eligible",
+        "in_scope",
         "ineligible",
         "out_of_scope",
         "requires_review",
@@ -583,6 +586,8 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET hidden = ${value} WHERE id = ${id}`;
                     case "eligible":
                         return sql`UPDATE GEM_TENDERS SET eligible = ${value} WHERE id = ${id}`;
+                    case "in_scope":
+                        return sql`UPDATE GEM_TENDERS SET in_scope = ${value} WHERE id = ${id}`;
                     case "ineligible":
                         return sql`UPDATE GEM_TENDERS SET ineligible = ${value} WHERE id = ${id}`;
                     case "out_of_scope":
@@ -697,6 +702,7 @@ export async function getGemTendersPendingEligibilityReminder({
                 ON USERS.id = GEM_TENDERS.assignee_user_id
             WHERE GEM_TENDERS.assignee_user_id IS NOT NULL
               AND GEM_TENDERS.eligible = FALSE
+              AND GEM_TENDERS.in_scope = FALSE
               AND GEM_TENDERS.ineligible = FALSE
               AND GEM_TENDERS.out_of_scope = FALSE
               AND (GEM_TENDERS.locked IS NULL OR GEM_TENDERS.locked = 0)

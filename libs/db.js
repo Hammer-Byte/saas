@@ -662,6 +662,7 @@ export async function generateDBTables() {
             emd_amount DECIMAL(14, 2) NOT NULL DEFAULT 0,
             eligibility_reminder_sent_on DATETIME NULL,
             eligible BOOLEAN NOT NULL DEFAULT FALSE,
+            in_scope BOOLEAN NOT NULL DEFAULT FALSE,
             ineligible BOOLEAN NOT NULL DEFAULT FALSE,
             out_of_scope BOOLEAN NOT NULL DEFAULT FALSE,
             in_scope_phrase VARCHAR(255) NULL,
@@ -1527,6 +1528,8 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        // Existing DBs: CREATE TABLE IF NOT EXISTS will not add new columns.
+        `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope BOOLEAN NOT NULL DEFAULT FALSE AFTER eligible`,
     ];
 
     for (const table of requiredTables) {

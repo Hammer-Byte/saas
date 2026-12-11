@@ -297,7 +297,9 @@
         // Stage only applies while the tender stays / becomes eligible.
         const nextEligible =
             draft.eligibility === "eligible" ||
-            (!draft.eligibility && baseline.eligibility === "eligible");
+            draft.eligibility === "in_scope" ||
+            (!draft.eligibility &&
+                (baseline.eligibility === "eligible" || baseline.eligibility === "in_scope"));
         if (draft.stage !== baseline.stage && draft.stage !== "filed" && nextEligible) {
             payload.stage = draft.stage;
         }

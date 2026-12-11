@@ -44,6 +44,7 @@ import {
     eligibilityFlags,
     eligibilityLabel,
     eligibilityPatch,
+    isWorkableEligibilityChoice,
 } from "../libs/gem_tender_eligibility.js";
 import { getCurrentUser } from "./authentication.js";
 import { canManageGemAssistants } from "./gem_assistants.js";
@@ -122,17 +123,18 @@ function isTenderLocked(tenderOrLocked) {
 }
 
 function isTenderEligible(tender) {
-    return !!Number(tender?.eligible);
+    return isWorkableEligibilityChoice(eligibilityChoiceOf(tender));
 }
 
 /** Current radio choice from the boolean columns, or null when undecided. */
 function eligibilityChoiceOf(tender) {
     if (!tender) return null;
-    // Requires review before eligible so dual-flag rows (pre-migration) read as RR.
+    // Requires review before workable flags so dual-flag rows (pre-migration) read as RR.
     if (Number(tender.requires_review)) {
         return GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW;
     }
     if (Number(tender.eligible)) return GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE;
+    if (Number(tender.in_scope)) return GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE;
     if (Number(tender.ineligible)) return GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE;
     if (Number(tender.out_of_scope)) return GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE;
     return null;
@@ -547,7 +549,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
         nextChoice = requested;
     }
     const eligibilityChanging = nextChoice !== previousChoice;
-    const nextEligible = nextChoice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE;
+    const nextEligible = isWorkableEligibilityChoice(nextChoice);
     const reasonComment = asText(body?.comment).trim();
     if (eligibilityChanging && REASON_COMMENT_CHOICES.has(nextChoice) && !reasonComment) {
         set.status = 400;

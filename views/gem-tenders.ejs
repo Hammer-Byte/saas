@@ -7,7 +7,12 @@
     });
     // List "status" = the lock reason / pipeline stage / assignment state, in that priority.
     const stageLabels = Object.assign(
-        { unassigned: "Unassigned", assigned: "Assigned", eligible: "Eligible" },
+        {
+            unassigned: "Unassigned",
+            assigned: "Assigned",
+            eligible: "Eligible",
+            in_scope: (GEM_TENDER_ELIGIBILITY_CHOICE_LABELS || {}).in_scope || "In scope",
+        },
         pipelineStageLabels,
         {
             requires_review: "Requires review",
@@ -25,6 +30,7 @@
         if (Number(tender.requires_review)) return "requires_review";
         if (pipelineStageLabels[tender.stage]) return tender.stage;
         if (Number(tender.eligible)) return "eligible";
+        if (Number(tender.in_scope)) return "in_scope";
         return tender.assignee_user_id ? "assigned" : "unassigned";
     };
     const mseDisplay = function (value) {
@@ -251,6 +257,9 @@
                             <button type="button" class="btn btn-sm btn-outline-success gem-bulk-run" data-action="eligible" disabled>
                                 Mark eligible
                             </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary gem-bulk-run" data-action="in_scope" disabled>
+                                Mark in scope
+                            </button>
                             <button type="button" class="btn btn-sm btn-outline-warning gem-bulk-run" data-action="requires_review" disabled>
                                 Mark requires review
                             </button>
@@ -261,7 +270,7 @@
                                 Mark out of scope
                             </button>
                             <span class="form-text small mb-0">
-                                Requires review does not lock. Not eligible / out of scope lock and hide the tender.
+                                Eligible / In scope do not lock. Requires review does not lock. Not eligible / out of scope lock and hide the tender.
                             </span>
                         </div>
                     </div>
@@ -510,6 +519,7 @@
                                                 ["out_of_scope", "Out of scope", "touched"],
                                                 ["ineligible", "Not eligible", "touched"],
                                                 ["eligible", "Eligible", "touched"],
+                                                ["in_scope", "In scope", "touched"],
                                                 ["requires_review", "Requires review", "touched"],
                                                 ["filed", "Filed", "touched"],
                                                 ["missed", "Missed", "touched"],
@@ -957,6 +967,8 @@
                                         data-locked="<%= isLocked ? '1' : '0' %>"
                                         data-hidden="<%= isHidden ? '1' : '0' %>"
                                         data-requires-review="<%= Number(tender.requires_review) ? '1' : '0' %>"
+                                        data-eligible="<%= Number(tender.eligible) ? '1' : '0' %>"
+                                        data-in-scope="<%= Number(tender.in_scope) ? '1' : '0' %>"
                                         data-assignee-user-id="<%= tender.assignee_user_id != null ? tender.assignee_user_id : '' %>"
                                         data-assistant-ids="<%= (tender.assistant_ids || []).join(',') %>"
                                         data-stage="<%= stage %>"
@@ -1275,6 +1287,10 @@
         color: #164e63;
         background: #cffafe;
         border-color: #67e8f9;
+    }
+    .gem-tender-stage-in_scope {
+        background: #e7f1ff;
+        color: #0d6efd;
     }
     .gem-tender-stage-requires_review {
         color: #854d0e;

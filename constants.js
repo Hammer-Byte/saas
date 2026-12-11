@@ -259,6 +259,7 @@ export const GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS = {
 /** Radio choice on a tender; each value is also the name of its boolean column. */
 export const GEM_TENDER_ELIGIBILITY_CHOICES = {
     ELIGIBLE: "eligible",
+    IN_SCOPE: "in_scope",
     INELIGIBLE: "ineligible",
     OUT_OF_SCOPE: "out_of_scope",
     REQUIRES_REVIEW: "requires_review",
@@ -266,6 +267,7 @@ export const GEM_TENDER_ELIGIBILITY_CHOICES = {
 
 export const GEM_TENDER_ELIGIBILITY_CHOICE_LABELS = {
     [GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE]: "Eligible",
+    [GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE]: "In scope",
     [GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE]: "Not eligible",
     [GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE]: "Out of scope",
     [GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW]: "Requires review",

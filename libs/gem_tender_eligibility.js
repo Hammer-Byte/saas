@@ -17,16 +17,25 @@ export function eligibilityLabel(choice) {
 export function eligibilityFlags(choice) {
     return {
         eligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE,
+        in_scope: choice === GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE,
         ineligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE,
         out_of_scope: choice === GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
         requires_review: choice === GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW,
     };
 }
 
+/** Eligible and In scope both allow stage / quote / docs / assistants. */
+export function isWorkableEligibilityChoice(choice) {
+    return (
+        choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE ||
+        choice === GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE
+    );
+}
+
 /** Patch fields for an eligibility choice (lock + clear stage on negative choices). */
 export function eligibilityPatch({ choice }) {
     const patch = { ...eligibilityFlags(choice) };
-    if (choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE) {
+    if (isWorkableEligibilityChoice(choice)) {
         // Leave stage unset until the user picks one from the dropdown.
         return patch;
     }
