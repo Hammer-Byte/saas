@@ -774,6 +774,10 @@
         const target = event.target?.getAttribute("data-bs-target") || "";
         if (target.includes("in-scope")) {
             activeScannerTab = "in-scope";
+        } else if (target.includes("ai-rules")) {
+            activeScannerTab = "ai-rules";
+        } else if (target.includes("vendors")) {
+            activeScannerTab = "vendors";
         } else if (target.includes("scope")) {
             activeScannerTab = "scope";
         } else if (target.includes("rules")) {

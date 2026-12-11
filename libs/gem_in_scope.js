@@ -34,21 +34,30 @@ export function prepareInScopePhrases(phrases = []) {
 }
 
 /**
- * First saved in scope phrase found in the PDF text, or null. The whole phrase must appear (all
- * its words, next to each other) as whole words, case-insensitive:
+ * Every saved in scope phrase found in the PDF text (catalog order). The whole phrase must appear
+ * (all its words, next to each other) as whole words, case-insensitive:
  * "website development" matches "Website\nDevelopment" but not "redevelopment of website".
  */
-export function findInScopePhrase(pdfText, phrases) {
+export function findAllInScopePhrases(pdfText, phrases) {
     const prepared = Array.isArray(phrases) && phrases.length && phrases[0]?.needle
         ? phrases
         : prepareInScopePhrases(phrases);
-    if (!prepared.length) return null;
+    if (!prepared.length) return [];
     const haystack = normalizePhraseText(pdfText);
-    if (!haystack) return null;
+    if (!haystack) return [];
     // Padding with spaces makes the check whole-word: " development " never matches "redevelopment".
     const padded = ` ${haystack} `;
-    const hit = prepared.find((item) => padded.includes(` ${item.needle} `));
-    return hit ? hit.phrase : null;
+    return prepared
+        .filter((item) => padded.includes(` ${item.needle} `))
+        .map((item) => item.phrase);
+}
+
+/**
+ * First saved in scope phrase found in the PDF text, or null.
+ */
+export function findInScopePhrase(pdfText, phrases) {
+    const hits = findAllInScopePhrases(pdfText, phrases);
+    return hits.length ? hits[0] : null;
 }
 
 export const NO_IN_SCOPE_PHRASE_REASON = "No in scope phrase was found in the tender document";

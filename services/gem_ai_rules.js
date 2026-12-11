@@ -6,7 +6,7 @@ import {
     updateGemAiRuleById,
 } from "../db/gem_ai_rules.js";
 import { executeSQLQuery } from "../libs/db.js";
-import { canManageGemAssistants } from "./gem_assistants.js";
+import { canManageGemVendors } from "./gem_vendors.js";
 import { getCurrentUser } from "./authentication.js";
 
 const MAX_BODY_CHARS = 100000;
@@ -21,10 +21,10 @@ async function requireManager({ cookie, set }) {
         set.status = 401;
         return { error: "Unauthorized", currentUser: null };
     }
-    if (!canManageGemAssistants(currentUser)) {
+    if (!canManageGemVendors(currentUser)) {
         set.status = 403;
         return {
-            error: "Only a super admin or users with manage GEM assistants authority can do this",
+            error: "Only a super admin or users with manage GEM vendors authority can do this",
             currentUser,
         };
     }

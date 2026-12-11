@@ -55,7 +55,7 @@ import gemTenders from "./apps/gem_tenders.js";
 import gemTenderComments from "./apps/gem_tender_comments.js";
 import gemTenderDocuments from "./apps/gem_tender_documents.js";
 import gemDocuments from "./apps/gem_documents.js";
-import gemAssistants from "./apps/gem_assistants.js";
+import gemVendors from "./apps/gem_vendors.js";
 import gemAiRules from "./apps/gem_ai_rules.js";
 import tasks from "./apps/tasks.js";
 import taskComments from "./apps/task_comments.js";
@@ -146,7 +146,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-tender-comments", gemTenderComments)
             .group("/gem-tender-documents", gemTenderDocuments)
             .group("/gem-documents", gemDocuments)
-            .group("/gem-assistants", gemAssistants)
+            .group("/gem-vendors", gemVendors)
             .group("/gem-ai-rules", gemAiRules)
             .group("/inquiries", inquiryAdmin)
             .group("/inquiry-notes", inquiryNotes)

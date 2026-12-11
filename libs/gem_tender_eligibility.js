@@ -24,7 +24,7 @@ export function eligibilityFlags(choice) {
     };
 }
 
-/** Eligible and In scope both allow stage / quote / docs / assistants. */
+/** Eligible and In scope both allow stage / quote / docs / vendors. */
 export function isWorkableEligibilityChoice(choice) {
     return (
         choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE ||

@@ -167,7 +167,7 @@ export default function (app) {
                 tender_category_id: t.Optional(
                     t.Union([t.Numeric({ minimum: 1 }), t.Null()]),
                 ),
-                assistant_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
+                vendor_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
                 locked: t.Optional(t.Boolean()),
             }),
             detail: {

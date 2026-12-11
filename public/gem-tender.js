@@ -16,15 +16,15 @@
     const lockButton = document.getElementById("gem-tender-lock-btn");
     const assigneeSelect = document.querySelector("select#gem-tender-assignee");
     const assignMeButton = document.getElementById("gem-tender-assign-me-btn");
-    const assistantsFilter = document.getElementById("gem-tender-assistants");
-    const assistantsMenu = document.getElementById("gem-tender-assistants-menu");
+    const vendorsFilter = document.getElementById("gem-tender-vendors");
+    const vendorsMenu = document.getElementById("gem-tender-vendors-menu");
     const quoteInput = document.getElementById("gem-tender-quote");
-    let assistantsCatalog = [];
+    let vendorsCatalog = [];
     try {
-        const catalogEl = document.getElementById("gem-assistants-catalog");
-        assistantsCatalog = catalogEl ? JSON.parse(catalogEl.textContent || "[]") : [];
+        const catalogEl = document.getElementById("gem-vendors-catalog");
+        vendorsCatalog = catalogEl ? JSON.parse(catalogEl.textContent || "[]") : [];
     } catch {
-        assistantsCatalog = [];
+        vendorsCatalog = [];
     }
     const quoteSaveButton = document.getElementById("gem-tender-quote-save-btn");
     const fileModalElement = document.getElementById("gem-tender-file-modal");
@@ -121,27 +121,27 @@
         }
     }
 
-    function selectedAssistantIds() {
-        if (!assistantsFilter) return [];
-        return [...assistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+    function selectedVendorIds() {
+        if (!vendorsFilter) return [];
+        return [...vendorsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
             .map((input) => String(input.value))
             .filter(Boolean)
             .sort();
     }
 
-    function selectedAssistantLabels() {
-        if (!assistantsFilter) return [];
-        return [...assistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+    function selectedVendorLabels() {
+        if (!vendorsFilter) return [];
+        return [...vendorsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
             .map((input) => input.dataset.label || input.value)
             .filter(Boolean);
     }
 
-    function updateAssistantsLabel() {
-        if (!assistantsFilter) return;
-        const labelEl = assistantsFilter.querySelector(".gem-multi-filter-label");
+    function updateVendorsLabel() {
+        if (!vendorsFilter) return;
+        const labelEl = vendorsFilter.querySelector(".gem-multi-filter-label");
         if (!labelEl) return;
-        const emptyLabel = assistantsFilter.dataset.emptyLabel || "Select assistants…";
-        const labels = selectedAssistantLabels();
+        const emptyLabel = vendorsFilter.dataset.emptyLabel || "Select vendors…";
+        const labels = selectedVendorLabels();
         if (!labels.length) {
             labelEl.textContent = emptyLabel;
             return;
@@ -153,55 +153,55 @@
         labelEl.textContent = `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
     }
 
-    function setSelectedAssistantIds(ids) {
+    function setSelectedVendorIds(ids) {
         const wanted = new Set((ids || []).map(String));
-        if (!assistantsFilter) return;
-        for (const input of assistantsFilter.querySelectorAll(".gem-multi-filter-option")) {
+        if (!vendorsFilter) return;
+        for (const input of vendorsFilter.querySelectorAll(".gem-multi-filter-option")) {
             input.checked = wanted.has(String(input.value));
         }
-        updateAssistantsLabel();
+        updateVendorsLabel();
     }
 
-    function renderAssistantOptions(categoryId, keepSelectedIds) {
-        if (!assistantsMenu) return;
+    function renderVendorOptions(categoryId, keepSelectedIds) {
+        if (!vendorsMenu) return;
         const categoryNum = Number(categoryId || 0);
-        const options = assistantsCatalog.filter(
-            (assistant) =>
+        const options = vendorsCatalog.filter(
+            (vendor) =>
                 categoryNum >= 1 &&
-                (assistant.category_ids || []).map(Number).includes(categoryNum),
+                (vendor.category_ids || []).map(Number).includes(categoryNum),
         );
         const keep = new Set((keepSelectedIds || []).map(String));
-        assistantsMenu.innerHTML = "";
+        vendorsMenu.innerHTML = "";
         if (!options.length) {
             const empty = document.createElement("div");
             empty.className = "small text-secondary px-1";
-            empty.id = "gem-tender-assistants-empty";
+            empty.id = "gem-tender-vendors-empty";
             empty.textContent = categoryNum >= 1
-                ? "No assistants for this category."
-                : "Set a category before choosing assistants.";
-            assistantsMenu.appendChild(empty);
-            updateAssistantsLabel();
+                ? "No vendors for this category."
+                : "Set a category before choosing vendors.";
+            vendorsMenu.appendChild(empty);
+            updateVendorsLabel();
             return;
         }
-        for (const assistant of options) {
+        for (const vendor of options) {
             const wrap = document.createElement("div");
             wrap.className = "form-check";
             const input = document.createElement("input");
             input.className = "form-check-input gem-multi-filter-option";
             input.type = "checkbox";
-            input.value = String(assistant.id);
-            input.id = `gem-tender-assistant-${assistant.id}`;
-            input.dataset.label = assistant.name || "";
-            input.checked = keep.has(String(assistant.id));
+            input.value = String(vendor.id);
+            input.id = `gem-tender-vendor-${vendor.id}`;
+            input.dataset.label = vendor.name || "";
+            input.checked = keep.has(String(vendor.id));
             const label = document.createElement("label");
             label.className = "form-check-label";
             label.htmlFor = input.id;
-            label.textContent = assistant.name || `Assistant #${assistant.id}`;
+            label.textContent = vendor.name || `Vendor #${vendor.id}`;
             wrap.appendChild(input);
             wrap.appendChild(label);
-            assistantsMenu.appendChild(wrap);
+            vendorsMenu.appendChild(wrap);
         }
-        updateAssistantsLabel();
+        updateVendorsLabel();
     }
 
     const baseline = {
@@ -210,7 +210,7 @@
         eligibility: detail.dataset.eligibility || "",
         priority: detail.dataset.priority || "p3",
         stage: detail.dataset.stage || "",
-        assistantIds: String(detail.dataset.assistantIds || "")
+        vendorIds: String(detail.dataset.vendorIds || "")
             .split(",")
             .map((value) => value.trim())
             .filter(Boolean)
@@ -224,11 +224,11 @@
             eligibility: eligibilityFieldset ? selectedEligibility() : baseline.eligibility,
             priority: prioritySelect ? prioritySelect.value : baseline.priority,
             stage: stageSelect ? stageSelect.value : baseline.stage,
-            assistantIds: assistantsFilter ? selectedAssistantIds() : baseline.assistantIds,
+            vendorIds: vendorsFilter ? selectedVendorIds() : baseline.vendorIds,
         };
     }
 
-    function assistantIdsEqual(a, b) {
+    function vendorIdsEqual(a, b) {
         const left = (a || []).map(String);
         const right = (b || []).map(String);
         if (left.length !== right.length) return false;
@@ -243,7 +243,7 @@
             draft.eligibility !== baseline.eligibility ||
             draft.priority !== baseline.priority ||
             draft.stage !== baseline.stage ||
-            !assistantIdsEqual(draft.assistantIds, baseline.assistantIds) ||
+            !vendorIdsEqual(draft.vendorIds, baseline.vendorIds) ||
             !!pendingEligibilityComment
         );
     }
@@ -269,8 +269,8 @@
         setEligibilityChecked(baseline.eligibility);
         if (prioritySelect) prioritySelect.value = baseline.priority;
         if (stageSelect) stageSelect.value = baseline.stage;
-        if (assistantsFilter) {
-            renderAssistantOptions(baseline.tenderCategoryId, baseline.assistantIds);
+        if (vendorsFilter) {
+            renderVendorOptions(baseline.tenderCategoryId, baseline.vendorIds);
         }
         pendingEligibilityComment = null;
         syncSaveBar();
@@ -304,11 +304,11 @@
             payload.stage = draft.stage;
         }
         if (
-            assistantsFilter &&
+            vendorsFilter &&
             nextEligible &&
-            !assistantIdsEqual(draft.assistantIds, baseline.assistantIds)
+            !vendorIdsEqual(draft.vendorIds, baseline.vendorIds)
         ) {
-            payload.assistant_ids = draft.assistantIds.map(Number).filter((id) => id >= 1);
+            payload.vendor_ids = draft.vendorIds.map(Number).filter((id) => id >= 1);
         }
         return payload;
     }
@@ -372,23 +372,23 @@
     });
 
     tenderCategorySelect?.addEventListener("change", () => {
-        if (assistantsFilter) {
-            const keep = selectedAssistantIds().filter((id) => {
-                const assistant = assistantsCatalog.find(
+        if (vendorsFilter) {
+            const keep = selectedVendorIds().filter((id) => {
+                const vendor = vendorsCatalog.find(
                     (row) => String(row.id) === String(id),
                 );
-                return (assistant?.category_ids || [])
+                return (vendor?.category_ids || [])
                     .map(Number)
                     .includes(Number(tenderCategorySelect.value || 0));
             });
-            renderAssistantOptions(tenderCategorySelect.value, keep);
+            renderVendorOptions(tenderCategorySelect.value, keep);
         }
         syncSaveBar();
     });
 
-    assistantsFilter?.addEventListener("change", (event) => {
+    vendorsFilter?.addEventListener("change", (event) => {
         if (event.target?.classList?.contains("gem-multi-filter-option")) {
-            updateAssistantsLabel();
+            updateVendorsLabel();
             syncSaveBar();
         }
     });
@@ -541,8 +541,8 @@
         event.returnValue = "";
     });
 
-    if (assistantsFilter) {
-        updateAssistantsLabel();
+    if (vendorsFilter) {
+        updateVendorsLabel();
     }
     syncSaveBar();
 

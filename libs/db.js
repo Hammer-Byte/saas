@@ -666,6 +666,8 @@ export async function generateDBTables() {
             ineligible BOOLEAN NOT NULL DEFAULT FALSE,
             out_of_scope BOOLEAN NOT NULL DEFAULT FALSE,
             in_scope_phrase VARCHAR(255) NULL,
+            in_scope_phrases_json TEXT NULL,
+            extracted_text MEDIUMTEXT NULL,
             location VARCHAR(512) NULL,
             priority VARCHAR(16) NOT NULL DEFAULT 'p3',
             requires_review TINYINT(1) NOT NULL DEFAULT 0,
@@ -784,42 +786,73 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
-        `CREATE TABLE IF NOT EXISTS GEM_ASSISTANTS (
+        // Assistants → Vendors (idempotent renames; ignore when already renamed / missing).
+        `RENAME TABLE GEM_ASSISTANTS TO GEM_VENDORS`,
+        `RENAME TABLE GEM_ASSISTANT_CATEGORIES TO GEM_VENDOR_CATEGORIES`,
+        `RENAME TABLE GEM_TENDER_ASSISTANTS TO GEM_TENDER_VENDORS`,
+        `ALTER TABLE GEM_VENDOR_CATEGORIES DROP FOREIGN KEY fk_gem_assistant_categories_assistant`,
+        `ALTER TABLE GEM_VENDOR_CATEGORIES DROP FOREIGN KEY fk_gem_assistant_categories_category`,
+        `ALTER TABLE GEM_TENDER_VENDORS DROP FOREIGN KEY fk_gem_tender_assistants_tender`,
+        `ALTER TABLE GEM_TENDER_VENDORS DROP FOREIGN KEY fk_gem_tender_assistants_assistant`,
+        `ALTER TABLE GEM_VENDOR_CATEGORIES CHANGE COLUMN assistant_id vendor_id INT NOT NULL`,
+        `ALTER TABLE GEM_TENDER_VENDORS CHANGE COLUMN assistant_id vendor_id INT NOT NULL`,
+        `CREATE TABLE IF NOT EXISTS GEM_VENDORS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )`,
-        `CREATE TABLE IF NOT EXISTS GEM_ASSISTANT_CATEGORIES (
-            assistant_id INT NOT NULL,
+        `CREATE TABLE IF NOT EXISTS GEM_VENDOR_CATEGORIES (
+            vendor_id INT NOT NULL,
             tender_category_id INT NOT NULL,
-            PRIMARY KEY (assistant_id, tender_category_id),
-            CONSTRAINT fk_gem_assistant_categories_assistant
-                FOREIGN KEY (assistant_id)
-                REFERENCES GEM_ASSISTANTS(id)
+            PRIMARY KEY (vendor_id, tender_category_id),
+            CONSTRAINT fk_gem_vendor_categories_vendor
+                FOREIGN KEY (vendor_id)
+                REFERENCES GEM_VENDORS(id)
                 ON DELETE CASCADE
                 ON UPDATE CASCADE,
-            CONSTRAINT fk_gem_assistant_categories_category
+            CONSTRAINT fk_gem_vendor_categories_category
                 FOREIGN KEY (tender_category_id)
                 REFERENCES GEM_TENDER_CATEGORIES(id)
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
-        `CREATE TABLE IF NOT EXISTS GEM_TENDER_ASSISTANTS (
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_VENDORS (
             gem_tender_id INT NOT NULL,
-            assistant_id INT NOT NULL,
-            PRIMARY KEY (gem_tender_id, assistant_id),
-            CONSTRAINT fk_gem_tender_assistants_tender
+            vendor_id INT NOT NULL,
+            PRIMARY KEY (gem_tender_id, vendor_id),
+            CONSTRAINT fk_gem_tender_vendors_tender
                 FOREIGN KEY (gem_tender_id)
                 REFERENCES GEM_TENDERS(id)
                 ON DELETE CASCADE
                 ON UPDATE CASCADE,
-            CONSTRAINT fk_gem_tender_assistants_assistant
-                FOREIGN KEY (assistant_id)
-                REFERENCES GEM_ASSISTANTS(id)
+            CONSTRAINT fk_gem_tender_vendors_vendor
+                FOREIGN KEY (vendor_id)
+                REFERENCES GEM_VENDORS(id)
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        // Re-attach FKs after rename path dropped the old assistant_* constraint names.
+        `ALTER TABLE GEM_VENDOR_CATEGORIES
+            ADD CONSTRAINT fk_gem_vendor_categories_vendor
+            FOREIGN KEY (vendor_id) REFERENCES GEM_VENDORS(id)
+            ON DELETE CASCADE ON UPDATE CASCADE`,
+        `ALTER TABLE GEM_VENDOR_CATEGORIES
+            ADD CONSTRAINT fk_gem_vendor_categories_category
+            FOREIGN KEY (tender_category_id) REFERENCES GEM_TENDER_CATEGORIES(id)
+            ON DELETE CASCADE ON UPDATE CASCADE`,
+        `ALTER TABLE GEM_TENDER_VENDORS
+            ADD CONSTRAINT fk_gem_tender_vendors_tender
+            FOREIGN KEY (gem_tender_id) REFERENCES GEM_TENDERS(id)
+            ON DELETE CASCADE ON UPDATE CASCADE`,
+        `ALTER TABLE GEM_TENDER_VENDORS
+            ADD CONSTRAINT fk_gem_tender_vendors_vendor
+            FOREIGN KEY (vendor_id) REFERENCES GEM_VENDORS(id)
+            ON DELETE CASCADE ON UPDATE CASCADE`,
+        `UPDATE AUTHORITIES
+            SET title = 'MANAGE_GEM_VENDORS',
+                description = 'Manage GEM vendors catalog and assign vendors on eligible tenders'
+            WHERE title = 'MANAGE_GEM_ASSISTANTS'`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,
             scope_text TEXT NOT NULL,
@@ -1559,6 +1592,8 @@ export async function generateDBTables() {
         )`,
         // Existing DBs: CREATE TABLE IF NOT EXISTS will not add new columns.
         `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope BOOLEAN NOT NULL DEFAULT FALSE AFTER eligible`,
+        `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope_phrases_json TEXT NULL AFTER in_scope_phrase`,
+        `ALTER TABLE GEM_TENDERS ADD COLUMN extracted_text MEDIUMTEXT NULL AFTER in_scope_phrases_json`,
     ];
 
     for (const table of requiredTables) {

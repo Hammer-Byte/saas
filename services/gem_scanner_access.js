@@ -16,6 +16,9 @@ export const GEM_SCANNER_FEATURES = {
     IN_SCOPE_PHRASES: AUTHORITIES.USE_GEM_SCANNER_IN_SCOPE_PHRASES,
     SCOPE: AUTHORITIES.USE_GEM_SCANNER_SCOPE,
     ELIGIBILITY_RULES: AUTHORITIES.USE_GEM_SCANNER_ELIGIBILITY_RULES,
+    /** Vendors + AI Rules tabs share MANAGE_GEM_VENDORS (with page authority). */
+    VENDORS: AUTHORITIES.MANAGE_GEM_VENDORS,
+    AI_RULES: AUTHORITIES.MANAGE_GEM_VENDORS,
 };
 
 /** True when the user has the Scanner page authority and every listed feature authority. */
@@ -42,6 +45,8 @@ export function gemScannerPageAccess(session) {
         inScope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.IN_SCOPE_PHRASES),
         scope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.SCOPE),
         eligibilityRules: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.ELIGIBILITY_RULES),
+        vendors: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.VENDORS),
+        aiRules: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.AI_RULES),
     };
     return {
         ...tabs,

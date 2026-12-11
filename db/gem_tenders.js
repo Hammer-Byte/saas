@@ -29,6 +29,8 @@ export async function createGemTender({
     document = null,
     document_media_id = null,
     in_scope_phrase = null,
+    in_scope_phrases_json = null,
+    extracted_text = null,
     location = null,
     start_date_time = null,
     end_date_time = null,
@@ -60,6 +62,16 @@ export async function createGemTender({
             ? Number(document_media_id)
             : null;
     const inScopePhrase = in_scope_phrase ? String(in_scope_phrase).slice(0, 255) : null;
+    const phrasesJson =
+        in_scope_phrases_json == null
+            ? null
+            : typeof in_scope_phrases_json === "string"
+              ? in_scope_phrases_json
+              : JSON.stringify(in_scope_phrases_json);
+    const extractedText =
+        extracted_text == null || !String(extracted_text).trim()
+            ? null
+            : String(extracted_text);
     const locationValue = location ? String(location).trim().slice(0, 512) || null : null;
 
     return await executeSQLQuery(
@@ -78,6 +90,8 @@ export async function createGemTender({
                     document,
                     document_media_id: documentMediaId,
                     in_scope_phrase: inScopePhrase,
+                    in_scope_phrases_json: phrasesJson,
+                    extracted_text: extractedText,
                     location: locationValue,
                     start_date_time: toDbDateTime(start_date_time),
                     end_date_time: toDbDateTime(end_date_time),
@@ -104,6 +118,8 @@ export async function createGemTender({
                 "document",
                 "document_media_id",
                 "in_scope_phrase",
+                "in_scope_phrases_json",
+                "extracted_text",
                 "location",
                 "start_date_time",
                 "end_date_time",
@@ -136,6 +152,7 @@ export async function updateGemTenderScanDetailsById({
     id,
     document = null,
     document_media_id = null,
+    extracted_text = null,
     location = null,
     start_date_time = null,
     end_date_time = null,
@@ -166,6 +183,10 @@ export async function updateGemTenderScanDetailsById({
         document_media_id != null && Number(document_media_id) >= 1
             ? Number(document_media_id)
             : null;
+    const extractedTextValue =
+        extracted_text == null || !String(extracted_text).trim()
+            ? null
+            : String(extracted_text);
 
     await executeSQLQuery(
         (sql) => sql`
@@ -173,6 +194,7 @@ export async function updateGemTenderScanDetailsById({
             SET
                 document = ${document},
                 document_media_id = ${documentMediaId},
+                extracted_text = ${extractedTextValue},
                 location = ${location ? String(location).trim().slice(0, 512) || null : null},
                 start_date_time = ${toDbDateTime(start_date_time)},
                 end_date_time = ${toDbDateTime(end_date_time)},

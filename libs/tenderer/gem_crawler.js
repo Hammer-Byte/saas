@@ -4,7 +4,7 @@ import { logger } from "@hammerbyte/utils";
 import { toDbDateTime } from "../date.js";
 import {
     NO_IN_SCOPE_PHRASE_REASON,
-    findInScopePhrase,
+    findAllInScopePhrases,
     markTenderOutOfScopeFromScan,
 } from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
@@ -1437,16 +1437,26 @@ export const processTender = async ({
             // marked out of scope on behalf of whoever started the scan. Nothing is checked when the
             // PDF text is empty (extraction failed). A failure after the insert never undoes it.
             const scopeChecked = !!scanUserId && !!String(pdfText || "").trim();
-            const phrase = scopeChecked ? findInScopePhrase(pdfText, inScopePhrases) : null;
+            const matchedPhrases = scopeChecked
+                ? findAllInScopePhrases(pdfText, inScopePhrases)
+                : [];
+            const phrase = matchedPhrases.length ? matchedPhrases[0] : null;
+            const extractedText = String(pdfText || "").trim() || null;
 
             const tenderRowId = await createGemTender({
+                ...gemTenderDetails,
                 category_group_id: resolvedCategoryGroupId,
                 tender_category_id: resolvedTenderCategoryId,
                 tender_id,
                 document,
                 document_media_id,
                 in_scope_phrase: phrase,
-                ...gemTenderDetails,
+                in_scope_phrases_json: matchedPhrases.length
+                    ? JSON.stringify(matchedPhrases)
+                    : scopeChecked
+                      ? "[]"
+                      : null,
+                extracted_text: extractedText,
             });
 
             if (!tenderRowId) {
@@ -1486,10 +1496,14 @@ export const processTender = async ({
             gemTenderDetails,
             existingTender,
         });
+        const extractedText = String(pdfText || "").trim() || null;
+        const extractedChanged =
+            extractedText != null &&
+            String(existingTender?.extracted_text || "").trim() !== extractedText;
 
         const detailsChanged = scanDetailsDiffer(existingTender, nextDetails);
         const mediaChanged = !sameCachedMediaState(existingTender, nextDetails);
-        if (!detailsChanged && !mediaChanged) {
+        if (!detailsChanged && !mediaChanged && !extractedChanged) {
             logger.info(`Tender unchanged, skipping update: ${tender_id}`);
             return false;
         }
@@ -1497,6 +1511,7 @@ export const processTender = async ({
         await updateGemTenderScanDetailsById({
             id: existingTender.id,
             ...nextDetails,
+            extracted_text: extractedText ?? existingTender?.extracted_text ?? null,
         });
         logger.info(`Updated tender scan details: ${tender_id}`);
         return true;

@@ -98,15 +98,15 @@ import {
     canManageGemDocuments,
     canUseGemSection,
 } from "../services/gem_documents.js";
-import { canManageGemAssistants } from "../services/gem_assistants.js";
+import { canManageGemVendors } from "../services/gem_vendors.js";
 import {
-    attachAssistantsToCategories,
-    attachCategoriesToAssistants,
-    getAllGemAssistants,
-    getGemAssistantsByTenderCategoryId,
-    getGemTenderAssistantsByTenderId,
-    getGemTenderAssistantsByTenderIds,
-} from "../db/gem_assistants.js";
+    attachVendorsToCategories,
+    attachCategoriesToVendors,
+    getAllGemVendors,
+    getGemVendorsByTenderCategoryId,
+    getGemTenderVendorsByTenderId,
+    getGemTenderVendorsByTenderIds,
+} from "../db/gem_vendors.js";
 import { getAllGemAiRules } from "../db/gem_ai_rules.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
@@ -1585,29 +1585,7 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
-            .get("/app/gem-assistants", async ({ render, session, redirect }) => {
-                const currentUser = {
-                    id: session?.id,
-                    super_admin: !!session?.super_admin,
-                    authorities: session?.authorities ?? [],
-                };
-                if (!canManageGemAssistants(currentUser)) {
-                    return redirect("/app/gem-tenders");
-                }
-                return render(
-                    "gem-assistants",
-                    appPage(session, {
-                        title: "Assistants — GEM Tenders — HammerByte",
-                        assistants: await attachCategoriesToAssistants(
-                            await getAllGemAssistants(),
-                        ),
-                        tenderCategories: await attachAssistantsToCategories(
-                            await getAllGemTenderCategories(),
-                        ),
-                        aiRules: await getAllGemAiRules(),
-                    }),
-                );
-            })
+            .get("/app/gem-assistants", ({ redirect }) => redirect("/app/gem-categories"))
             .get("/app/gem-categories", async ({ render, session, redirect }) => {
                 if (
                     !canUseGemCategories(session?.authorities, {
@@ -1619,7 +1597,17 @@ export const uiRoutes = new Elysia()
                 // Each tab (and the Scan button) has its own authority; only load what is shown.
                 const scannerAccess = gemScannerPageAccess(session);
                 const needsTenderCategories =
-                    scannerAccess.direct || scannerAccess.advance || scannerAccess.categories;
+                    scannerAccess.direct ||
+                    scannerAccess.advance ||
+                    scannerAccess.categories ||
+                    scannerAccess.vendors;
+                let tenderCategories = [];
+                if (needsTenderCategories) {
+                    tenderCategories = await getAllGemTenderCategories();
+                    if (scannerAccess.vendors) {
+                        tenderCategories = await attachVendorsToCategories(tenderCategories);
+                    }
+                }
                 return render(
                     "gem-categories",
                     appPage(session, {
@@ -1628,12 +1616,14 @@ export const uiRoutes = new Elysia()
                         groups: scannerAccess.advance ? await getAllGemCategoryGroups() : [],
                         categories: scannerAccess.advance ? await getAllGemCategories() : [],
                         scanKeywords: scannerAccess.direct ? await getAllGemScanKeywords() : [],
-                        tenderCategories: needsTenderCategories
-                            ? await getAllGemTenderCategories()
-                            : [],
+                        tenderCategories,
                         inScopePhrases: scannerAccess.inScope
                             ? (await getAllGemInScopePhrases()) ?? []
                             : [],
+                        vendors: scannerAccess.vendors
+                            ? await attachCategoriesToVendors(await getAllGemVendors())
+                            : [],
+                        aiRules: scannerAccess.aiRules ? await getAllGemAiRules() : [],
                     }),
                 );
             })
@@ -1714,20 +1704,20 @@ export const uiRoutes = new Elysia()
                     from: rangeFrom,
                     to: rangeTo,
                 });
-                const assistantLinks = await getGemTenderAssistantsByTenderIds({
+                const vendorLinks = await getGemTenderVendorsByTenderIds({
                     tender_ids: tenders.map((row) => Number(row.id)).filter((id) => id >= 1),
                 });
-                const assistantsByTender = new Map();
-                for (const link of assistantLinks) {
+                const vendorsByTender = new Map();
+                for (const link of vendorLinks) {
                     const tenderId = Number(link.gem_tender_id);
-                    if (!assistantsByTender.has(tenderId)) {
-                        assistantsByTender.set(tenderId, []);
+                    if (!vendorsByTender.has(tenderId)) {
+                        vendorsByTender.set(tenderId, []);
                     }
-                    assistantsByTender.get(tenderId).push(Number(link.assistant_id));
+                    vendorsByTender.get(tenderId).push(Number(link.vendor_id));
                 }
                 for (const tender of tenders) {
-                    tender.assistant_ids = (
-                        assistantsByTender.get(Number(tender.id)) || []
+                    tender.vendor_ids = (
+                        vendorsByTender.get(Number(tender.id)) || []
                     ).filter((id) => id >= 1);
                 }
 
@@ -1738,7 +1728,7 @@ export const uiRoutes = new Elysia()
                     userId: session?.id,
                     tenderCategories: await getAllGemTenderCategories(),
                     users: await getAllUsers(),
-                    assistants: await getAllGemAssistants(),
+                    vendors: await getAllGemVendors(),
                     tenders,
                     GEM_TENDER_STAGE_LABELS,
                     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
@@ -1806,17 +1796,17 @@ export const uiRoutes = new Elysia()
                         super_admin: !!session?.super_admin,
                         authorities: session?.authorities ?? [],
                     };
-                    const canManageAssistants = canManageGemAssistants(currentUser);
-                    const tenderAssistants = await getGemTenderAssistantsByTenderId({
+                    const canManageVendors = canManageGemVendors(currentUser);
+                    const tenderVendors = await getGemTenderVendorsByTenderId({
                         gem_tender_id: tender.id,
                     });
-                    const categoryAssistants = tender.tender_category_id
-                        ? await getGemAssistantsByTenderCategoryId({
+                    const categoryVendors = tender.tender_category_id
+                        ? await getGemVendorsByTenderCategoryId({
                               tender_category_id: tender.tender_category_id,
                           })
                         : [];
-                    const allAssistants = await attachCategoriesToAssistants(
-                        await getAllGemAssistants(),
+                    const allVendors = await attachCategoriesToVendors(
+                        await getAllGemVendors(),
                     );
 
                     return render("gem-tender", appPage(session, {
@@ -1835,10 +1825,10 @@ export const uiRoutes = new Elysia()
                             gem_tender_id: tender.id,
                         }),
                         canManageDocuments,
-                        canManageAssistants,
-                        tenderAssistants,
-                        categoryAssistants,
-                        allAssistants,
+                        canManageVendors,
+                        tenderVendors,
+                        categoryVendors,
+                        allVendors,
                         relockMessage: relockStateOf(tender)?.lock_message || "",
                         GEM_TENDER_STAGE_LABELS,
                         GEM_TENDER_PIPELINE_STAGES,

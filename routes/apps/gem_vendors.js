@@ -1,56 +1,56 @@
 import { t } from "elysia";
 import {
-    addGemAssistant,
-    deleteGemAssistant,
-    getGemAssistant,
-    listGemAssistants,
-    setCategoryAssistants,
-    updateGemAssistant,
-} from "../../services/gem_assistants.js";
+    addGemVendor,
+    deleteGemVendor,
+    getGemVendor,
+    listGemVendors,
+    setCategoryVendors,
+    updateGemVendor,
+} from "../../services/gem_vendors.js";
 
 export default function (app) {
     return app
-        .get("/", listGemAssistants, {
+        .get("/", listGemVendors, {
             query: t.Object({
                 tender_category_id: t.Optional(t.Numeric({ minimum: 1 })),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "List GEM assistants",
+                tags: ["GEM Vendors"],
+                summary: "List GEM vendors",
             },
         })
-        .patch("/by-category/:tenderCategoryId", setCategoryAssistants, {
+        .patch("/by-category/:tenderCategoryId", setCategoryVendors, {
             params: t.Object({
                 tenderCategoryId: t.Numeric({ minimum: 1 }),
             }),
             body: t.Object({
-                assistant_ids: t.Array(t.Numeric({ minimum: 1 })),
+                vendor_ids: t.Array(t.Numeric({ minimum: 1 })),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "Replace assistants mapped to a tender category",
+                tags: ["GEM Vendors"],
+                summary: "Replace vendors mapped to a tender category",
             },
         })
-        .get("/:id", getGemAssistant, {
+        .get("/:id", getGemVendor, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "Get a GEM assistant",
+                tags: ["GEM Vendors"],
+                summary: "Get a GEM vendor",
             },
         })
-        .post("/", addGemAssistant, {
+        .post("/", addGemVendor, {
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
                 tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "Create a GEM assistant",
+                tags: ["GEM Vendors"],
+                summary: "Create a GEM vendor",
             },
         })
-        .patch("/:id", updateGemAssistant, {
+        .patch("/:id", updateGemVendor, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
             }),
@@ -59,17 +59,17 @@ export default function (app) {
                 tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "Update a GEM assistant",
+                tags: ["GEM Vendors"],
+                summary: "Update a GEM vendor",
             },
         })
-        .delete("/:id", deleteGemAssistant, {
+        .delete("/:id", deleteGemVendor, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
             }),
             detail: {
-                tags: ["GEM Assistants"],
-                summary: "Delete a GEM assistant",
+                tags: ["GEM Vendors"],
+                summary: "Delete a GEM vendor",
             },
         });
 }

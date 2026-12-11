@@ -26,12 +26,12 @@ import {
     getGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import {
-    getGemAssistantIdsMappedToCategory,
-    getGemTenderAssistantsByTenderId,
-    getGemTenderAssistantsByTenderIds,
-    pruneGemTenderAssistantsNotInCategory,
-    replaceGemTenderAssistants,
-} from "../db/gem_assistants.js";
+    getGemVendorIdsMappedToCategory,
+    getGemTenderVendorsByTenderId,
+    getGemTenderVendorsByTenderIds,
+    pruneGemTenderVendorsNotInCategory,
+    replaceGemTenderVendors,
+} from "../db/gem_vendors.js";
 import { getUserById } from "../db/users.js";
 import { hasAuthority } from "../libs/app_page.js";
 import {
@@ -47,7 +47,7 @@ import {
     isWorkableEligibilityChoice,
 } from "../libs/gem_tender_eligibility.js";
 import { getCurrentUser } from "./authentication.js";
-import { canManageGemAssistants } from "./gem_assistants.js";
+import { canManageGemVendors } from "./gem_vendors.js";
 
 /** Super admin or users with the GEM Tenders page authority. */
 export function canUseGemTenders(currentUser) {
@@ -73,12 +73,12 @@ async function requireGemTendersUser({ cookie, set }) {
     return { error: null, currentUser };
 }
 
-async function attachAssistantIdsToTenders(tenders) {
+async function attachVendorIdsToTenders(tenders) {
     const list = Array.from(tenders || []);
     if (!list.length) {
         return list;
     }
-    const links = await getGemTenderAssistantsByTenderIds({
+    const links = await getGemTenderVendorsByTenderIds({
         tender_ids: list.map((row) => Number(row.id)).filter((id) => id >= 1),
     });
     const byTender = new Map();
@@ -87,10 +87,10 @@ async function attachAssistantIdsToTenders(tenders) {
         if (!byTender.has(tenderId)) {
             byTender.set(tenderId, []);
         }
-        byTender.get(tenderId).push(Number(link.assistant_id));
+        byTender.get(tenderId).push(Number(link.vendor_id));
     }
     for (const tender of list) {
-        tender.assistant_ids = (byTender.get(Number(tender.id)) || []).filter(
+        tender.vendor_ids = (byTender.get(Number(tender.id)) || []).filter(
             (id) => id >= 1,
         );
     }
@@ -323,7 +323,7 @@ export async function listGemTenders({ query, cookie, set }) {
         return { error: "Valid from and to dates are required (YYYY-MM-DD)" };
     }
 
-    const tenders = await attachAssistantIdsToTenders(
+    const tenders = await attachVendorIdsToTenders(
         await getAllGemTenders({ from, to }),
     );
     set.status = 200;
@@ -336,7 +336,7 @@ export async function searchGemTenderList({ query, cookie, set }) {
         return { error: auth.error };
     }
 
-    const tenders = await attachAssistantIdsToTenders(
+    const tenders = await attachVendorIdsToTenders(
         await searchGemTenders({ search: query?.q }),
     );
     set.status = 200;
@@ -424,7 +424,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
 
     const assigneeProvided =
         body?.assign_to_me === true || bodyHasField(body, "assignee_user_id");
-    const assistantsProvided = bodyHasField(body, "assistant_ids");
+    const vendorsProvided = bodyHasField(body, "vendor_ids");
     const touchingWork =
         bodyHasField(body, "category_group_id") ||
         bodyHasField(body, "tender_category_id") ||
@@ -434,7 +434,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
         bodyHasField(body, "quote") ||
         bodyHasField(body, "priority");
 
-    if (previousLocked && (assigneeProvided || touchingWork || assistantsProvided)) {
+    if (previousLocked && (assigneeProvided || touchingWork || vendorsProvided)) {
         set.status = 403;
         return { error: "Unlock this tender before making changes" };
     }
@@ -716,42 +716,42 @@ export async function updateGemTender({ params, body, cookie, set }) {
         patch.assignee_user_id = nextAssigneeUserId;
     }
 
-    // ---- Assistants (validate before patch; write after) ----
-    let nextAssistantIds = null;
-    let previousAssistantLinks = [];
-    if (assistantsProvided) {
-        if (!canManageGemAssistants(currentUser)) {
+    // ---- Vendors (validate before patch; write after) ----
+    let nextVendorIds = null;
+    let previousVendorLinks = [];
+    if (vendorsProvided) {
+        if (!canManageGemVendors(currentUser)) {
             set.status = 403;
             return {
-                error: "Only a super admin or users with manage GEM assistants authority can set assistants",
+                error: "Only a super admin or users with manage GEM vendors authority can set vendors",
             };
         }
         if (!nextEligible) {
             set.status = 400;
-            return { error: "Assistants can only be set when the tender is eligible" };
+            return { error: "Vendors can only be set when the tender is eligible" };
         }
         if (!(nextTenderCategoryId >= 1)) {
             set.status = 400;
-            return { error: "Set a category before choosing assistants" };
+            return { error: "Set a category before choosing vendors" };
         }
 
-        nextAssistantIds = Array.isArray(body.assistant_ids)
-            ? [...new Set(body.assistant_ids.map(Number).filter((id) => id >= 1))]
+        nextVendorIds = Array.isArray(body.vendor_ids)
+            ? [...new Set(body.vendor_ids.map(Number).filter((id) => id >= 1))]
             : [];
-        if (nextAssistantIds.length) {
-            const allowedIds = await getGemAssistantIdsMappedToCategory({
-                assistant_ids: nextAssistantIds,
+        if (nextVendorIds.length) {
+            const allowedIds = await getGemVendorIdsMappedToCategory({
+                vendor_ids: nextVendorIds,
                 tender_category_id: nextTenderCategoryId,
             });
             const allowedSet = new Set(allowedIds);
-            if (nextAssistantIds.some((id) => !allowedSet.has(id))) {
+            if (nextVendorIds.some((id) => !allowedSet.has(id))) {
                 set.status = 400;
                 return {
-                    error: "One or more assistants are not mapped to this tender category",
+                    error: "One or more vendors are not mapped to this tender category",
                 };
             }
         }
-        previousAssistantLinks = await getGemTenderAssistantsByTenderId({
+        previousVendorLinks = await getGemTenderVendorsByTenderId({
             gem_tender_id: gemTender.id,
         });
     }
@@ -765,38 +765,38 @@ export async function updateGemTender({ params, body, cookie, set }) {
         }
     }
 
-    if (assistantsProvided) {
-        const previousIds = previousAssistantLinks
-            .map((row) => Number(row.assistant_id))
+    if (vendorsProvided) {
+        const previousIds = previousVendorLinks
+            .map((row) => Number(row.vendor_id))
             .filter((id) => id >= 1)
             .sort((a, b) => a - b);
-        const sortedNext = [...nextAssistantIds].sort((a, b) => a - b);
-        const assistantsChanging =
+        const sortedNext = [...nextVendorIds].sort((a, b) => a - b);
+        const vendorsChanging =
             previousIds.length !== sortedNext.length ||
             previousIds.some((id, index) => id !== sortedNext[index]);
 
-        if (assistantsChanging) {
-            await replaceGemTenderAssistants({
+        if (vendorsChanging) {
+            await replaceGemTenderVendors({
                 gem_tender_id: gemTender.id,
-                assistant_ids: nextAssistantIds,
+                vendor_ids: nextVendorIds,
             });
-            const previousNames = previousAssistantLinks
-                .map((row) => row.assistant_name)
+            const previousNames = previousVendorLinks
+                .map((row) => row.vendor_name)
                 .filter(Boolean)
                 .join(", ");
-            const nextLinks = await getGemTenderAssistantsByTenderId({
+            const nextLinks = await getGemTenderVendorsByTenderId({
                 gem_tender_id: gemTender.id,
             });
             const nextNames = nextLinks
-                .map((row) => row.assistant_name)
+                .map((row) => row.vendor_name)
                 .filter(Boolean)
                 .join(", ");
             activities.push(
-                `Changed assistants from ${previousNames || "None"} to ${nextNames || "None"}`,
+                `Changed vendors from ${previousNames || "None"} to ${nextNames || "None"}`,
             );
         }
     } else if (tenderCategoryChanging) {
-        await pruneGemTenderAssistantsNotInCategory({
+        await pruneGemTenderVendorsNotInCategory({
             gem_tender_id: gemTender.id,
             tender_category_id: nextTenderCategoryId,
         });

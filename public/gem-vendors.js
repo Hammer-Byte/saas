@@ -1,47 +1,47 @@
 (() => {
-    const pageAlert = document.getElementById("gem-assistants-alert");
+    const pageAlert = document.getElementById("gem-vendors-alert") || document.getElementById("gem-ai-rules-alert") || document.getElementById("gem-scanner-alert");
 
-    // --- Assistant name CRUD ---
-    const assistantForm = document.getElementById("assistant-form");
-    const assistantFormAlert = document.getElementById("assistant-form-alert");
-    const assistantModalElement = document.getElementById("assistant-modal");
-    const assistantModalLabel = document.getElementById("assistant-modal-label");
-    const assistantSubmitButton = document.getElementById("assistant-submit-btn");
-    const openAddAssistantButton = document.getElementById("open-add-assistant-btn");
-    const assistantsTbody = document.getElementById("assistants-tbody");
-    const assistantIdInput = assistantForm?.elements.namedItem("id");
-    const assistantNameInput = assistantForm?.elements.namedItem("name");
+    // --- Vendor name CRUD ---
+    const vendorForm = document.getElementById("vendor-form");
+    const vendorFormAlert = document.getElementById("vendor-form-alert");
+    const vendorModalElement = document.getElementById("vendor-modal");
+    const vendorModalLabel = document.getElementById("vendor-modal-label");
+    const vendorSubmitButton = document.getElementById("vendor-submit-btn");
+    const openAddVendorButton = document.getElementById("open-add-vendor-btn");
+    const vendorsTbody = document.getElementById("vendors-tbody");
+    const vendorIdInput = vendorForm?.elements.namedItem("id");
+    const vendorNameInput = vendorForm?.elements.namedItem("name");
 
-    function openAddAssistantModal() {
-        assistantForm?.reset();
-        if (assistantIdInput) assistantIdInput.value = "";
-        hideAlert(assistantFormAlert);
-        if (assistantModalLabel) assistantModalLabel.textContent = "Add assistant";
+    function openAddVendorModal() {
+        vendorForm?.reset();
+        if (vendorIdInput) vendorIdInput.value = "";
+        hideAlert(vendorFormAlert);
+        if (vendorModalLabel) vendorModalLabel.textContent = "Add vendor";
     }
 
-    function openEditAssistantModal(row) {
-        hideAlert(assistantFormAlert);
-        if (assistantModalLabel) assistantModalLabel.textContent = "Edit assistant";
-        if (assistantIdInput) assistantIdInput.value = row.dataset.id || "";
-        if (assistantNameInput) assistantNameInput.value = row.dataset.name || "";
+    function openEditVendorModal(row) {
+        hideAlert(vendorFormAlert);
+        if (vendorModalLabel) vendorModalLabel.textContent = "Edit vendor";
+        if (vendorIdInput) vendorIdInput.value = row.dataset.id || "";
+        if (vendorNameInput) vendorNameInput.value = row.dataset.name || "";
     }
 
-    openAddAssistantButton?.addEventListener("click", openAddAssistantModal);
+    openAddVendorButton?.addEventListener("click", openAddVendorModal);
 
-    assistantsTbody?.addEventListener("click", async (event) => {
+    vendorsTbody?.addEventListener("click", async (event) => {
         const row = event.target.closest("tr[data-id]");
         if (!row) return;
 
-        if (event.target.closest(".assistant-edit-btn")) {
-            openEditAssistantModal(row);
-            window.bootstrap?.Modal?.getOrCreateInstance(assistantModalElement)?.show();
+        if (event.target.closest(".vendor-edit-btn")) {
+            openEditVendorModal(row);
+            window.bootstrap?.Modal?.getOrCreateInstance(vendorModalElement)?.show();
             return;
         }
 
-        if (event.target.closest(".assistant-delete-btn")) {
+        if (event.target.closest(".vendor-delete-btn")) {
             const confirmed = await window.showConfirm({
-                title: "Delete assistant?",
-                description: "This removes the assistant from the catalog and from any tenders.",
+                title: "Delete vendor?",
+                description: "This removes the vendor from the catalog and from any tenders.",
                 choices: [
                     { label: "Cancel", variant: "secondary", value: false },
                     { label: "Delete", variant: "danger", value: true },
@@ -49,37 +49,37 @@
             });
             if (!confirmed) return;
             try {
-                const response = await fetch(`/api/gem-assistants/${row.dataset.id}`, {
+                const response = await fetch(`/api/gem-vendors/${row.dataset.id}`, {
                     method: "DELETE",
                     credentials: "same-origin",
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    showAlert(pageAlert, data.error || "Failed to delete assistant.", "danger");
+                    showAlert(pageAlert, data.error || "Failed to delete vendor.", "danger");
                     return;
                 }
                 window.location.reload();
             } catch (error) {
                 console.error(error);
-                showAlert(pageAlert, "Failed to delete assistant.", "danger");
+                showAlert(pageAlert, "Failed to delete vendor.", "danger");
             }
         }
     });
 
-    assistantForm?.addEventListener("submit", async (event) => {
+    vendorForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
-        hideAlert(assistantFormAlert);
-        const assistantId = Number(assistantIdInput?.value || 0);
-        const name = String(assistantNameInput?.value || "").trim();
-        const isEdit = Number.isInteger(assistantId) && assistantId > 0;
+        hideAlert(vendorFormAlert);
+        const vendorId = Number(vendorIdInput?.value || 0);
+        const name = String(vendorNameInput?.value || "").trim();
+        const isEdit = Number.isInteger(vendorId) && vendorId > 0;
         if (!name) {
-            showAlert(assistantFormAlert, "Name is required.", "danger");
+            showAlert(vendorFormAlert, "Name is required.", "danger");
             return;
         }
-        if (assistantSubmitButton) assistantSubmitButton.disabled = true;
+        if (vendorSubmitButton) vendorSubmitButton.disabled = true;
         try {
             const response = await fetch(
-                isEdit ? `/api/gem-assistants/${assistantId}` : "/api/gem-assistants",
+                isEdit ? `/api/gem-vendors/${vendorId}` : "/api/gem-vendors",
                 {
                     method: isEdit ? "PATCH" : "POST",
                     credentials: "same-origin",
@@ -89,49 +89,49 @@
             );
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                showAlert(assistantFormAlert, data.error || "Failed to save assistant.", "danger");
+                showAlert(vendorFormAlert, data.error || "Failed to save vendor.", "danger");
                 return;
             }
             window.location.reload();
         } catch (error) {
             console.error(error);
-            showAlert(assistantFormAlert, "Failed to save assistant.", "danger");
+            showAlert(vendorFormAlert, "Failed to save vendor.", "danger");
         } finally {
-            if (assistantSubmitButton) assistantSubmitButton.disabled = false;
+            if (vendorSubmitButton) vendorSubmitButton.disabled = false;
         }
     });
 
-    // --- Category → assistants ---
-    const categoryTbody = document.getElementById("category-assistants-tbody");
-    const categoryModalElement = document.getElementById("category-assistants-modal");
-    const categoryModalLabel = document.getElementById("category-assistants-modal-label");
-    const categoryForm = document.getElementById("category-assistants-form");
-    const categoryFormAlert = document.getElementById("category-assistants-form-alert");
+    // --- Category → vendors ---
+    const categoryTbody = document.getElementById("category-vendors-tbody");
+    const categoryModalElement = document.getElementById("category-vendors-modal");
+    const categoryModalLabel = document.getElementById("category-vendors-modal-label");
+    const categoryForm = document.getElementById("category-vendors-form");
+    const categoryFormAlert = document.getElementById("category-vendors-form-alert");
     const categoryIdInput = document.getElementById("category-assign-id");
     const categoryNameLabel = document.getElementById("category-assign-name");
-    const categorySubmitButton = document.getElementById("category-assistants-submit-btn");
-    const categoryAssistantsFilter = document.getElementById("category-assistants-filter");
+    const categorySubmitButton = document.getElementById("category-vendors-submit-btn");
+    const categoryVendorsFilter = document.getElementById("category-vendors-filter");
 
-    function selectedAssistantIds() {
-        if (!categoryAssistantsFilter) return [];
-        return [...categoryAssistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+    function selectedVendorIds() {
+        if (!categoryVendorsFilter) return [];
+        return [...categoryVendorsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
             .map((input) => Number(input.value))
             .filter((id) => id >= 1);
     }
 
-    function selectedAssistantLabels() {
-        if (!categoryAssistantsFilter) return [];
-        return [...categoryAssistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+    function selectedVendorLabels() {
+        if (!categoryVendorsFilter) return [];
+        return [...categoryVendorsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
             .map((input) => input.dataset.label || input.value)
             .filter(Boolean);
     }
 
-    function updateCategoryAssistantsLabel() {
-        if (!categoryAssistantsFilter) return;
-        const labelEl = categoryAssistantsFilter.querySelector(".gem-multi-filter-label");
+    function updateCategoryVendorsLabel() {
+        if (!categoryVendorsFilter) return;
+        const labelEl = categoryVendorsFilter.querySelector(".gem-multi-filter-label");
         if (!labelEl) return;
-        const emptyLabel = categoryAssistantsFilter.dataset.emptyLabel || "Select assistants…";
-        const labels = selectedAssistantLabels();
+        const emptyLabel = categoryVendorsFilter.dataset.emptyLabel || "Select vendors…";
+        const labels = selectedVendorLabels();
         if (!labels.length) {
             labelEl.textContent = emptyLabel;
             return;
@@ -143,18 +143,18 @@
         labelEl.textContent = `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
     }
 
-    function setSelectedAssistantIds(ids) {
+    function setSelectedVendorIds(ids) {
         const wanted = new Set((ids || []).map(String));
-        if (!categoryAssistantsFilter) return;
-        for (const input of categoryAssistantsFilter.querySelectorAll(".gem-multi-filter-option")) {
+        if (!categoryVendorsFilter) return;
+        for (const input of categoryVendorsFilter.querySelectorAll(".gem-multi-filter-option")) {
             input.checked = wanted.has(String(input.value));
         }
-        updateCategoryAssistantsLabel();
+        updateCategoryVendorsLabel();
     }
 
-    categoryAssistantsFilter?.addEventListener("change", (event) => {
+    categoryVendorsFilter?.addEventListener("change", (event) => {
         if (event.target?.classList?.contains("gem-multi-filter-option")) {
-            updateCategoryAssistantsLabel();
+            updateCategoryVendorsLabel();
         }
     });
 
@@ -167,13 +167,13 @@
             categoryNameLabel.textContent = `Category: ${row.dataset.categoryName || ""}`;
         }
         if (categoryModalLabel) {
-            categoryModalLabel.textContent = `Assign assistants — ${row.dataset.categoryName || ""}`;
+            categoryModalLabel.textContent = `Assign vendors — ${row.dataset.categoryName || ""}`;
         }
-        const ids = String(row.dataset.assistantIds || "")
+        const ids = String(row.dataset.vendorIds || "")
             .split(",")
             .map((value) => value.trim())
             .filter(Boolean);
-        setSelectedAssistantIds(ids);
+        setSelectedVendorIds(ids);
         window.bootstrap?.Modal?.getOrCreateInstance(categoryModalElement)?.show();
     });
 
@@ -187,17 +187,17 @@
         }
         if (categorySubmitButton) categorySubmitButton.disabled = true;
         try {
-            const response = await fetch(`/api/gem-assistants/by-category/${categoryId}`, {
+            const response = await fetch(`/api/gem-vendors/by-category/${categoryId}`, {
                 method: "PATCH",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ assistant_ids: selectedAssistantIds() }),
+                body: JSON.stringify({ vendor_ids: selectedVendorIds() }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 showAlert(
                     categoryFormAlert,
-                    data.error || "Failed to update category assistants.",
+                    data.error || "Failed to update category vendors.",
                     "danger",
                 );
                 return;
@@ -205,7 +205,7 @@
             window.location.reload();
         } catch (error) {
             console.error(error);
-            showAlert(categoryFormAlert, "Failed to update category assistants.", "danger");
+            showAlert(categoryFormAlert, "Failed to update category vendors.", "danger");
         } finally {
             if (categorySubmitButton) categorySubmitButton.disabled = false;
         }
@@ -320,5 +320,5 @@
         }
     });
 
-    updateCategoryAssistantsLabel();
+    updateCategoryVendorsLabel();
 })();
