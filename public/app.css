@@ -202,27 +202,27 @@
     word-break: break-word;
 }
 
-/* Dashboard section cards */
+/* Dashboard / hub section tiles */
 .app-section-card {
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .app-section-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 0.5rem 1rem rgba(29, 53, 77, 0.12) !important;
+    transform: translateY(-4px);
+    box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.12) !important;
 }
 
 .app-section-icon {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 0.5rem;
-    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--hb-primary-light);
-    color: var(--hb-primary);
-    font-weight: 600;
-    font-size: 0.875rem;
+    background: #5c8aa5;
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.1rem;
 }
 
 /* Table scroll + sticky headers */
