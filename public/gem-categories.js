@@ -1051,42 +1051,6 @@
         }
     });
 
-    // ---------- Scope / Eligibility rules (public texts) ----------
-
-    for (const form of document.querySelectorAll(".gem-public-text-form")) {
-        const field = form.dataset.field;
-        const body = form.querySelector(".gem-public-text-body");
-        const alertBox = form.querySelector(".gem-public-text-alert");
-        const saveButton = form.querySelector(".gem-public-text-save-btn");
-
-        const setAlert = (message, type) => {
-            alertBox.textContent = message || "";
-            alertBox.className = `alert alert-${type} gem-public-text-alert${message ? "" : " d-none"}`;
-        };
-
-        form.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            setAlert("");
-            saveButton.disabled = true;
-            try {
-                const { ok, data } = await apiRequest("/api/gem-public-texts", "PUT", {
-                    [field]: body.value,
-                });
-                if (!ok) {
-                    setAlert(data.error || "Failed to save.", "danger");
-                    return;
-                }
-                body.value = data.texts?.[field] ?? body.value;
-                setAlert("Saved.", "success");
-            } catch (error) {
-                console.error(error);
-                setAlert("Failed to save.", "danger");
-            } finally {
-                saveButton.disabled = false;
-            }
-        });
-    }
-
     function renderAll() {
         renderKeywords();
         renderGroups();

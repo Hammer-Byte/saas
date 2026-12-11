@@ -53,21 +53,11 @@ async function ensureTextsRow() {
     return asStoredTexts(row);
 }
 
-/** Public: plain-text scope body. */
-export async function getPublicScopeText({ set }) {
-    const texts = await ensureTextsRow();
-    set.headers["content-type"] = "text/plain; charset=utf-8";
-    set.status = 200;
-    return texts.scope_text;
-}
-
-/** Public: plain-text rules body. */
-export async function getPublicRulesText({ set }) {
-    const texts = await ensureTextsRow();
-    set.headers["content-type"] = "text/plain; charset=utf-8";
-    set.status = 200;
-    return texts.rules_text;
-}
+/** Public: plain-text scope body (AI rule id 1). */
+export {
+    getPublicScopeText,
+    getPublicRulesText,
+} from "./gem_ai_rules.js";
 
 export async function getGemPublicTextsApi({ cookie, set }) {
     const currentUser = await requireGemScannerAuthority({

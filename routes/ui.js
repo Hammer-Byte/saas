@@ -68,7 +68,6 @@ import { getAllGemCategoryGroups } from "../db/gem_category_groups.js";
 import { getAllGemCategories } from "../db/gem_categories.js";
 import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
 import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
-import { loadGemPublicTextsForSession } from "../services/gem_public_texts.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
 import {
@@ -101,12 +100,14 @@ import {
 } from "../services/gem_documents.js";
 import { canManageGemAssistants } from "../services/gem_assistants.js";
 import {
+    attachAssistantsToCategories,
     attachCategoriesToAssistants,
     getAllGemAssistants,
     getGemAssistantsByTenderCategoryId,
     getGemTenderAssistantsByTenderId,
     getGemTenderAssistantsByTenderIds,
 } from "../db/gem_assistants.js";
+import { getAllGemAiRules } from "../db/gem_ai_rules.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -1600,7 +1601,10 @@ export const uiRoutes = new Elysia()
                         assistants: await attachCategoriesToAssistants(
                             await getAllGemAssistants(),
                         ),
-                        tenderCategories: await getAllGemTenderCategories(),
+                        tenderCategories: await attachAssistantsToCategories(
+                            await getAllGemTenderCategories(),
+                        ),
+                        aiRules: await getAllGemAiRules(),
                     }),
                 );
             })
@@ -1630,7 +1634,6 @@ export const uiRoutes = new Elysia()
                         inScopePhrases: scannerAccess.inScope
                             ? (await getAllGemInScopePhrases()) ?? []
                             : [],
-                        publicTexts: await loadGemPublicTextsForSession(session),
                     }),
                 );
             })

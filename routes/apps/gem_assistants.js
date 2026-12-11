@@ -4,6 +4,7 @@ import {
     deleteGemAssistant,
     getGemAssistant,
     listGemAssistants,
+    setCategoryAssistants,
     updateGemAssistant,
 } from "../../services/gem_assistants.js";
 
@@ -18,6 +19,18 @@ export default function (app) {
                 summary: "List GEM assistants",
             },
         })
+        .patch("/by-category/:tenderCategoryId", setCategoryAssistants, {
+            params: t.Object({
+                tenderCategoryId: t.Numeric({ minimum: 1 }),
+            }),
+            body: t.Object({
+                assistant_ids: t.Array(t.Numeric({ minimum: 1 })),
+            }),
+            detail: {
+                tags: ["GEM Assistants"],
+                summary: "Replace assistants mapped to a tender category",
+            },
+        })
         .get("/:id", getGemAssistant, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
@@ -30,7 +43,7 @@ export default function (app) {
         .post("/", addGemAssistant, {
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
-                tender_category_ids: t.Array(t.Numeric({ minimum: 1 }), { minItems: 1 }),
+                tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["GEM Assistants"],
@@ -43,7 +56,7 @@ export default function (app) {
             }),
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
-                tender_category_ids: t.Array(t.Numeric({ minimum: 1 }), { minItems: 1 }),
+                tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["GEM Assistants"],

@@ -1,4 +1,4 @@
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { CONSTANTS } from "@hammerbyte/utils";
 import parseApplication from "../middlewares/parse_application.js";
 import mailer from "./apps/mailer.js";
@@ -56,6 +56,7 @@ import gemTenderComments from "./apps/gem_tender_comments.js";
 import gemTenderDocuments from "./apps/gem_tender_documents.js";
 import gemDocuments from "./apps/gem_documents.js";
 import gemAssistants from "./apps/gem_assistants.js";
+import gemAiRules from "./apps/gem_ai_rules.js";
 import tasks from "./apps/tasks.js";
 import taskComments from "./apps/task_comments.js";
 import entityComments from "./apps/entity_comments.js";
@@ -71,9 +72,10 @@ import canUseMailer from "../middlewares/can_use_mailer.js";
 import canUseBucketizer from "../middlewares/can_use_bucketizer.js";
 import requireApiSession from "../middlewares/require_api_session.js";
 import {
+    getPublicAiRuleText,
     getPublicRulesText,
     getPublicScopeText,
-} from "../services/gem_public_texts.js";
+} from "../services/gem_ai_rules.js";
 
 export const apiRoutes = new Elysia({ prefix: "/api" })
     .get("/status", () => ({
@@ -83,13 +85,22 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
     .get("/scope", getPublicScopeText, {
         detail: {
             tags: ["Public"],
-            summary: "Public free-text scope document",
+            summary: "Public free-text scope document (AI rule 1)",
         },
     })
     .get("/rules", getPublicRulesText, {
         detail: {
             tags: ["Public"],
-            summary: "Public free-text rules document",
+            summary: "Public free-text eligibility rules (AI rule 2)",
+        },
+    })
+    .get("/ai-rules/:id", getPublicAiRuleText, {
+        params: t.Object({
+            id: t.Numeric({ minimum: 1 }),
+        }),
+        detail: {
+            tags: ["Public"],
+            summary: "Public free-text AI rule by id",
         },
     })
     .group("/authentication", authentication)
@@ -136,6 +147,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-tender-documents", gemTenderDocuments)
             .group("/gem-documents", gemDocuments)
             .group("/gem-assistants", gemAssistants)
+            .group("/gem-ai-rules", gemAiRules)
             .group("/inquiries", inquiryAdmin)
             .group("/inquiry-notes", inquiryNotes)
             .group("/inquiry-followups", inquiryFollowups)

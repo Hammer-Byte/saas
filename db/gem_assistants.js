@@ -293,6 +293,76 @@ export async function pruneGemTenderAssistantsNotInCategory({
     });
 }
 
+export async function deleteGemAssistantCategoriesByCategoryId({ tender_category_id }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            DELETE FROM GEM_ASSISTANT_CATEGORIES
+            WHERE tender_category_id = ${tender_category_id}
+        `,
+    ).catch((error) => {
+        logger.error(`deleteGemAssistantCategoriesByCategoryId: ${error}`);
+    });
+}
+
+export async function replaceGemCategoryAssistants({ tender_category_id, assistant_ids }) {
+    await deleteGemAssistantCategoriesByCategoryId({ tender_category_id });
+    const ids = [...new Set((assistant_ids || []).map(Number).filter((id) => id >= 1))];
+    for (const assistant_id of ids) {
+        await createGemAssistantCategoryLink({ assistant_id, tender_category_id });
+    }
+}
+
+export async function getGemAssistantCategoryLinksByCategoryIds({ category_ids }) {
+    if (!category_ids?.length) {
+        return [];
+    }
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                GEM_ASSISTANT_CATEGORIES.assistant_id,
+                GEM_ASSISTANT_CATEGORIES.tender_category_id,
+                GEM_ASSISTANTS.name AS assistant_name
+            FROM GEM_ASSISTANT_CATEGORIES
+            INNER JOIN GEM_ASSISTANTS
+                ON GEM_ASSISTANTS.id = GEM_ASSISTANT_CATEGORIES.assistant_id
+            WHERE GEM_ASSISTANT_CATEGORIES.tender_category_id IN ${sql(category_ids)}
+            ORDER BY GEM_ASSISTANTS.name ASC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getGemAssistantCategoryLinksByCategoryIds: ${error}`);
+            return [];
+        });
+}
+
+/** Attach assistant_ids / assistant_names onto category rows. */
+export async function attachAssistantsToCategories(categories) {
+    const list = Array.from(categories || []);
+    if (!list.length) {
+        return [];
+    }
+    const links = await getGemAssistantCategoryLinksByCategoryIds({
+        category_ids: list.map((row) => Number(row.id)).filter((id) => id >= 1),
+    });
+    const byCategory = new Map();
+    for (const link of links) {
+        const id = Number(link.tender_category_id);
+        if (!byCategory.has(id)) {
+            byCategory.set(id, []);
+        }
+        byCategory.get(id).push(link);
+    }
+    return list.map((category) => {
+        const mapped = byCategory.get(Number(category.id)) || [];
+        return {
+            ...category,
+            assistant_ids: mapped.map((row) => Number(row.assistant_id)),
+            assistant_names: mapped.map((row) => row.assistant_name),
+        };
+    });
+}
+
 /** Attach category_ids / category_names onto assistant rows. */
 export async function attachCategoriesToAssistants(assistants) {
     const list = Array.from(assistants || []);

@@ -833,6 +833,35 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         `INSERT IGNORE INTO GEM_PUBLIC_TEXTS (id, scope_text, rules_text) VALUES (1, '', '')`,
+        `CREATE TABLE IF NOT EXISTS GEM_AI_RULES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            body TEXT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_by INT NULL,
+            CONSTRAINT fk_gem_ai_rules_updated_by
+                FOREIGN KEY (updated_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
+        // Migrate Scope / Eligibility from GEM_PUBLIC_TEXTS into fixed AI rule ids 1 and 2.
+        `INSERT INTO GEM_AI_RULES (id, title, body, updated_by)
+            SELECT 1, 'Scope', COALESCE(scope_text, ''), updated_by
+            FROM GEM_PUBLIC_TEXTS WHERE id = 1
+            ON DUPLICATE KEY UPDATE
+                title = VALUES(title),
+                body = IF(GEM_AI_RULES.body = '' OR GEM_AI_RULES.body IS NULL, VALUES(body), GEM_AI_RULES.body),
+                updated_by = COALESCE(VALUES(updated_by), GEM_AI_RULES.updated_by)`,
+        `INSERT INTO GEM_AI_RULES (id, title, body, updated_by)
+            SELECT 2, 'Eligibility rules', COALESCE(rules_text, ''), updated_by
+            FROM GEM_PUBLIC_TEXTS WHERE id = 1
+            ON DUPLICATE KEY UPDATE
+                title = VALUES(title),
+                body = IF(GEM_AI_RULES.body = '' OR GEM_AI_RULES.body IS NULL, VALUES(body), GEM_AI_RULES.body),
+                updated_by = COALESCE(VALUES(updated_by), GEM_AI_RULES.updated_by)`,
+        `INSERT IGNORE INTO GEM_AI_RULES (id, title, body) VALUES (1, 'Scope', ''), (2, 'Eligibility rules', '')`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             status VARCHAR(32) NOT NULL DEFAULT 'queued',

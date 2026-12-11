@@ -1,4 +1,5 @@
 import {
+    attachAssistantsToCategories,
     attachCategoriesToAssistants,
     createGemAssistant,
     deleteGemAssistantById,
@@ -6,6 +7,7 @@ import {
     getGemAssistantById,
     getGemAssistantsByTenderCategoryId,
     replaceGemAssistantCategories,
+    replaceGemCategoryAssistants,
     updateGemAssistantById,
 } from "../db/gem_assistants.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
@@ -111,15 +113,12 @@ export async function addGemAssistant({ body, cookie, set }) {
     }
 
     const categoryIds = asCategoryIds(body?.tender_category_ids ?? body?.category_ids);
-    if (!categoryIds.length) {
-        set.status = 400;
-        return { error: "Select at least one category" };
-    }
-
-    const categoryCheck = await validateCategoryIds(categoryIds);
-    if (categoryCheck.error) {
-        set.status = 400;
-        return { error: categoryCheck.error };
+    if (categoryIds.length) {
+        const categoryCheck = await validateCategoryIds(categoryIds);
+        if (categoryCheck.error) {
+            set.status = 400;
+            return { error: categoryCheck.error };
+        }
     }
 
     const id = await createGemAssistant({ name });
@@ -128,10 +127,12 @@ export async function addGemAssistant({ body, cookie, set }) {
         return { error: "Failed to create assistant" };
     }
 
-    await replaceGemAssistantCategories({
-        assistant_id: id,
-        tender_category_ids: categoryIds,
-    });
+    if (categoryIds.length) {
+        await replaceGemAssistantCategories({
+            assistant_id: id,
+            tender_category_ids: categoryIds,
+        });
+    }
 
     const [assistant] = await attachCategoriesToAssistants([
         await getGemAssistantById({ id }),
@@ -158,23 +159,24 @@ export async function updateGemAssistant({ params, body, cookie, set }) {
         return { error: "Assistant name is required" };
     }
 
+    const hasCategoryField =
+        body?.tender_category_ids !== undefined || body?.category_ids !== undefined;
     const categoryIds = asCategoryIds(body?.tender_category_ids ?? body?.category_ids);
-    if (!categoryIds.length) {
-        set.status = 400;
-        return { error: "Select at least one category" };
-    }
-
-    const categoryCheck = await validateCategoryIds(categoryIds);
-    if (categoryCheck.error) {
-        set.status = 400;
-        return { error: categoryCheck.error };
+    if (hasCategoryField && categoryIds.length) {
+        const categoryCheck = await validateCategoryIds(categoryIds);
+        if (categoryCheck.error) {
+            set.status = 400;
+            return { error: categoryCheck.error };
+        }
     }
 
     await updateGemAssistantById({ id: existing.id, name });
-    await replaceGemAssistantCategories({
-        assistant_id: existing.id,
-        tender_category_ids: categoryIds,
-    });
+    if (hasCategoryField) {
+        await replaceGemAssistantCategories({
+            assistant_id: existing.id,
+            tender_category_ids: categoryIds,
+        });
+    }
 
     const [assistant] = await attachCategoriesToAssistants([
         await getGemAssistantById({ id: existing.id }),
@@ -198,4 +200,44 @@ export async function deleteGemAssistant({ params, cookie, set }) {
     await deleteGemAssistantById({ id: existing.id });
     set.status = 200;
     return { message: "Assistant deleted" };
+}
+
+export async function setCategoryAssistants({ params, body, cookie, set }) {
+    const gate = await requireManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
+    const tenderCategoryId = Number(params.tenderCategoryId || params.id || 0);
+    if (!(tenderCategoryId >= 1)) {
+        set.status = 400;
+        return { error: "Invalid category" };
+    }
+
+    const category = await getGemTenderCategoryById({ id: tenderCategoryId });
+    if (!category) {
+        set.status = 404;
+        return { error: "Category not found" };
+    }
+
+    const assistantIds = Array.isArray(body?.assistant_ids)
+        ? [...new Set(body.assistant_ids.map(Number).filter((id) => id >= 1))]
+        : [];
+
+    for (const assistantId of assistantIds) {
+        const assistant = await getGemAssistantById({ id: assistantId });
+        if (!assistant) {
+            set.status = 400;
+            return { error: `Assistant not found: ${assistantId}` };
+        }
+    }
+
+    await replaceGemCategoryAssistants({
+        tender_category_id: tenderCategoryId,
+        assistant_ids: assistantIds,
+    });
+
+    const [enriched] = await attachAssistantsToCategories([category]);
+    set.status = 200;
+    return { message: "Category assistants updated", category: enriched };
 }
