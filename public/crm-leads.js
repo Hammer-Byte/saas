@@ -8,6 +8,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const toInput = document.getElementById("leads-to");
     const searchInput = document.getElementById("leads-search");
     const organizationInput = document.getElementById("leads-filter-organization");
+    const domainFilterInput = document.getElementById("leads-filter-domain");
+    const countryFilterInput = document.getElementById("leads-filter-country");
+    const stateFilterInput = document.getElementById("leads-filter-state");
+    const productFilterInput = document.getElementById("leads-filter-product");
     const phoneInput = document.getElementById("leads-filter-phone");
     const emailInput = document.getElementById("leads-filter-email");
     const designationInput = document.getElementById("leads-filter-designation");
@@ -16,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const sourceInput = document.getElementById("leads-filter-source");
     const applyFiltersButton = document.getElementById("leads-filters-apply-btn");
     const clearFiltersButton = document.getElementById("leads-filters-clear-btn");
+    const dateApplyButton = document.getElementById("leads-date-apply-btn");
 
     const openAddButton = document.getElementById("open-add-lead-btn");
     const modalElement = document.getElementById("lead-modal");
@@ -26,6 +31,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const emailsList = document.getElementById("lead-emails-list");
     const addPhoneButton = document.getElementById("lead-add-phone-btn");
     const addEmailButton = document.getElementById("lead-add-email-btn");
+    const countrySelect = document.getElementById("lead-country");
+    const stateSelect = document.getElementById("lead-state");
+    const domainSelect = document.getElementById("lead-domain");
+    const productSelect = document.getElementById("lead-product");
 
     const emailKinds = window.__LEAD_EMAIL_KINDS__ || {
         PERSONAL: "personal",
@@ -35,7 +44,35 @@ document.addEventListener("DOMContentLoaded", () => {
         personal: "Personal",
         professional: "Professional",
     };
+    const crmStates = Array.isArray(window.__CRM_STATES__) ? window.__CRM_STATES__ : [];
     const storageKey = "crm-leads-filters";
+
+    function optionalSelectValue(select) {
+        const value = String(select?.value || "").trim();
+        return value ? Number(value) : null;
+    }
+
+    function fillStateOptions(countryId, selectedStateId = "") {
+        if (!stateSelect) return;
+        const states = crmStates.filter(
+            (state) => Number(state.country_id) === Number(countryId),
+        );
+        stateSelect.innerHTML = `<option value="">—</option>`;
+        states.forEach((state) => {
+            const option = document.createElement("option");
+            option.value = String(state.id);
+            option.textContent = state.name;
+            if (String(selectedStateId) === String(state.id)) {
+                option.selected = true;
+            }
+            stateSelect.appendChild(option);
+        });
+        stateSelect.disabled = !countryId;
+    }
+
+    countrySelect?.addEventListener("change", () => {
+        fillStateOptions(countrySelect.value);
+    });
 
     function showAlert(element, message, type) {
         window.showAlert?.(element, message, type);
@@ -48,6 +85,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function applyClientFilters() {
         const query = (searchInput?.value || "").trim().toLowerCase();
         const organization = (organizationInput?.value || "").trim().toLowerCase();
+        const domain = (domainFilterInput?.value || "").trim().toLowerCase();
+        const country = (countryFilterInput?.value || "").trim().toLowerCase();
+        const state = (stateFilterInput?.value || "").trim().toLowerCase();
+        const product = (productFilterInput?.value || "").trim().toLowerCase();
         const phone = (phoneInput?.value || "").trim().toLowerCase();
         const email = (emailInput?.value || "").trim().toLowerCase();
         const designation = (designationInput?.value || "").trim().toLowerCase();
@@ -67,6 +108,26 @@ document.addEventListener("DOMContentLoaded", () => {
                 String(row.dataset.organization || "")
                     .toLowerCase()
                     .includes(organization);
+            const matchesDomain =
+                !domain ||
+                String(row.dataset.domain || "")
+                    .toLowerCase()
+                    .includes(domain);
+            const matchesCountry =
+                !country ||
+                String(row.dataset.country || "")
+                    .toLowerCase()
+                    .includes(country);
+            const matchesState =
+                !state ||
+                String(row.dataset.state || "")
+                    .toLowerCase()
+                    .includes(state);
+            const matchesProduct =
+                !product ||
+                String(row.dataset.product || "")
+                    .toLowerCase()
+                    .includes(product);
             const matchesPhone =
                 !phone ||
                 String(row.dataset.phone || "")
@@ -100,6 +161,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const visible =
                 matchesQuery &&
                 matchesOrganization &&
+                matchesDomain &&
+                matchesCountry &&
+                matchesState &&
+                matchesProduct &&
                 matchesPhone &&
                 matchesEmail &&
                 matchesDesignation &&
@@ -122,6 +187,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 JSON.stringify({
                     search: searchInput?.value || "",
                     organization: organizationInput?.value || "",
+                    domain: domainFilterInput?.value || "",
+                    country: countryFilterInput?.value || "",
+                    state: stateFilterInput?.value || "",
+                    product: productFilterInput?.value || "",
                     phone: phoneInput?.value || "",
                     email: emailInput?.value || "",
                     designation: designationInput?.value || "",
@@ -140,6 +209,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
             if (searchInput) searchInput.value = saved.search || "";
             if (organizationInput) organizationInput.value = saved.organization || "";
+            if (domainFilterInput) domainFilterInput.value = saved.domain || "";
+            if (countryFilterInput) countryFilterInput.value = saved.country || "";
+            if (stateFilterInput) stateFilterInput.value = saved.state || "";
+            if (productFilterInput) productFilterInput.value = saved.product || "";
             if (phoneInput) phoneInput.value = saved.phone || "";
             if (emailInput) emailInput.value = saved.email || "";
             if (designationInput) designationInput.value = saved.designation || "";
@@ -152,6 +225,30 @@ document.addEventListener("DOMContentLoaded", () => {
         applyClientFilters();
     }
 
+    function formatLocalDateKey(date) {
+        return [
+            date.getFullYear(),
+            `${date.getMonth() + 1}`.padStart(2, "0"),
+            `${date.getDate()}`.padStart(2, "0"),
+        ].join("-");
+    }
+
+    function addLocalDays(dateKey, days) {
+        const [year, month, day] = String(dateKey).split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        date.setDate(date.getDate() + days);
+        return formatLocalDateKey(date);
+    }
+
+    function mondayOfWeek(dateKey) {
+        const [year, month, day] = String(dateKey).split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        const weekday = date.getDay();
+        const offset = weekday === 0 ? -6 : 1 - weekday;
+        date.setDate(date.getDate() + offset);
+        return formatLocalDateKey(date);
+    }
+
     function reloadWithDateRange() {
         const fromValue = fromInput?.value || fromInput?.dataset.pageFrom || "";
         const toValue = toInput?.value || toInput?.dataset.pageTo || "";
@@ -160,17 +257,30 @@ document.addEventListener("DOMContentLoaded", () => {
         window.location.href = `/app/crm/leads?${params.toString()}`;
     }
 
-    applyFiltersButton?.addEventListener("click", () => {
-        const pageFrom = fromInput?.dataset.pageFrom || "";
-        const pageTo = toInput?.dataset.pageTo || "";
-        if (
-            fromInput?.value &&
-            toInput?.value &&
-            (fromInput.value !== pageFrom || toInput.value !== pageTo)
-        ) {
-            reloadWithDateRange();
-            return;
+    function applyDatePreset(preset) {
+        const today = formatLocalDateKey(new Date());
+        if (preset === "today") {
+            if (fromInput) fromInput.value = today;
+            if (toInput) toInput.value = today;
+        } else if (preset === "7d") {
+            if (fromInput) fromInput.value = addLocalDays(today, -6);
+            if (toInput) toInput.value = today;
+        } else if (preset === "this_week") {
+            if (fromInput) fromInput.value = mondayOfWeek(today);
+            if (toInput) toInput.value = today;
+        } else if (preset === "15d") {
+            if (fromInput) fromInput.value = addLocalDays(today, -14);
+            if (toInput) toInput.value = today;
         }
+        reloadWithDateRange();
+    }
+
+    dateApplyButton?.addEventListener("click", reloadWithDateRange);
+    document.querySelectorAll(".leads-date-preset").forEach((button) => {
+        button.addEventListener("click", () => applyDatePreset(button.dataset.preset));
+    });
+
+    applyFiltersButton?.addEventListener("click", () => {
         applyClientFilters();
         const offcanvasElement = document.getElementById("leads-filters-panel");
         window.bootstrap?.Offcanvas?.getInstance(offcanvasElement)?.hide();
@@ -179,6 +289,10 @@ document.addEventListener("DOMContentLoaded", () => {
     clearFiltersButton?.addEventListener("click", () => {
         if (searchInput) searchInput.value = "";
         if (organizationInput) organizationInput.value = "";
+        if (domainFilterInput) domainFilterInput.value = "";
+        if (countryFilterInput) countryFilterInput.value = "";
+        if (stateFilterInput) stateFilterInput.value = "";
+        if (productFilterInput) productFilterInput.value = "";
         if (phoneInput) phoneInput.value = "";
         if (emailInput) emailInput.value = "";
         if (designationInput) designationInput.value = "";
@@ -342,6 +456,10 @@ document.addEventListener("DOMContentLoaded", () => {
             organization: document.getElementById("lead-organization")?.value?.trim() || null,
             designation: document.getElementById("lead-designation")?.value?.trim() || null,
             location: document.getElementById("lead-location")?.value?.trim() || null,
+            country_id: optionalSelectValue(countrySelect),
+            state_id: optionalSelectValue(stateSelect),
+            domain_id: optionalSelectValue(domainSelect),
+            product_id: optionalSelectValue(productSelect),
             refer_by: document.getElementById("lead-refer-by")?.value?.trim() || null,
             targeted_for: document.getElementById("lead-targeted-for")?.value?.trim() || null,
             source: document.getElementById("lead-source")?.value?.trim() || null,

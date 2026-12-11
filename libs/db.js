@@ -1349,6 +1349,45 @@ export async function generateDBTables() {
                 ON DELETE RESTRICT
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS CRM_COUNTRIES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(128) NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_crm_country_name (name)
+        )`,
+        `CREATE TABLE IF NOT EXISTS CRM_STATES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            country_id INT NOT NULL,
+            name VARCHAR(128) NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_crm_state_country_name (country_id, name),
+            INDEX idx_crm_states_country (country_id),
+            CONSTRAINT fk_crm_states_country
+                FOREIGN KEY (country_id)
+                REFERENCES CRM_COUNTRIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS CRM_DOMAINS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(128) NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_crm_domain_name (name)
+        )`,
+        `CREATE TABLE IF NOT EXISTS CRM_PRODUCTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(128) NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_crm_product_name (name)
+        )`,
         `CREATE TABLE IF NOT EXISTS LEADS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             full_name VARCHAR(128) NOT NULL,
@@ -1356,13 +1395,37 @@ export async function generateDBTables() {
             organization VARCHAR(128) NULL,
             designation VARCHAR(128) NULL,
             location VARCHAR(128) NULL,
+            country_id INT NULL,
+            state_id INT NULL,
+            domain_id INT NULL,
+            product_id INT NULL,
             refer_by VARCHAR(128) NULL,
             targeted_for TEXT NULL,
             source TEXT NULL,
             note TEXT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_leads_created_on (created_on),
-            INDEX idx_leads_organization (organization)
+            INDEX idx_leads_organization (organization),
+            CONSTRAINT fk_leads_country
+                FOREIGN KEY (country_id)
+                REFERENCES CRM_COUNTRIES(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_leads_state
+                FOREIGN KEY (state_id)
+                REFERENCES CRM_STATES(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_leads_domain
+                FOREIGN KEY (domain_id)
+                REFERENCES CRM_DOMAINS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_leads_product
+                FOREIGN KEY (product_id)
+                REFERENCES CRM_PRODUCTS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
         )`,
         `CREATE TABLE IF NOT EXISTS LEAD_PHONES (
             id INT AUTO_INCREMENT PRIMARY KEY,

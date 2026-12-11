@@ -139,6 +139,10 @@ import { getAllConsultationTopics } from "../db/consultation_topics.js";
 import { getAllConsultationSlots } from "../db/consultation_slots.js";
 import { getAllConsultationBookings } from "../db/consultation_bookings.js";
 import { getConsultationSettings } from "../db/consultation_settings.js";
+import { getAllCrmCountries } from "../db/crm_countries.js";
+import { getAllCrmStates } from "../db/crm_states.js";
+import { getAllCrmDomains } from "../db/crm_domains.js";
+import { getAllCrmProducts } from "../db/crm_products.js";
 import {
     getActiveJobPositions,
     getAllJobPositions,
@@ -1099,6 +1103,39 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
+            .get("/app/crm/configs", async ({ render, session, redirect }) => {
+                if (
+                    !canUseCrm({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+
+                const countries = await getAllCrmCountries();
+                const states = await getAllCrmStates();
+                const statesByCountry = {};
+                for (const state of states) {
+                    const key = String(state.country_id);
+                    if (!statesByCountry[key]) {
+                        statesByCountry[key] = [];
+                    }
+                    statesByCountry[key].push(state);
+                }
+
+                return render(
+                    "crm-configs",
+                    appPage(session, {
+                        title: "Configs — CRM — HammerByte",
+                        countries,
+                        statesByCountry,
+                        domains: await getAllCrmDomains(),
+                        products: await getAllCrmProducts(),
+                    }),
+                );
+            })
             .get("/app/crm/leads", async ({ render, session, redirect, query }) => {
                 if (
                     !canUseCrm({
@@ -1110,9 +1147,9 @@ export const uiRoutes = new Elysia()
                     return redirect("/app");
                 }
 
-                const defaults = defaultDateRangeLookingBack({ daysBack: 30 });
-                const from = parseQueryDate(query.from) || defaults.from;
-                const to = parseQueryDate(query.to) || defaults.to;
+                const today = getIstDate();
+                const from = parseQueryDate(query.from) || today;
+                const to = parseQueryDate(query.to) || today;
                 const rangeFrom = from <= to ? from : to;
                 const rangeTo = from <= to ? to : from;
 
@@ -1126,6 +1163,10 @@ export const uiRoutes = new Elysia()
                             from: rangeFrom,
                             to: rangeTo,
                         }),
+                        crmCountries: await getAllCrmCountries({ active_only: true }),
+                        crmStates: await getAllCrmStates({ active_only: true }),
+                        crmDomains: await getAllCrmDomains({ active_only: true }),
+                        crmProducts: await getAllCrmProducts({ active_only: true }),
                         LEAD_EMAIL_KINDS,
                         LEAD_EMAIL_KIND_LABELS,
                     }),
@@ -1172,6 +1213,10 @@ export const uiRoutes = new Elysia()
                         LEAD_EMAIL_KINDS,
                         LEAD_EMAIL_KIND_LABELS,
                         LEAD_COMMUNICATION_CHANNEL_LABELS,
+                        crmCountries: await getAllCrmCountries({ active_only: true }),
+                        crmStates: await getAllCrmStates({ active_only: true }),
+                        crmDomains: await getAllCrmDomains({ active_only: true }),
+                        crmProducts: await getAllCrmProducts({ active_only: true }),
                         currentUserId: session?.id,
                         currentUserEmail: session?.email || "",
                     }),

@@ -23,12 +23,24 @@ const emailRowSchema = t.Object({
     ),
 });
 
+const optionalId = t.Optional(
+    t.Union([t.Numeric({ minimum: 1 }), t.Null(), t.Literal("")]),
+);
+
 const leadBodySchema = t.Object({
     full_name: t.String({ minLength: 1, maxLength: 128 }),
     website: t.Optional(t.Union([t.String({ maxLength: 255 }), t.Null()])),
     organization: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
     designation: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
     location: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
+    country_id: optionalId,
+    state_id: optionalId,
+    domain_id: optionalId,
+    product_id: optionalId,
+    country: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
+    state: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
+    domain: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
+    product: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
     refer_by: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Null()])),
     targeted_for: t.Optional(t.Union([t.String(), t.Null()])),
     source: t.Optional(t.Union([t.String(), t.Null()])),

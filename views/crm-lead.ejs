@@ -52,6 +52,22 @@
                         <div><%= lead.website || "—" %></div>
                     </div>
                     <div class="col-md-4">
+                        <div class="text-secondary small">Domain</div>
+                        <div><%= lead.domain_name || "—" %></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-secondary small">Product</div>
+                        <div><%= lead.product_name || "—" %></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-secondary small">Country</div>
+                        <div><%= lead.country_name || "—" %></div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-secondary small">State</div>
+                        <div><%= lead.state_name || "—" %></div>
+                    </div>
+                    <div class="col-md-4">
                         <div class="text-secondary small">Location</div>
                         <div><%= lead.location || "—" %></div>
                     </div>
@@ -342,6 +358,42 @@
                             <input type="text" class="form-control" id="lead-edit-website" maxlength="255" value="<%= lead.website || '' %>" />
                         </div>
                         <div class="col-md-6">
+                            <label for="lead-edit-domain" class="form-label">Domain</label>
+                            <select class="form-select" id="lead-edit-domain">
+                                <option value="">—</option>
+                                <% (crmDomains || []).forEach(function (domain) { %>
+                                <option value="<%= domain.id %>" <%= Number(lead.domain_id) === Number(domain.id) ? 'selected' : '' %>><%= domain.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-edit-product" class="form-label">Product</label>
+                            <select class="form-select" id="lead-edit-product">
+                                <option value="">—</option>
+                                <% (crmProducts || []).forEach(function (product) { %>
+                                <option value="<%= product.id %>" <%= Number(lead.product_id) === Number(product.id) ? 'selected' : '' %>><%= product.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-edit-country" class="form-label">Country</label>
+                            <select class="form-select" id="lead-edit-country">
+                                <option value="">—</option>
+                                <% (crmCountries || []).forEach(function (country) { %>
+                                <option value="<%= country.id %>" <%= Number(lead.country_id) === Number(country.id) ? 'selected' : '' %>><%= country.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-edit-state" class="form-label">State</label>
+                            <select class="form-select" id="lead-edit-state" <%= lead.country_id ? '' : 'disabled' %>>
+                                <option value="">—</option>
+                                <% (crmStates || []).filter(function (state) { return Number(state.country_id) === Number(lead.country_id); }).forEach(function (state) { %>
+                                <option value="<%= state.id %>" <%= Number(lead.state_id) === Number(state.id) ? 'selected' : '' %>><%= state.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
                             <label for="lead-edit-location" class="form-label">Location</label>
                             <input type="text" class="form-control" id="lead-edit-location" maxlength="128" value="<%= lead.location || '' %>" />
                         </div>
@@ -455,6 +507,9 @@
     window.__LEAD_EMAIL_KINDS__ = <%- JSON.stringify(emailKinds) %>;
     window.__LEAD_EMAIL_KIND_LABELS__ = <%- JSON.stringify(emailKindLabels) %>;
     window.__CURRENT_USER_EMAIL__ = <%- JSON.stringify(currentUserEmail || "") %>;
+    window.__CRM_STATES__ = <%- JSON.stringify(crmStates || []) %>;
+    window.__LEAD_COUNTRY_ID__ = <%- JSON.stringify(lead.country_id || null) %>;
+    window.__LEAD_STATE_ID__ = <%- JSON.stringify(lead.state_id || null) %>;
 </script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>

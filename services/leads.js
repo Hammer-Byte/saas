@@ -18,6 +18,7 @@ import {
     getLeadEmailsByLeadId,
 } from "../db/lead_emails.js";
 import { requireCrmUser } from "./crm.js";
+import { resolveLeadConfigIds } from "./crm_configs.js";
 
 const LEAD_CSV_MAX_ROWS = 2000;
 
@@ -111,12 +112,30 @@ async function parseLeadPayload(body) {
         return { error: "Add at least one phone number or email" };
     }
 
+    const configIds = await resolveLeadConfigIds({
+        country_id: body.country_id,
+        state_id: body.state_id,
+        domain_id: body.domain_id,
+        product_id: body.product_id,
+        country_name: body.country,
+        state_name: body.state,
+        domain_name: body.domain,
+        product_name: body.product,
+    });
+    if (configIds.error) {
+        return { error: configIds.error };
+    }
+
     return {
         full_name,
         website: normalizeOptionalText(body.website),
         organization: normalizeOptionalText(body.organization),
         designation: normalizeOptionalText(body.designation),
         location: normalizeOptionalText(body.location),
+        country_id: configIds.country_id,
+        state_id: configIds.state_id,
+        domain_id: configIds.domain_id,
+        product_id: configIds.product_id,
         refer_by: normalizeOptionalText(body.refer_by),
         targeted_for: normalizeOptionalText(body.targeted_for),
         source: normalizeOptionalText(body.source),
@@ -152,6 +171,10 @@ async function insertLeadFromPayload(payload) {
         organization: payload.organization,
         designation: payload.designation,
         location: payload.location,
+        country_id: payload.country_id,
+        state_id: payload.state_id,
+        domain_id: payload.domain_id,
+        product_id: payload.product_id,
         refer_by: payload.refer_by,
         targeted_for: payload.targeted_for,
         source: payload.source,
@@ -214,6 +237,10 @@ function csvRecordToLeadBody(record) {
         organization: record.organization,
         designation: record.designation,
         location: record.location,
+        country: record.country,
+        state: record.state,
+        domain: record.domain,
+        product: record.product,
         refer_by: record.refer_by,
         targeted_for: record.targeted_for ?? record.can_target_for,
         source: record.source,
@@ -365,6 +392,10 @@ export async function updateLead({ params, body, cookie, set }) {
         organization: payload.organization,
         designation: payload.designation,
         location: payload.location,
+        country_id: payload.country_id,
+        state_id: payload.state_id,
+        domain_id: payload.domain_id,
+        product_id: payload.product_id,
         refer_by: payload.refer_by,
         targeted_for: payload.targeted_for,
         source: payload.source,

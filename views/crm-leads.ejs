@@ -17,12 +17,6 @@
                     Leads
                 </p>
                 <h1 class="h3 mb-1">Leads</h1>
-                <p class="text-secondary mb-0">
-                    Created
-                    <span data-readable-date="<%= from %>" data-date-format="DD/MM/YYYY"><%= from %></span>
-                    –
-                    <span data-readable-date="<%= to %>" data-date-format="DD/MM/YYYY"><%= to %></span>.
-                </p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <button
@@ -55,6 +49,44 @@
             </div>
         </div>
 
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-6 col-md-3">
+                        <label for="leads-from" class="form-label small mb-1">Created from</label>
+                        <input
+                            type="date"
+                            class="form-control form-control-sm"
+                            id="leads-from"
+                            value="<%= from %>"
+                            data-page-from="<%= from %>"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <label for="leads-to" class="form-label small mb-1">Created to</label>
+                        <input
+                            type="date"
+                            class="form-control form-control-sm"
+                            id="leads-to"
+                            value="<%= to %>"
+                            data-page-to="<%= to %>"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary leads-date-preset" data-preset="today">Today</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary leads-date-preset" data-preset="7d">7 days</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary leads-date-preset" data-preset="this_week">This week</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary leads-date-preset" data-preset="15d">Last 15 days</button>
+                            <button type="button" class="btn btn-sm btn-primary" id="leads-date-apply-btn">Apply dates</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <p class="text-secondary small mb-3" id="leads-filter-status" role="status"></p>
         <div id="leads-alert" class="alert d-none" role="alert"></div>
 
@@ -71,32 +103,6 @@
             <div class="offcanvas-body d-flex flex-column p-0">
                 <div class="hb-filter-offcanvas-scroll p-3" id="leads-filters-form">
                     <div class="mb-3">
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <label for="leads-from" class="form-label">Created from</label>
-                                <input
-                                    type="date"
-                                    class="form-control form-control-sm"
-                                    id="leads-from"
-                                    value="<%= from %>"
-                                    data-page-from="<%= from %>"
-                                    autocomplete="off"
-                                />
-                            </div>
-                            <div class="col-6">
-                                <label for="leads-to" class="form-label">Created to</label>
-                                <input
-                                    type="date"
-                                    class="form-control form-control-sm"
-                                    id="leads-to"
-                                    value="<%= to %>"
-                                    data-page-to="<%= to %>"
-                                    autocomplete="off"
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mb-3">
                         <label for="leads-search" class="form-label">Search</label>
                         <input
                             type="search"
@@ -111,6 +117,26 @@
                         <input type="search" class="form-control form-control-sm" id="leads-filter-organization" autocomplete="off" />
                     </div>
                     <div class="mb-3">
+                        <label for="leads-filter-domain" class="form-label">Domain</label>
+                        <input type="search" class="form-control form-control-sm" id="leads-filter-domain" autocomplete="off" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="leads-filter-country" class="form-label">Country</label>
+                        <input type="search" class="form-control form-control-sm" id="leads-filter-country" autocomplete="off" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="leads-filter-state" class="form-label">State</label>
+                        <input type="search" class="form-control form-control-sm" id="leads-filter-state" autocomplete="off" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="leads-filter-location" class="form-label">Location</label>
+                        <input type="search" class="form-control form-control-sm" id="leads-filter-location" autocomplete="off" />
+                    </div>
+                    <div class="mb-3">
+                        <label for="leads-filter-product" class="form-label">Product</label>
+                        <input type="search" class="form-control form-control-sm" id="leads-filter-product" autocomplete="off" />
+                    </div>
+                    <div class="mb-3">
                         <label for="leads-filter-phone" class="form-label">Phone</label>
                         <input type="search" class="form-control form-control-sm" id="leads-filter-phone" autocomplete="off" />
                     </div>
@@ -121,10 +147,6 @@
                     <div class="mb-3">
                         <label for="leads-filter-designation" class="form-label">Designation</label>
                         <input type="search" class="form-control form-control-sm" id="leads-filter-designation" autocomplete="off" />
-                    </div>
-                    <div class="mb-3">
-                        <label for="leads-filter-location" class="form-label">Location</label>
-                        <input type="search" class="form-control form-control-sm" id="leads-filter-location" autocomplete="off" />
                     </div>
                     <div class="mb-3">
                         <label for="leads-filter-targeted-for" class="form-label">Can target for</label>
@@ -153,10 +175,10 @@
                             <tr>
                                 <th scope="col" class="hb-sortable" data-sort-key="name">Name</th>
                                 <th scope="col" class="hb-sortable" data-sort-key="organization">Organization</th>
+                                <th scope="col" class="hb-sortable" data-sort-key="domain">Domain</th>
+                                <th scope="col" class="hb-sortable" data-sort-key="country">Country / State</th>
+                                <th scope="col" class="hb-sortable" data-sort-key="product">Product</th>
                                 <th scope="col" class="hb-sortable" data-sort-key="phone">Phone</th>
-                                <th scope="col" class="hb-sortable" data-sort-key="email">Email</th>
-                                <th scope="col" class="hb-sortable" data-sort-key="targeted">Can target for</th>
-                                <th scope="col" class="hb-sortable" data-sort-key="source">Source</th>
                                 <th scope="col" class="hb-sortable" data-sort-key="created">Created On</th>
                             </tr>
                         </thead>
@@ -170,19 +192,25 @@
                                     data-organization="<%= lead.organization || '' %>"
                                     data-designation="<%= lead.designation || '' %>"
                                     data-location="<%= lead.location || '' %>"
+                                    data-domain="<%= lead.domain_name || '' %>"
+                                    data-country="<%= lead.country_name || '' %>"
+                                    data-state="<%= lead.state_name || '' %>"
+                                    data-product="<%= lead.product_name || '' %>"
                                     data-targeted="<%= lead.targeted_for || '' %>"
                                     data-source="<%= lead.source || '' %>"
                                     data-phone="<%= lead.phones_search || lead.primary_phone || '' %>"
                                     data-email="<%= lead.emails_search || lead.primary_email || '' %>"
                                     data-created="<%= lead.created_on || '' %>"
-                                    data-search="<%= [lead.full_name, lead.organization, lead.designation, lead.location, lead.targeted_for, lead.refer_by, lead.website, lead.source, lead.note, lead.phones_search, lead.emails_search].filter(Boolean).join(' ') %>"
+                                    data-search="<%= [lead.full_name, lead.organization, lead.designation, lead.location, lead.domain_name, lead.country_name, lead.state_name, lead.product_name, lead.targeted_for, lead.refer_by, lead.website, lead.source, lead.note, lead.phones_search, lead.emails_search].filter(Boolean).join(' ') %>"
                                 >
                                     <td><%= lead.full_name %></td>
                                     <td><%= lead.organization || "—" %></td>
+                                    <td><%= lead.domain_name || "—" %></td>
+                                    <td>
+                                        <%= lead.country_name || "—" %><% if (lead.state_name) { %> / <%= lead.state_name %><% } %>
+                                    </td>
+                                    <td><%= lead.product_name || "—" %></td>
                                     <td><%= lead.primary_phone || "—" %></td>
-                                    <td><%= lead.primary_email || "—" %></td>
-                                    <td><%= lead.targeted_for || "—" %></td>
-                                    <td><%= lead.source || "—" %></td>
                                     <td>
                                         <% if (lead.created_on) { %>
                                             <span
@@ -229,6 +257,39 @@
                         <div class="col-md-6">
                             <label for="lead-website" class="form-label">Website</label>
                             <input type="text" class="form-control" id="lead-website" maxlength="255" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-domain" class="form-label">Domain</label>
+                            <select class="form-select" id="lead-domain">
+                                <option value="">—</option>
+                                <% (crmDomains || []).forEach(function (domain) { %>
+                                <option value="<%= domain.id %>"><%= domain.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-product" class="form-label">Product</label>
+                            <select class="form-select" id="lead-product">
+                                <option value="">—</option>
+                                <% (crmProducts || []).forEach(function (product) { %>
+                                <option value="<%= product.id %>"><%= product.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-country" class="form-label">Country</label>
+                            <select class="form-select" id="lead-country">
+                                <option value="">—</option>
+                                <% (crmCountries || []).forEach(function (country) { %>
+                                <option value="<%= country.id %>"><%= country.name %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="lead-state" class="form-label">State</label>
+                            <select class="form-select" id="lead-state" disabled>
+                                <option value="">—</option>
+                            </select>
                         </div>
                         <div class="col-md-6">
                             <label for="lead-location" class="form-label">Location</label>
@@ -289,9 +350,10 @@
                         <code>full_name</code>, plus optional
                         <code>phones</code>, <code>emails</code>,
                         <code>website</code>, <code>organization</code>, <code>designation</code>,
-                        <code>location</code>, <code>refer_by</code>, <code>targeted_for</code>,
-                        <code>source</code>, <code>note</code>.
-                        Each row needs at least one phone or one email.
+                        <code>location</code>, <code>country</code>, <code>state</code>,
+                        <code>domain</code>, <code>product</code>, <code>refer_by</code>,
+                        <code>targeted_for</code>, <code>source</code>, <code>note</code>.
+                        Config names must match CRM Configs. Each row needs at least one phone or one email.
                     </p>
                     <ul class="small text-secondary mb-3">
                         <li>
@@ -330,6 +392,10 @@
 <script>
     window.__LEAD_EMAIL_KINDS__ = <%- JSON.stringify(emailKinds) %>;
     window.__LEAD_EMAIL_KIND_LABELS__ = <%- JSON.stringify(emailKindLabels) %>;
+    window.__CRM_COUNTRIES__ = <%- JSON.stringify(crmCountries || []) %>;
+    window.__CRM_STATES__ = <%- JSON.stringify(crmStates || []) %>;
+    window.__CRM_DOMAINS__ = <%- JSON.stringify(crmDomains || []) %>;
+    window.__CRM_PRODUCTS__ = <%- JSON.stringify(crmProducts || []) %>;
 </script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>

@@ -7,6 +7,10 @@ export async function createLead({
     organization = null,
     designation = null,
     location = null,
+    country_id = null,
+    state_id = null,
+    domain_id = null,
+    product_id = null,
     refer_by = null,
     targeted_for = null,
     source = null,
@@ -21,6 +25,10 @@ export async function createLead({
                     organization,
                     designation,
                     location,
+                    country_id,
+                    state_id,
+                    domain_id,
+                    product_id,
                     refer_by,
                     targeted_for,
                     source,
@@ -31,6 +39,10 @@ export async function createLead({
                 "organization",
                 "designation",
                 "location",
+                "country_id",
+                "state_id",
+                "domain_id",
+                "product_id",
                 "refer_by",
                 "targeted_for",
                 "source",
@@ -51,6 +63,10 @@ export async function updateLeadById({
     organization = null,
     designation = null,
     location = null,
+    country_id = null,
+    state_id = null,
+    domain_id = null,
+    product_id = null,
     refer_by = null,
     targeted_for = null,
     source = null,
@@ -65,6 +81,10 @@ export async function updateLeadById({
                 organization = ${organization},
                 designation = ${designation},
                 location = ${location},
+                country_id = ${country_id},
+                state_id = ${state_id},
+                domain_id = ${domain_id},
+                product_id = ${product_id},
                 refer_by = ${refer_by},
                 targeted_for = ${targeted_for},
                 source = ${source},
@@ -85,9 +105,18 @@ export async function deleteLeadById({ id }) {
 export async function getLeadById({ id }) {
     return await executeSQLQuery(
         (sql) => sql`
-            SELECT *
+            SELECT
+                LEADS.*,
+                CRM_COUNTRIES.name AS country_name,
+                CRM_STATES.name AS state_name,
+                CRM_DOMAINS.name AS domain_name,
+                CRM_PRODUCTS.name AS product_name
             FROM LEADS
-            WHERE id = ${id}
+            LEFT JOIN CRM_COUNTRIES ON CRM_COUNTRIES.id = LEADS.country_id
+            LEFT JOIN CRM_STATES ON CRM_STATES.id = LEADS.state_id
+            LEFT JOIN CRM_DOMAINS ON CRM_DOMAINS.id = LEADS.domain_id
+            LEFT JOIN CRM_PRODUCTS ON CRM_PRODUCTS.id = LEADS.product_id
+            WHERE LEADS.id = ${id}
         `,
     )
         .then((result) => (result.length ? result[0] : null))
@@ -112,6 +141,10 @@ export async function getAllLeads({ from, to }) {
         (sql) => sql`
             SELECT
                 LEADS.*,
+                CRM_COUNTRIES.name AS country_name,
+                CRM_STATES.name AS state_name,
+                CRM_DOMAINS.name AS domain_name,
+                CRM_PRODUCTS.name AS product_name,
                 (
                     SELECT LEAD_PHONES.phone
                     FROM LEAD_PHONES
@@ -137,6 +170,10 @@ export async function getAllLeads({ from, to }) {
                     WHERE LEAD_EMAILS.lead_id = LEADS.id
                 ) AS emails_search
             FROM LEADS
+            LEFT JOIN CRM_COUNTRIES ON CRM_COUNTRIES.id = LEADS.country_id
+            LEFT JOIN CRM_STATES ON CRM_STATES.id = LEADS.state_id
+            LEFT JOIN CRM_DOMAINS ON CRM_DOMAINS.id = LEADS.domain_id
+            LEFT JOIN CRM_PRODUCTS ON CRM_PRODUCTS.id = LEADS.product_id
             WHERE LEADS.created_on >= ${startDateTime}
               AND LEADS.created_on <= ${endDateTime}
             ORDER BY LEADS.created_on DESC, LEADS.id DESC

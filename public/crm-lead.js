@@ -9,6 +9,11 @@ document.addEventListener("DOMContentLoaded", () => {
         personal: "Personal",
         professional: "Professional",
     };
+    const crmStates = Array.isArray(window.__CRM_STATES__) ? window.__CRM_STATES__ : [];
+    const countrySelect = document.getElementById("lead-edit-country");
+    const stateSelect = document.getElementById("lead-edit-state");
+    const domainSelect = document.getElementById("lead-edit-domain");
+    const productSelect = document.getElementById("lead-edit-product");
 
     function showAlert(element, message, type) {
         window.showAlert?.(element, message, type);
@@ -17,6 +22,33 @@ document.addEventListener("DOMContentLoaded", () => {
     function hideAlert(element) {
         window.hideAlert?.(element);
     }
+
+    function optionalSelectValue(select) {
+        const value = String(select?.value || "").trim();
+        return value ? Number(value) : null;
+    }
+
+    function fillStateOptions(countryId, selectedStateId = "") {
+        if (!stateSelect) return;
+        const states = crmStates.filter(
+            (state) => Number(state.country_id) === Number(countryId),
+        );
+        stateSelect.innerHTML = `<option value="">—</option>`;
+        states.forEach((state) => {
+            const option = document.createElement("option");
+            option.value = String(state.id);
+            option.textContent = state.name;
+            if (String(selectedStateId) === String(state.id)) {
+                option.selected = true;
+            }
+            stateSelect.appendChild(option);
+        });
+        stateSelect.disabled = !countryId;
+    }
+
+    countrySelect?.addEventListener("change", () => {
+        fillStateOptions(countrySelect.value);
+    });
 
     function syncRemoveButtons(listElement, rowSelector, removeSelector) {
         const rows = listElement?.querySelectorAll(rowSelector) || [];
@@ -181,6 +213,10 @@ document.addEventListener("DOMContentLoaded", () => {
             organization: document.getElementById("lead-edit-organization")?.value?.trim() || null,
             designation: document.getElementById("lead-edit-designation")?.value?.trim() || null,
             location: document.getElementById("lead-edit-location")?.value?.trim() || null,
+            country_id: optionalSelectValue(countrySelect),
+            state_id: optionalSelectValue(stateSelect),
+            domain_id: optionalSelectValue(domainSelect),
+            product_id: optionalSelectValue(productSelect),
             refer_by: document.getElementById("lead-edit-refer-by")?.value?.trim() || null,
             targeted_for: document.getElementById("lead-edit-targeted-for")?.value?.trim() || null,
             source: document.getElementById("lead-edit-source")?.value?.trim() || null,
