@@ -112,6 +112,7 @@ export const AUTHORITIES = {
     MANAGE_USER_ROLES: "MANAGE_USER_ROLES",
     MANAGE_INTERNAL_DOCUMENTS: "MANAGE_INTERNAL_DOCUMENTS",
     MANAGE_GEM_DOCUMENTS: "MANAGE_GEM_DOCUMENTS",
+    MANAGE_GEM_ASSISTANTS: "MANAGE_GEM_ASSISTANTS",
 };
 
 export const TASK_STATES = {
@@ -387,4 +388,5 @@ export const AUTHORITY_DESCRIPTIONS = {
     MANAGE_USER_ROLES: "Assign roles to users",
     MANAGE_INTERNAL_DOCUMENTS: "Add, edit, and delete internal documents",
     MANAGE_GEM_DOCUMENTS: "Add, edit, and delete GEM section documents",
+    MANAGE_GEM_ASSISTANTS: "Manage GEM assistants catalog and assign assistants on eligible tenders",
 };

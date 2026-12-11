@@ -4,6 +4,7 @@
     const canAssignOthers =
         !!super_admin ||
         (authorities || []).includes(AUTHORITIES.ASSIGN_GEM_TENDER_ASSIGNEE);
+    const canManageAssistantsFlag = !!canManageAssistants;
     const currentUserId = Number(userId || 0);
     const isSuperAdmin = !!super_admin;
     const assigneeUserId = tender.assignee_user_id ? Number(tender.assignee_user_id) : null;
@@ -180,6 +181,8 @@
             data-current-user-id="<%= currentUserId %>"
             data-super-admin="<%= isSuperAdmin ? '1' : '0' %>"
             data-can-manage-documents="<%= canManageDocs ? '1' : '0' %>"
+            data-can-manage-assistants="<%= canManageAssistantsFlag ? '1' : '0' %>"
+            data-assistant-ids="<%= (tenderAssistants || []).map(function (row) { return row.assistant_id; }).join(',') %>"
             data-min-filing-documents="<%= minFilingDocuments %>"
         >
             <div class="card-body p-4">
@@ -288,6 +291,69 @@
                             <button type="button" class="btn btn-outline-primary w-100" id="gem-tender-assign-me-btn">
                                 Assign to me
                             </button>
+                        </div>
+                    <% } %>
+                    <% if (canManageAssistantsFlag && isEligible) { %>
+                        <div class="col-md-4" id="gem-tender-assistants-wrap">
+                            <span class="form-label d-block">Assistants</span>
+                            <div
+                                class="dropdown hb-multi-filter"
+                                id="gem-tender-assistants"
+                                data-empty-label="Select assistants…"
+                                data-chip-label="Assistant"
+                            >
+                                <button
+                                    class="btn btn-outline-secondary dropdown-toggle w-100 text-start hb-multi-filter-toggle"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    data-bs-auto-close="outside"
+                                    data-bs-popper-config='{"strategy":"fixed"}'
+                                    aria-expanded="false"
+                                    <%= isLocked ? "disabled" : "" %>
+                                >
+                                    <span class="gem-multi-filter-label">Select assistants…</span>
+                                </button>
+                                <div class="dropdown-menu p-2 shadow w-100" id="gem-tender-assistants-menu">
+                                    <%
+                                        const selectedAssistantIds = new Set(
+                                            (tenderAssistants || []).map(function (row) {
+                                                return Number(row.assistant_id);
+                                            })
+                                        );
+                                        const assistantOptions = (categoryAssistants || []).length
+                                            ? categoryAssistants
+                                            : [];
+                                    %>
+                                    <% if (!assistantOptions.length) { %>
+                                        <div class="small text-secondary px-1" id="gem-tender-assistants-empty">
+                                            No assistants for this category.
+                                        </div>
+                                    <% } %>
+                                    <% assistantOptions.forEach(function (assistant) { %>
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input gem-multi-filter-option"
+                                                type="checkbox"
+                                                value="<%= assistant.id %>"
+                                                id="gem-tender-assistant-<%= assistant.id %>"
+                                                data-label="<%= assistant.name %>"
+                                                <%= selectedAssistantIds.has(Number(assistant.id)) ? "checked" : "" %>
+                                                <%= isLocked ? "disabled" : "" %>
+                                            />
+                                            <label class="form-check-label" for="gem-tender-assistant-<%= assistant.id %>">
+                                                <%= assistant.name %>
+                                            </label>
+                                        </div>
+                                    <% }) %>
+                                </div>
+                            </div>
+                        </div>
+                    <% } else if ((tenderAssistants || []).length) { %>
+                        <div class="col-md-4">
+                            <span class="form-label d-block">Assistants</span>
+                            <div class="form-control-plaintext">
+                                <%= (tenderAssistants || []).map(function (row) { return row.assistant_name; }).join(", ") %>
+                            </div>
                         </div>
                     <% } %>
                     <% if (assigneeUserId) { %>
@@ -1089,6 +1155,15 @@
         if (svg) el.innerHTML = svg;
     });
 })();
+</script>
+<script type="application/json" id="gem-assistants-catalog">
+<%- JSON.stringify((allAssistants || []).map(function (assistant) {
+    return {
+        id: Number(assistant.id),
+        name: assistant.name || "",
+        category_ids: (assistant.category_ids || []).map(Number),
+    };
+})) %>
 </script>
 <script src="/public/gem-tender.js" defer></script>
 <%- include('common/footer') %>

@@ -783,6 +783,42 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_ASSISTANTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_ASSISTANT_CATEGORIES (
+            assistant_id INT NOT NULL,
+            tender_category_id INT NOT NULL,
+            PRIMARY KEY (assistant_id, tender_category_id),
+            CONSTRAINT fk_gem_assistant_categories_assistant
+                FOREIGN KEY (assistant_id)
+                REFERENCES GEM_ASSISTANTS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_assistant_categories_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_ASSISTANTS (
+            gem_tender_id INT NOT NULL,
+            assistant_id INT NOT NULL,
+            PRIMARY KEY (gem_tender_id, assistant_id),
+            CONSTRAINT fk_gem_tender_assistants_tender
+                FOREIGN KEY (gem_tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_assistants_assistant
+                FOREIGN KEY (assistant_id)
+                REFERENCES GEM_ASSISTANTS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,
             scope_text TEXT NOT NULL,

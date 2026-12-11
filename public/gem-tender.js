@@ -16,7 +16,16 @@
     const lockButton = document.getElementById("gem-tender-lock-btn");
     const assigneeSelect = document.querySelector("select#gem-tender-assignee");
     const assignMeButton = document.getElementById("gem-tender-assign-me-btn");
+    const assistantsFilter = document.getElementById("gem-tender-assistants");
+    const assistantsMenu = document.getElementById("gem-tender-assistants-menu");
     const quoteInput = document.getElementById("gem-tender-quote");
+    let assistantsCatalog = [];
+    try {
+        const catalogEl = document.getElementById("gem-assistants-catalog");
+        assistantsCatalog = catalogEl ? JSON.parse(catalogEl.textContent || "[]") : [];
+    } catch {
+        assistantsCatalog = [];
+    }
     const quoteSaveButton = document.getElementById("gem-tender-quote-save-btn");
     const fileModalElement = document.getElementById("gem-tender-file-modal");
     const fileForm = document.getElementById("gem-tender-file-form");
@@ -112,12 +121,100 @@
         }
     }
 
+    function selectedAssistantIds() {
+        if (!assistantsFilter) return [];
+        return [...assistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+            .map((input) => String(input.value))
+            .filter(Boolean)
+            .sort();
+    }
+
+    function selectedAssistantLabels() {
+        if (!assistantsFilter) return [];
+        return [...assistantsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
+            .map((input) => input.dataset.label || input.value)
+            .filter(Boolean);
+    }
+
+    function updateAssistantsLabel() {
+        if (!assistantsFilter) return;
+        const labelEl = assistantsFilter.querySelector(".gem-multi-filter-label");
+        if (!labelEl) return;
+        const emptyLabel = assistantsFilter.dataset.emptyLabel || "Select assistants…";
+        const labels = selectedAssistantLabels();
+        if (!labels.length) {
+            labelEl.textContent = emptyLabel;
+            return;
+        }
+        if (labels.length <= 2) {
+            labelEl.textContent = labels.join(", ");
+            return;
+        }
+        labelEl.textContent = `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
+    }
+
+    function setSelectedAssistantIds(ids) {
+        const wanted = new Set((ids || []).map(String));
+        if (!assistantsFilter) return;
+        for (const input of assistantsFilter.querySelectorAll(".gem-multi-filter-option")) {
+            input.checked = wanted.has(String(input.value));
+        }
+        updateAssistantsLabel();
+    }
+
+    function renderAssistantOptions(categoryId, keepSelectedIds) {
+        if (!assistantsMenu) return;
+        const categoryNum = Number(categoryId || 0);
+        const options = assistantsCatalog.filter(
+            (assistant) =>
+                categoryNum >= 1 &&
+                (assistant.category_ids || []).map(Number).includes(categoryNum),
+        );
+        const keep = new Set((keepSelectedIds || []).map(String));
+        assistantsMenu.innerHTML = "";
+        if (!options.length) {
+            const empty = document.createElement("div");
+            empty.className = "small text-secondary px-1";
+            empty.id = "gem-tender-assistants-empty";
+            empty.textContent = categoryNum >= 1
+                ? "No assistants for this category."
+                : "Set a category before choosing assistants.";
+            assistantsMenu.appendChild(empty);
+            updateAssistantsLabel();
+            return;
+        }
+        for (const assistant of options) {
+            const wrap = document.createElement("div");
+            wrap.className = "form-check";
+            const input = document.createElement("input");
+            input.className = "form-check-input gem-multi-filter-option";
+            input.type = "checkbox";
+            input.value = String(assistant.id);
+            input.id = `gem-tender-assistant-${assistant.id}`;
+            input.dataset.label = assistant.name || "";
+            input.checked = keep.has(String(assistant.id));
+            const label = document.createElement("label");
+            label.className = "form-check-label";
+            label.htmlFor = input.id;
+            label.textContent = assistant.name || `Assistant #${assistant.id}`;
+            wrap.appendChild(input);
+            wrap.appendChild(label);
+            assistantsMenu.appendChild(wrap);
+        }
+        updateAssistantsLabel();
+    }
+
     const baseline = {
         assigneeUserId: detail.dataset.assigneeUserId || "",
         tenderCategoryId: detail.dataset.tenderCategoryId || "",
         eligibility: detail.dataset.eligibility || "",
         priority: detail.dataset.priority || "p3",
         stage: detail.dataset.stage || "",
+        assistantIds: String(detail.dataset.assistantIds || "")
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean)
+            .sort(),
     };
 
     function currentDraft() {
@@ -127,7 +224,15 @@
             eligibility: eligibilityFieldset ? selectedEligibility() : baseline.eligibility,
             priority: prioritySelect ? prioritySelect.value : baseline.priority,
             stage: stageSelect ? stageSelect.value : baseline.stage,
+            assistantIds: assistantsFilter ? selectedAssistantIds() : baseline.assistantIds,
         };
+    }
+
+    function assistantIdsEqual(a, b) {
+        const left = (a || []).map(String);
+        const right = (b || []).map(String);
+        if (left.length !== right.length) return false;
+        return left.every((id, index) => id === right[index]);
     }
 
     function isDirty() {
@@ -138,6 +243,7 @@
             draft.eligibility !== baseline.eligibility ||
             draft.priority !== baseline.priority ||
             draft.stage !== baseline.stage ||
+            !assistantIdsEqual(draft.assistantIds, baseline.assistantIds) ||
             !!pendingEligibilityComment
         );
     }
@@ -163,6 +269,9 @@
         setEligibilityChecked(baseline.eligibility);
         if (prioritySelect) prioritySelect.value = baseline.priority;
         if (stageSelect) stageSelect.value = baseline.stage;
+        if (assistantsFilter) {
+            renderAssistantOptions(baseline.tenderCategoryId, baseline.assistantIds);
+        }
         pendingEligibilityComment = null;
         syncSaveBar();
     }
@@ -191,6 +300,13 @@
             (!draft.eligibility && baseline.eligibility === "eligible");
         if (draft.stage !== baseline.stage && draft.stage !== "filed" && nextEligible) {
             payload.stage = draft.stage;
+        }
+        if (
+            assistantsFilter &&
+            nextEligible &&
+            !assistantIdsEqual(draft.assistantIds, baseline.assistantIds)
+        ) {
+            payload.assistant_ids = draft.assistantIds.map(Number).filter((id) => id >= 1);
         }
         return payload;
     }
@@ -254,7 +370,25 @@
     });
 
     tenderCategorySelect?.addEventListener("change", () => {
+        if (assistantsFilter) {
+            const keep = selectedAssistantIds().filter((id) => {
+                const assistant = assistantsCatalog.find(
+                    (row) => String(row.id) === String(id),
+                );
+                return (assistant?.category_ids || [])
+                    .map(Number)
+                    .includes(Number(tenderCategorySelect.value || 0));
+            });
+            renderAssistantOptions(tenderCategorySelect.value, keep);
+        }
         syncSaveBar();
+    });
+
+    assistantsFilter?.addEventListener("change", (event) => {
+        if (event.target?.classList?.contains("gem-multi-filter-option")) {
+            updateAssistantsLabel();
+            syncSaveBar();
+        }
     });
 
     function askEligibilityReason(eligibility) {
@@ -405,6 +539,9 @@
         event.returnValue = "";
     });
 
+    if (assistantsFilter) {
+        updateAssistantsLabel();
+    }
     syncSaveBar();
 
 

@@ -662,6 +662,52 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="col-6">
+                                <span class="form-label d-block">Assistants</span>
+                                <div class="dropdown hb-multi-filter" id="gem-filter-assistant" data-empty-label="All assistants" data-chip-label="Assistant">
+                                    <button
+                                        class="btn btn-outline-secondary btn-sm dropdown-toggle w-100 text-start hb-multi-filter-toggle"
+                                        type="button"
+                                        data-bs-toggle="dropdown"
+                                        data-bs-auto-close="outside"
+                                        data-bs-popper-config='{"strategy":"fixed"}'
+                                        aria-expanded="false"
+                                    >
+                                        <span class="gem-multi-filter-label">All assistants</span>
+                                    </button>
+                                    <div class="dropdown-menu p-2 shadow">
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input gem-multi-filter-option"
+                                                type="checkbox"
+                                                value="none"
+                                                id="gem-filter-assistant-none"
+                                                data-label="No assistant"
+                                            />
+                                            <label class="form-check-label" for="gem-filter-assistant-none">
+                                                No assistant
+                                            </label>
+                                        </div>
+                                        <% if ((assistants || []).length) { %>
+                                            <hr class="dropdown-divider my-2" />
+                                        <% } %>
+                                        <% (assistants || []).forEach(function (assistant) { %>
+                                            <div class="form-check">
+                                                <input
+                                                    class="form-check-input gem-multi-filter-option"
+                                                    type="checkbox"
+                                                    value="<%= assistant.id %>"
+                                                    id="gem-filter-assistant-<%= assistant.id %>"
+                                                    data-label="<%= assistant.name %>"
+                                                />
+                                                <label class="form-check-label" for="gem-filter-assistant-<%= assistant.id %>">
+                                                    <%= assistant.name %>
+                                                </label>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="row g-2 mb-3">
@@ -912,6 +958,7 @@
                                         data-hidden="<%= isHidden ? '1' : '0' %>"
                                         data-requires-review="<%= Number(tender.requires_review) ? '1' : '0' %>"
                                         data-assignee-user-id="<%= tender.assignee_user_id != null ? tender.assignee_user_id : '' %>"
+                                        data-assistant-ids="<%= (tender.assistant_ids || []).join(',') %>"
                                         data-stage="<%= stage %>"
                                         data-past-experience="<%= tender.required_past_experice_years || '' %>"
                                         data-mse-exp="<%= mseDisplay(tender.mse_experience_relaxation) === '-' ? '' : mseDisplay(tender.mse_experience_relaxation) %>"

@@ -99,6 +99,14 @@ import {
     canManageGemDocuments,
     canUseGemSection,
 } from "../services/gem_documents.js";
+import { canManageGemAssistants } from "../services/gem_assistants.js";
+import {
+    attachCategoriesToAssistants,
+    getAllGemAssistants,
+    getGemAssistantsByTenderCategoryId,
+    getGemTenderAssistantsByTenderId,
+    getGemTenderAssistantsByTenderIds,
+} from "../db/gem_assistants.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -1576,6 +1584,26 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
+            .get("/app/gem-assistants", async ({ render, session, redirect }) => {
+                const currentUser = {
+                    id: session?.id,
+                    super_admin: !!session?.super_admin,
+                    authorities: session?.authorities ?? [],
+                };
+                if (!canManageGemAssistants(currentUser)) {
+                    return redirect("/app/gem-tenders");
+                }
+                return render(
+                    "gem-assistants",
+                    appPage(session, {
+                        title: "Assistants — GEM Tenders — HammerByte",
+                        assistants: await attachCategoriesToAssistants(
+                            await getAllGemAssistants(),
+                        ),
+                        tenderCategories: await getAllGemTenderCategories(),
+                    }),
+                );
+            })
             .get("/app/gem-categories", async ({ render, session, redirect }) => {
                 if (
                     !canUseGemCategories(session?.authorities, {
@@ -1679,6 +1707,27 @@ export const uiRoutes = new Elysia()
                 const rangeFrom = from <= to ? from : to;
                 const rangeTo = from <= to ? to : from;
 
+                const tenders = await getAllGemTenders({
+                    from: rangeFrom,
+                    to: rangeTo,
+                });
+                const assistantLinks = await getGemTenderAssistantsByTenderIds({
+                    tender_ids: tenders.map((row) => Number(row.id)).filter((id) => id >= 1),
+                });
+                const assistantsByTender = new Map();
+                for (const link of assistantLinks) {
+                    const tenderId = Number(link.gem_tender_id);
+                    if (!assistantsByTender.has(tenderId)) {
+                        assistantsByTender.set(tenderId, []);
+                    }
+                    assistantsByTender.get(tenderId).push(Number(link.assistant_id));
+                }
+                for (const tender of tenders) {
+                    tender.assistant_ids = (
+                        assistantsByTender.get(Number(tender.id)) || []
+                    ).filter((id) => id >= 1);
+                }
+
                 return render("gem-tenders", appPage(session, {
                     title: "Tenders — GEM Tenders — HammerByte",
                     from: rangeFrom,
@@ -1686,10 +1735,8 @@ export const uiRoutes = new Elysia()
                     userId: session?.id,
                     tenderCategories: await getAllGemTenderCategories(),
                     users: await getAllUsers(),
-                    tenders: await getAllGemTenders({
-                        from: rangeFrom,
-                        to: rangeTo,
-                    }),
+                    assistants: await getAllGemAssistants(),
+                    tenders,
                     GEM_TENDER_STAGE_LABELS,
                     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
                     GEM_TENDER_PRIORITY_LABELS,
@@ -1751,6 +1798,23 @@ export const uiRoutes = new Elysia()
                         },
                         tender,
                     });
+                    const currentUser = {
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    };
+                    const canManageAssistants = canManageGemAssistants(currentUser);
+                    const tenderAssistants = await getGemTenderAssistantsByTenderId({
+                        gem_tender_id: tender.id,
+                    });
+                    const categoryAssistants = tender.tender_category_id
+                        ? await getGemAssistantsByTenderCategoryId({
+                              tender_category_id: tender.tender_category_id,
+                          })
+                        : [];
+                    const allAssistants = await attachCategoriesToAssistants(
+                        await getAllGemAssistants(),
+                    );
 
                     return render("gem-tender", appPage(session, {
                         title: `Tender ${tender.tender_id} — HammerByte`,
@@ -1768,6 +1832,10 @@ export const uiRoutes = new Elysia()
                             gem_tender_id: tender.id,
                         }),
                         canManageDocuments,
+                        canManageAssistants,
+                        tenderAssistants,
+                        categoryAssistants,
+                        allAssistants,
                         relockMessage: relockStateOf(tender)?.lock_message || "",
                         GEM_TENDER_STAGE_LABELS,
                         GEM_TENDER_PIPELINE_STAGES,

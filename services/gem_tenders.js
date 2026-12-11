@@ -25,6 +25,13 @@ import {
     createGemTenderScanRun,
     getGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
+import {
+    getGemAssistantIdsMappedToCategory,
+    getGemTenderAssistantsByTenderId,
+    getGemTenderAssistantsByTenderIds,
+    pruneGemTenderAssistantsNotInCategory,
+    replaceGemTenderAssistants,
+} from "../db/gem_assistants.js";
 import { getUserById } from "../db/users.js";
 import { hasAuthority } from "../libs/app_page.js";
 import {
@@ -39,6 +46,7 @@ import {
     eligibilityPatch,
 } from "../libs/gem_tender_eligibility.js";
 import { getCurrentUser } from "./authentication.js";
+import { canManageGemAssistants } from "./gem_assistants.js";
 
 /** Super admin or users with the GEM Tenders page authority. */
 export function canUseGemTenders(currentUser) {
@@ -62,6 +70,30 @@ async function requireGemTendersUser({ cookie, set }) {
         return { error: "Missing authority", currentUser: null };
     }
     return { error: null, currentUser };
+}
+
+async function attachAssistantIdsToTenders(tenders) {
+    const list = Array.from(tenders || []);
+    if (!list.length) {
+        return list;
+    }
+    const links = await getGemTenderAssistantsByTenderIds({
+        tender_ids: list.map((row) => Number(row.id)).filter((id) => id >= 1),
+    });
+    const byTender = new Map();
+    for (const link of links) {
+        const tenderId = Number(link.gem_tender_id);
+        if (!byTender.has(tenderId)) {
+            byTender.set(tenderId, []);
+        }
+        byTender.get(tenderId).push(Number(link.assistant_id));
+    }
+    for (const tender of list) {
+        tender.assistant_ids = (byTender.get(Number(tender.id)) || []).filter(
+            (id) => id >= 1,
+        );
+    }
+    return list;
 }
 
 const STAGE_VALUES = new Set(Object.values(GEM_TENDER_STAGES));
@@ -289,7 +321,9 @@ export async function listGemTenders({ query, cookie, set }) {
         return { error: "Valid from and to dates are required (YYYY-MM-DD)" };
     }
 
-    const tenders = await getAllGemTenders({ from, to });
+    const tenders = await attachAssistantIdsToTenders(
+        await getAllGemTenders({ from, to }),
+    );
     set.status = 200;
     return { tenders };
 }
@@ -300,7 +334,9 @@ export async function searchGemTenderList({ query, cookie, set }) {
         return { error: auth.error };
     }
 
-    const tenders = await searchGemTenders({ search: query?.q });
+    const tenders = await attachAssistantIdsToTenders(
+        await searchGemTenders({ search: query?.q }),
+    );
     set.status = 200;
     return { tenders };
 }
@@ -386,6 +422,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
 
     const assigneeProvided =
         body?.assign_to_me === true || bodyHasField(body, "assignee_user_id");
+    const assistantsProvided = bodyHasField(body, "assistant_ids");
     const touchingWork =
         bodyHasField(body, "category_group_id") ||
         bodyHasField(body, "tender_category_id") ||
@@ -395,7 +432,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
         bodyHasField(body, "quote") ||
         bodyHasField(body, "priority");
 
-    if (previousLocked && (assigneeProvided || touchingWork)) {
+    if (previousLocked && (assigneeProvided || touchingWork || assistantsProvided)) {
         set.status = 403;
         return { error: "Unlock this tender before making changes" };
     }
@@ -677,6 +714,46 @@ export async function updateGemTender({ params, body, cookie, set }) {
         patch.assignee_user_id = nextAssigneeUserId;
     }
 
+    // ---- Assistants (validate before patch; write after) ----
+    let nextAssistantIds = null;
+    let previousAssistantLinks = [];
+    if (assistantsProvided) {
+        if (!canManageGemAssistants(currentUser)) {
+            set.status = 403;
+            return {
+                error: "Only a super admin or users with manage GEM assistants authority can set assistants",
+            };
+        }
+        if (!nextEligible) {
+            set.status = 400;
+            return { error: "Assistants can only be set when the tender is eligible" };
+        }
+        if (!(nextTenderCategoryId >= 1)) {
+            set.status = 400;
+            return { error: "Set a category before choosing assistants" };
+        }
+
+        nextAssistantIds = Array.isArray(body.assistant_ids)
+            ? [...new Set(body.assistant_ids.map(Number).filter((id) => id >= 1))]
+            : [];
+        if (nextAssistantIds.length) {
+            const allowedIds = await getGemAssistantIdsMappedToCategory({
+                assistant_ids: nextAssistantIds,
+                tender_category_id: nextTenderCategoryId,
+            });
+            const allowedSet = new Set(allowedIds);
+            if (nextAssistantIds.some((id) => !allowedSet.has(id))) {
+                set.status = 400;
+                return {
+                    error: "One or more assistants are not mapped to this tender category",
+                };
+            }
+        }
+        previousAssistantLinks = await getGemTenderAssistantsByTenderId({
+            gem_tender_id: gemTender.id,
+        });
+    }
+
     if (Object.keys(patch).length > 1) {
         try {
             await updateGemTenderById(patch);
@@ -684,6 +761,43 @@ export async function updateGemTender({ params, body, cookie, set }) {
             set.status = 500;
             return { error: "Failed to update tender" };
         }
+    }
+
+    if (assistantsProvided) {
+        const previousIds = previousAssistantLinks
+            .map((row) => Number(row.assistant_id))
+            .filter((id) => id >= 1)
+            .sort((a, b) => a - b);
+        const sortedNext = [...nextAssistantIds].sort((a, b) => a - b);
+        const assistantsChanging =
+            previousIds.length !== sortedNext.length ||
+            previousIds.some((id, index) => id !== sortedNext[index]);
+
+        if (assistantsChanging) {
+            await replaceGemTenderAssistants({
+                gem_tender_id: gemTender.id,
+                assistant_ids: nextAssistantIds,
+            });
+            const previousNames = previousAssistantLinks
+                .map((row) => row.assistant_name)
+                .filter(Boolean)
+                .join(", ");
+            const nextLinks = await getGemTenderAssistantsByTenderId({
+                gem_tender_id: gemTender.id,
+            });
+            const nextNames = nextLinks
+                .map((row) => row.assistant_name)
+                .filter(Boolean)
+                .join(", ");
+            activities.push(
+                `Changed assistants from ${previousNames || "None"} to ${nextNames || "None"}`,
+            );
+        }
+    } else if (tenderCategoryChanging) {
+        await pruneGemTenderAssistantsNotInCategory({
+            gem_tender_id: gemTender.id,
+            tender_category_id: nextTenderCategoryId,
+        });
     }
 
     if (eligibilityChanging && REASON_COMMENT_CHOICES.has(nextChoice) && reasonComment) {

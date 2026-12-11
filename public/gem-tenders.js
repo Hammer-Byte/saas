@@ -1,6 +1,6 @@
 (() => {
     // Bumped when a filter default changes so old saved filters don't override it.
-    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v11";
+    const FILTERS_STORAGE_KEY = "gem-tenders-filters-v12";
     const COLUMNS_STORAGE_KEY = "gem-tenders-columns";
     const ALWAYS_VISIBLE_COLUMNS = new Set(["select", "tenderId"]);
     const DEFAULT_VISIBLE_COLUMNS = [
@@ -21,6 +21,7 @@
     const fromInput = document.getElementById("gem-tenders-from");
     const toInput = document.getElementById("gem-tenders-to");
     const categoryFilter = document.getElementById("gem-filter-category");
+    const assistantFilter = document.getElementById("gem-filter-assistant");
     const statusCategoryFilter = document.getElementById("gem-filter-status-category");
     const statusCategoryWrap = document.getElementById("gem-filter-status-wrap");
     const pipelineStageFilter = document.getElementById("gem-filter-pipeline-stage");
@@ -38,6 +39,7 @@
     const multiFilters = [
         statusCategoryFilter,
         categoryFilter,
+        assistantFilter,
         pipelineStageFilter,
         assigneeFilter,
     ].filter(Boolean);
@@ -308,6 +310,7 @@
             assignmentMode: "untouched",
             sort: "end_date_asc",
             categories: [],
+            assistants: [],
             statusCategories: [],
             pipelineStages: [],
             assignees: [],
@@ -444,6 +447,7 @@
             assignmentMode,
             sort: normalizeSort(appliedFilters.sort),
             categories: selectedMultiValues(categoryFilter),
+            assistants: selectedMultiValues(assistantFilter),
             statusCategories,
             pipelineStages:
                 assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
@@ -479,6 +483,7 @@
         setSelectedMultiValues(statusCategoryFilter, statusCategories);
         syncStatusDependentFilters(statusCategories, assignmentMode);
         setSelectedMultiValues(categoryFilter, filters.categories || []);
+        setSelectedMultiValues(assistantFilter, filters.assistants || []);
         setSelectedMultiValues(
             pipelineStageFilter,
             assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
@@ -862,6 +867,11 @@
                     data-hidden="${isHidden ? "1" : "0"}"
                     data-requires-review="${Number(tender.requires_review) ? "1" : "0"}"
                     data-assignee-user-id="${escapeHtml(assigneeUserId)}"
+                    data-assistant-ids="${escapeHtml(
+                        Array.isArray(tender.assistant_ids)
+                            ? tender.assistant_ids.join(",")
+                            : "",
+                    )}"
                     data-stage="${escapeHtml(stage)}"
                     data-past-experience="${escapeHtml(pastExperience)}"
                     data-mse-exp="${escapeHtml(mseExp === "-" ? "" : mseExp)}"
@@ -1491,6 +1501,7 @@
         const multiChipSpecs = [
             [statusCategoryFilter, statusCategories],
             [categoryFilter, appliedFilters.categories],
+            [assistantFilter, appliedFilters.assistants],
             [
                 pipelineStageFilter,
                 assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
@@ -1615,6 +1626,7 @@
             .filter(Boolean);
         const assignmentMode = normalizeAssignmentMode(appliedFilters.assignmentMode);
         const selectedCategories = (appliedFilters.categories || []).map(String);
+        const selectedAssistants = (appliedFilters.assistants || []).map(String);
         const selectedStatusCategories = normalizeStatusCategories(
             appliedFilters.statusCategories,
             assignmentMode,
@@ -1675,6 +1687,18 @@
                     value === "none" ? !rowCategoryId : rowCategoryId === value,
                 );
 
+            const rowAssistantIds = String(row.dataset.assistantIds || "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean);
+            const matchesAssistant =
+                !selectedAssistants.length ||
+                selectedAssistants.some((value) =>
+                    value === "none"
+                        ? !rowAssistantIds.length
+                        : rowAssistantIds.includes(value),
+                );
+
             let matchesStatus = true;
             if (!selectedStatusCategories.length) {
                 matchesStatus = true;
@@ -1721,6 +1745,7 @@
             const matchesBase =
                 matchesAssignment &&
                 matchesCategory &&
+                matchesAssistant &&
                 matchesStatus &&
                 matchesAssignee &&
                 matchesSearch &&
@@ -1807,6 +1832,9 @@
         const categories = Array.isArray(filters.categories)
             ? filters.categories
             : [];
+        const assistants = Array.isArray(filters.assistants)
+            ? filters.assistants
+            : [];
         const statusCategories = normalizeStatusCategories(
             filters.statusCategories,
             assignmentMode,
@@ -1834,6 +1862,7 @@
             assignmentMode,
             sort: normalizeSort(filters.sort),
             categories: categories.map(String).filter(Boolean),
+            assistants: assistants.map(String).filter(Boolean),
             statusCategories,
             pipelineStages:
                 assignmentMode === "touched" && statusCategoriesNeedPipeline(statusCategories)
