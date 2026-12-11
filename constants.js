@@ -165,9 +165,11 @@ export const GEM_TENDER_PRIORITY_LABELS = {
 
 /** Stage is NULL until the tender is marked eligible; only these values are allowed after. */
 export const GEM_TENDER_STAGES = {
-    WAITING_FOR_DOCS: "waiting_for_docs",
+    READY_TO_START: "ready_to_start",
+    WAITING_FOR_OEM_DOCS: "waiting_for_oem_docs",
+    WAITING_FOR_HAMMERBYTE_DOCS: "waiting_for_hammerbyte_docs",
     WAITING_FOR_GEM: "waiting_for_gem",
-    WAITING_FOR_QUOTE: "waiting_for_quote",
+    QUOTE_REQUESTED: "quote_requested",
     QUOTE_READY: "quote_ready",
     PREPARING_DOCS: "preparing_docs",
     DOCUMENTS_READY: "documents_ready",
@@ -175,9 +177,11 @@ export const GEM_TENDER_STAGES = {
 };
 
 export const GEM_TENDER_STAGE_LABELS = {
-    [GEM_TENDER_STAGES.WAITING_FOR_DOCS]: "Waiting For Docs",
+    [GEM_TENDER_STAGES.READY_TO_START]: "Ready To Start",
+    [GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS]: "Waiting For OEM Docs",
+    [GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS]: "Waiting for HammerByte Docs",
     [GEM_TENDER_STAGES.WAITING_FOR_GEM]: "Waiting for GEM",
-    [GEM_TENDER_STAGES.WAITING_FOR_QUOTE]: "Waiting for Quote",
+    [GEM_TENDER_STAGES.QUOTE_REQUESTED]: "Quote Requested",
     [GEM_TENDER_STAGES.QUOTE_READY]: "Quote Ready",
     [GEM_TENDER_STAGES.PREPARING_DOCS]: "Preparing Docs",
     [GEM_TENDER_STAGES.DOCUMENTS_READY]: "Documents Ready",
@@ -185,9 +189,11 @@ export const GEM_TENDER_STAGE_LABELS = {
 };
 
 export const GEM_TENDER_PIPELINE_STAGES = [
-    GEM_TENDER_STAGES.WAITING_FOR_DOCS,
+    GEM_TENDER_STAGES.READY_TO_START,
+    GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS,
+    GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS,
     GEM_TENDER_STAGES.WAITING_FOR_GEM,
-    GEM_TENDER_STAGES.WAITING_FOR_QUOTE,
+    GEM_TENDER_STAGES.QUOTE_REQUESTED,
     GEM_TENDER_STAGES.QUOTE_READY,
     GEM_TENDER_STAGES.PREPARING_DOCS,
     GEM_TENDER_STAGES.DOCUMENTS_READY,

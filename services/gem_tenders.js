@@ -833,8 +833,8 @@ export async function updateGemTender({ params, body, cookie, set }) {
     }
 
     if (
-        previousStage !== GEM_TENDER_STAGES.WAITING_FOR_QUOTE &&
-        nextStage === GEM_TENDER_STAGES.WAITING_FOR_QUOTE
+        previousStage !== GEM_TENDER_STAGES.QUOTE_REQUESTED &&
+        nextStage === GEM_TENDER_STAGES.QUOTE_REQUESTED
     ) {
         await notifyGemTenderQuoteRequested({
             tender: updatedGemTender,
@@ -987,7 +987,7 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
                     `Changed stage from ${stageLabel(previousStage)} to ${stageLabel(nextStage)}`,
                 ],
                 after:
-                    nextStage === GEM_TENDER_STAGES.WAITING_FOR_QUOTE
+                    nextStage === GEM_TENDER_STAGES.QUOTE_REQUESTED
                         ? async () =>
                               notifyGemTenderQuoteRequested({
                                   tender: (await getGemTenderById({ id: gemTender.id })) || gemTender,

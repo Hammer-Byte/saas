@@ -2,6 +2,7 @@ import {
     GEM_TENDER_ELIGIBILITY_CHOICES,
     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
     GEM_TENDER_LOCK_MESSAGES,
+    GEM_TENDER_STAGES,
 } from "../constants.js";
 
 /** Negative choices lock the tender with these messages. */
@@ -36,7 +37,9 @@ export function isWorkableEligibilityChoice(choice) {
 export function eligibilityPatch({ choice }) {
     const patch = { ...eligibilityFlags(choice) };
     if (isWorkableEligibilityChoice(choice)) {
-        // Leave stage unset until the user picks one from the dropdown.
+        if (choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE) {
+            patch.stage = GEM_TENDER_STAGES.READY_TO_START;
+        }
         return patch;
     }
     // Requires review is a peer choice: clear stage, do not lock or hide.

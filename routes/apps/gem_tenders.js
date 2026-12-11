@@ -20,9 +20,11 @@ import { fileGemTender } from "../../services/gem_tender_documents.js";
 
 /** Filed is excluded: it goes through POST /:id/file with documents. */
 const gemTenderManualStageLiteral = t.Union([
-    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_DOCS),
+    t.Literal(GEM_TENDER_STAGES.READY_TO_START),
+    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS),
+    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS),
     t.Literal(GEM_TENDER_STAGES.WAITING_FOR_GEM),
-    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_QUOTE),
+    t.Literal(GEM_TENDER_STAGES.QUOTE_REQUESTED),
     t.Literal(GEM_TENDER_STAGES.QUOTE_READY),
     t.Literal(GEM_TENDER_STAGES.PREPARING_DOCS),
     t.Literal(GEM_TENDER_STAGES.DOCUMENTS_READY),

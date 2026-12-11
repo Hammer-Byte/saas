@@ -66,9 +66,11 @@
         "missed",
     ]);
     const WORKABLE_PIPELINE_STAGES = new Set([
-        "waiting_for_docs",
+        "ready_to_start",
+        "waiting_for_oem_docs",
+        "waiting_for_hammerbyte_docs",
         "waiting_for_gem",
-        "waiting_for_quote",
+        "quote_requested",
         "quote_ready",
         "preparing_docs",
         "documents_ready",
@@ -302,9 +304,11 @@
         stageLabels = {};
     }
     const PIPELINE_STAGES = new Set([
-        "waiting_for_docs",
+        "ready_to_start",
+        "waiting_for_oem_docs",
+        "waiting_for_hammerbyte_docs",
         "waiting_for_gem",
-        "waiting_for_quote",
+        "quote_requested",
         "quote_ready",
         "preparing_docs",
         "documents_ready",
