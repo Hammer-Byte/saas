@@ -67,6 +67,7 @@
     ]);
     const WORKABLE_PIPELINE_STAGES = new Set([
         "ready_to_start",
+        "vendors_assigned",
         "waiting_for_oem_docs",
         "waiting_for_hammerbyte_docs",
         "waiting_for_gem",
@@ -305,6 +306,7 @@
     }
     const PIPELINE_STAGES = new Set([
         "ready_to_start",
+        "vendors_assigned",
         "waiting_for_oem_docs",
         "waiting_for_hammerbyte_docs",
         "waiting_for_gem",

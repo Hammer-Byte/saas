@@ -166,6 +166,7 @@ export const GEM_TENDER_PRIORITY_LABELS = {
 /** Stage is NULL until the tender is marked eligible; only these values are allowed after. */
 export const GEM_TENDER_STAGES = {
     READY_TO_START: "ready_to_start",
+    VENDORS_ASSIGNED: "vendors_assigned",
     WAITING_FOR_OEM_DOCS: "waiting_for_oem_docs",
     WAITING_FOR_HAMMERBYTE_DOCS: "waiting_for_hammerbyte_docs",
     WAITING_FOR_GEM: "waiting_for_gem",
@@ -178,6 +179,7 @@ export const GEM_TENDER_STAGES = {
 
 export const GEM_TENDER_STAGE_LABELS = {
     [GEM_TENDER_STAGES.READY_TO_START]: "Ready To Start",
+    [GEM_TENDER_STAGES.VENDORS_ASSIGNED]: "Vendors Assigned",
     [GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS]: "Waiting For OEM Docs",
     [GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS]: "Waiting for HammerByte Docs",
     [GEM_TENDER_STAGES.WAITING_FOR_GEM]: "Waiting for GEM",
@@ -190,6 +192,7 @@ export const GEM_TENDER_STAGE_LABELS = {
 
 export const GEM_TENDER_PIPELINE_STAGES = [
     GEM_TENDER_STAGES.READY_TO_START,
+    GEM_TENDER_STAGES.VENDORS_ASSIGNED,
     GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS,
     GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS,
     GEM_TENDER_STAGES.WAITING_FOR_GEM,
