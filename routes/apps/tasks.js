@@ -5,6 +5,7 @@ import {
     bulkUpdateTaskState,
     deleteTask,
     duplicateTask,
+    markTaskAssigneePaid,
     moveTaskToInvoice,
     updateTask,
     updateTaskState,
@@ -106,6 +107,15 @@ export default function (app) {
             detail: {
                 tags: ["Tasks"],
                 summary: "Duplicate a task",
+            },
+        })
+        .patch("/:id/assignee-paid", markTaskAssigneePaid, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+            }),
+            detail: {
+                tags: ["Tasks"],
+                summary: "Mark assignee paid and create expense",
             },
         })
         .post("/:id/move-to-invoice", moveTaskToInvoice, {

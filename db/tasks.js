@@ -268,6 +268,24 @@ export async function updateTaskChargeById({ id, charge }) {
     });
 }
 
+export async function updateTaskAssigneePaidById({
+    id,
+    assignee_paid,
+    assignee_paid_expense_id = null,
+}) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE TASKS
+            SET
+                assignee_paid = ${Boolean(assignee_paid)},
+                assignee_paid_expense_id = ${assignee_paid_expense_id}
+            WHERE id = ${id}
+        `,
+    ).catch((error) => {
+        logger.error(`updateTaskAssigneePaidById: ${error}`);
+    });
+}
+
 export async function updateTaskInvoiceLinkById({
     id,
     customer_invoice_id = null,

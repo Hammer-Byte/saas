@@ -556,6 +556,46 @@
         }
     });
 
+    const assigneePaidInput = document.getElementById("task-assignee-paid");
+    assigneePaidInput?.addEventListener("change", async () => {
+        if (assigneePaidInput.disabled) return;
+        if (!assigneePaidInput.checked) {
+            assigneePaidInput.checked = true;
+            return;
+        }
+        assigneePaidInput.checked = false;
+        if (!isTaskAdmin) return;
+
+        const confirmed = await showConfirm({
+            title: "Mark assignee paid?",
+            description: "This creates an expense for the assignee charge and cannot be undone.",
+            choices: [
+                { label: "Cancel", variant: "secondary", value: false },
+                { label: "Mark paid", variant: "danger", value: true },
+            ],
+        });
+        if (!confirmed) return;
+
+        assigneePaidInput.disabled = true;
+        try {
+            const response = await fetch(`/api/tasks/${taskId}/assignee-paid`, {
+                method: "PATCH",
+                credentials: "same-origin",
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to mark assignee paid.", "danger");
+                assigneePaidInput.disabled = false;
+                return;
+            }
+            window.location.reload();
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to mark assignee paid.", "danger");
+            assigneePaidInput.disabled = false;
+        }
+    });
+
     const moveToInvoiceForm = document.getElementById("task-move-to-invoice-form");
     const moveToInvoiceAlert = document.getElementById("task-move-to-invoice-alert");
     const moveToInvoiceSubmit = document.getElementById("task-move-to-invoice-submit");

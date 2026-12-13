@@ -13,6 +13,7 @@ import {
     createTask,
     deleteTaskById,
     getTaskById,
+    updateTaskAssigneePaidById,
     updateTaskById,
     updateTaskChargeById,
     updateTaskInvoiceLinkById,
@@ -20,7 +21,9 @@ import {
 } from "../db/tasks.js";
 import { createTaskActivity } from "../db/task_activities.js";
 import { getUserById } from "../db/users.js";
+import { createExpense } from "../db/expenses.js";
 import {
+    getIstDate,
     getIstDateTime,
     getMondayDate,
     getSundayDate,
@@ -1206,4 +1209,83 @@ export async function moveTaskToInvoice({ params, body, cookie, set }) {
         invoice: updatedInvoice,
         invoice_item_id: itemId,
     };
+}
+
+export async function markTaskAssigneePaid({ params, cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized" };
+    }
+    if (!isTaskAdminUser(currentUser)) {
+        set.status = 403;
+        return { error: "Only admins can mark assignee paid" };
+    }
+
+    const existingTask = await getTaskById({ id: params.id });
+    if (!existingTask) {
+        set.status = 404;
+        return { error: "Task not found" };
+    }
+    if (existingTask.assignee_paid) {
+        set.status = 400;
+        return { error: "Assignee paid cannot be reverted" };
+    }
+
+    const assigneeUserId = Number(existingTask.assignee_user_id || 0);
+    const burntHours = Number(existingTask.actual_hours || 0);
+    const { rate, source } = await resolveAssigneeHourlyRate({
+        userId: assigneeUserId,
+        projectId: existingTask.project_id,
+    });
+    const charge = roundMoney((burntHours || 0) * (rate || 0));
+    if (!(rate > 0) || !(charge > 0)) {
+        set.status = 400;
+        return { error: "Assignee paid is only available when hourly rate and charge are greater than 0" };
+    }
+
+    const taskTitle = String(existingTask.title || "Task").trim();
+    const titleBase = `Task payout — #${existingTask.id} — ${taskTitle}`;
+    const expenseTitle = titleBase.length > 128 ? `${titleBase.slice(0, 125)}...` : titleBase;
+    const rateLabel = source === "project" ? "project rate" : "default rate";
+    const assigneeName =
+        existingTask.assignee_full_name || existingTask.assignee_email || `User #${assigneeUserId}`;
+    const projectTitle = existingTask.project_title || "No project";
+    const description = [
+        `Task #${existingTask.id}`,
+        `Assignee: ${assigneeName}`,
+        `Burnt hours: ${burntHours}`,
+        `Rate: ${rate.toFixed(2)} (${rateLabel})`,
+        `Charge: ${charge.toFixed(2)}`,
+        `Project: ${projectTitle}`,
+    ].join(". ");
+
+    const expenseId = await createExpense({
+        title: expenseTitle,
+        description: description.slice(0, 512),
+        amount: charge,
+        expense_date: getIstDate(),
+        loaned: false,
+        non_gst_purchase: true,
+        media_id: null,
+    });
+    if (!expenseId) {
+        set.status = 400;
+        return { error: "Failed to create expense for assignee payout" };
+    }
+
+    await updateTaskAssigneePaidById({
+        id: existingTask.id,
+        assignee_paid: true,
+        assignee_paid_expense_id: expenseId,
+    });
+    await logTaskActivity({
+        task_id: existingTask.id,
+        user_id: currentUser.id,
+        activity: `Marked assignee paid (expense #${expenseId})`,
+    });
+
+    const task = await getTaskById({ id: existingTask.id });
+    set.status = 200;
+    return { message: "Assignee marked paid", task, expense_id: expenseId };
 }

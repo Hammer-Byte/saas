@@ -33,6 +33,11 @@
         !!projectId &&
         (task.state || "") === TASK_STATES.DONE &&
         burntHours > 0;
+    const assigneePaid = !!(task.assignee_paid);
+    const assigneePaidExpenseId = task.assignee_paid_expense_id
+        ? Number(task.assignee_paid_expense_id)
+        : null;
+    const canShowAssigneePaid = taskAdmin && assigneeHourlyRate > 0 && assigneeCharge > 0;
     const taskState = task.state || TASK_STATES.BACKLOG;
     const taskPriority = task.priority || TASK_PRIORITIES.P3;
     function normalizeDbDateTime(value) {
@@ -551,6 +556,30 @@
                         </div>
                     </div>
                 </div>
+
+                <% if (canShowAssigneePaid) { %>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input
+                                class="form-check-input"
+                                type="checkbox"
+                                id="task-assignee-paid"
+                                <%= assigneePaid ? "checked disabled" : "" %>
+                            />
+                            <label class="form-check-label" for="task-assignee-paid">Assignee paid</label>
+                        </div>
+                        <% if (assigneePaid) { %>
+                            <p class="small text-secondary mb-0">
+                                Paid and locked.
+                                <% if (assigneePaidExpenseId >= 1) { %>
+                                    <a href="/app/expenses/<%= assigneePaidExpenseId %>">Expense #<%= assigneePaidExpenseId %></a>
+                                <% } %>
+                            </p>
+                        <% } else { %>
+                            <p class="small text-secondary mb-0">Checking this creates an expense and cannot be undone.</p>
+                        <% } %>
+                    </div>
+                <% } %>
 
                 <h2 class="h6 mb-2"><%- icon('invoice') %>Invoice</h2>
                 <% if (invoiced) { %>

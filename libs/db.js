@@ -1092,6 +1092,8 @@ export async function generateDBTables() {
             overdue_alert_sent_on DATETIME NULL,
             customer_invoice_id INT NULL,
             invoice_item_id INT NULL,
+            assignee_paid BOOLEAN NOT NULL DEFAULT FALSE,
+            assignee_paid_expense_id INT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             CONSTRAINT fk_tasks_customer_project
@@ -1654,6 +1656,8 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         // Existing DBs: CREATE TABLE IF NOT EXISTS will not add new columns.
+        `ALTER TABLE TASKS ADD COLUMN assignee_paid BOOLEAN NOT NULL DEFAULT FALSE AFTER invoice_item_id`,
+        `ALTER TABLE TASKS ADD COLUMN assignee_paid_expense_id INT NULL AFTER assignee_paid`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope BOOLEAN NOT NULL DEFAULT FALSE AFTER eligible`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope_phrases_json TEXT NULL AFTER in_scope_phrase`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN extracted_text MEDIUMTEXT NULL AFTER in_scope_phrases_json`,
