@@ -18,8 +18,10 @@ RUN apt-get update \
         libxext6 \
         libxcb1 \
         zlib1g \
-        # PDF text extraction (gem tenders analyzer)
+        # PDF text extraction + OCR fallback (gem tenders analyzer)
         poppler-utils \
+        tesseract-ocr \
+        tesseract-ocr-eng \
         # Selenium Firefox + headless support
         firefox-esr \
         xvfb \

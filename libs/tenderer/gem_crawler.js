@@ -11,8 +11,15 @@ import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
     createGemTender,
     getAllGemTenderIds,
+    getGemTendersMissingExtractedText,
+    updateGemTenderExtractedScopeById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
+import {
+    buildCombinedExtractedText,
+    mediaPdfPathIfPresent,
+    readPdfDigitalText,
+} from "../gem_pdf_text.js";
 import {
     enrichSpecificationLinksWithMedia,
     ensureBidDocumentMedia,
@@ -402,22 +409,6 @@ const goToNextPage = async (driver, page) => {
         }
     }
     return false;
-};
-
-const readTenderText = async (tenderFile) => {
-    const process = Bun.spawn(["pdftotext", "-layout", tenderFile, "-"], {
-        stdout: "pipe",
-        stderr: "pipe",
-    });
-    const text = await new Response(process.stdout).text();
-    const code = await process.exited;
-
-    if (code !== 0) {
-        const errorText = await new Response(process.stderr).text();
-        throw new Error(errorText.trim() || `pdftotext failed for ${tenderFile}`);
-    }
-
-    return text;
 };
 
 const cleanValue = (value) => value?.replace(/\s+/g, " ").trim() || null;
@@ -1374,6 +1365,84 @@ function scanDetailsDiffer(existingTender, nextDetails) {
     return false;
 }
 
+/**
+ * Fill missing extracted_text from cached bid/SOW MEDIA (no GEM re-download).
+ * Runs first-time phrase check only when in_scope_phrases_json is still null.
+ * Returns { filled, in_scope_phrase, out_of_scope_reason } or null if nothing to do.
+ */
+async function backfillExtractedTextFromCachedMedia({
+    tenderRow,
+    inScopePhrases = [],
+    scanUserId = null,
+}) {
+    if (!tenderRow?.id) return null;
+    if (String(tenderRow.extracted_text || "").trim()) return null;
+
+    const bidPath = await mediaPdfPathIfPresent(tenderRow.document_media_id);
+    const specLinks = normalizeSpecificationLinks(tenderRow.specification_links, {
+        keepMedia: true,
+    });
+    const hasSpecMedia = specLinks.some((item) => Number(item.media_id) >= 1);
+    if (!bidPath && !hasSpecMedia) {
+        return null;
+    }
+
+    const combined = await buildCombinedExtractedText({
+        bidFilePath: bidPath,
+        specificationLinks: specLinks,
+    });
+    const extractedText = String(combined || "").trim() || null;
+    if (!extractedText) {
+        logger.info(
+            `Backfill found no text for ${tenderRow.tender_id || tenderRow.id} (empty extraction)`,
+        );
+        return null;
+    }
+
+    const phrasesNeverChecked =
+        tenderRow.in_scope_phrases_json == null ||
+        String(tenderRow.in_scope_phrases_json).trim() === "";
+    const scopeChecked = phrasesNeverChecked && !!scanUserId;
+    const matchedPhrases = scopeChecked
+        ? findAllInScopePhrases(extractedText, inScopePhrases)
+        : [];
+    const phrase = matchedPhrases.length ? matchedPhrases[0] : null;
+
+    await updateGemTenderExtractedScopeById({
+        id: tenderRow.id,
+        extracted_text: extractedText,
+        ...(scopeChecked
+            ? {
+                  in_scope_phrase: phrase,
+                  in_scope_phrases_json: matchedPhrases.length
+                      ? JSON.stringify(matchedPhrases)
+                      : "[]",
+              }
+            : {}),
+    });
+
+    logger.info(
+        `Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}` +
+            (scopeChecked
+                ? phrase
+                    ? ` (in scope: "${phrase}")`
+                    : " (no in scope phrase)"
+                : ""),
+    );
+
+    const result = { filled: true, in_scope_phrase: phrase || null };
+    if (scopeChecked && !phrase) {
+        const marked = await markTenderOutOfScopeFromScan({
+            tenderRowId: tenderRow.id,
+            userId: scanUserId,
+        });
+        if (marked) {
+            result.out_of_scope_reason = NO_IN_SCOPE_PHRASE_REASON;
+        }
+    }
+    return result;
+}
+
 export const processTender = async ({
     tenderFile,
     category_group_id = null,
@@ -1391,8 +1460,14 @@ export const processTender = async ({
     let bidPromoted = false;
     try {
         const pdfBuffer = buffer || (await readFile(tenderFile));
-        const pdfText = await readTenderText(tenderFile);
-        const gemTenderDetails = extractTenderDetails(pdfText, pdfBuffer);
+        // Structured fields come from digital bid text only (avoid OCR noise).
+        let bidDigitalText = "";
+        try {
+            bidDigitalText = await readPdfDigitalText(tenderFile);
+        } catch (error) {
+            logger.error(`Bid digital text failed for ${tender_id}: ${error}`);
+        }
+        const gemTenderDetails = extractTenderDetails(bidDigitalText, pdfBuffer);
         const resolvedCategoryGroupId =
             category_group_id != null && Number(category_group_id) >= 1
                 ? Number(category_group_id)
@@ -1430,18 +1505,26 @@ export const processTender = async ({
                 tenderId: tender_id,
             })) || null;
 
+        const bidPathForExtract =
+            (await mediaPdfPathIfPresent(document_media_id)) || tenderFile;
+        const combinedExtractedText = await buildCombinedExtractedText({
+            bidFilePath: bidPathForExtract,
+            specificationLinks: normalizeSpecificationLinks(
+                gemTenderDetails.specification_links,
+                { keepMedia: true },
+            ),
+        });
+        const extractedText = String(combinedExtractedText || "").trim() || null;
+
         // category_group_id / tender_category_id are set only on insert; never overwritten on re-scan.
         if (!existingTender) {
-            // New tenders only: the PDF text must contain at least one saved in scope phrase (the whole
-            // phrase). The matched phrase is stored on the tender row. If none is found the tender is
-            // marked out of scope on behalf of whoever started the scan. Nothing is checked when the
-            // PDF text is empty (extraction failed). A failure after the insert never undoes it.
-            const scopeChecked = !!scanUserId && !!String(pdfText || "").trim();
+            // New tenders only: bid + SOW text must contain at least one saved in scope phrase.
+            // Empty combined text skips the check. A failure after insert never undoes it.
+            const scopeChecked = !!scanUserId && !!extractedText;
             const matchedPhrases = scopeChecked
-                ? findAllInScopePhrases(pdfText, inScopePhrases)
+                ? findAllInScopePhrases(extractedText, inScopePhrases)
                 : [];
             const phrase = matchedPhrases.length ? matchedPhrases[0] : null;
-            const extractedText = String(pdfText || "").trim() || null;
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
@@ -1496,7 +1579,6 @@ export const processTender = async ({
             gemTenderDetails,
             existingTender,
         });
-        const extractedText = String(pdfText || "").trim() || null;
         const extractedChanged =
             extractedText != null &&
             String(existingTender?.extracted_text || "").trim() !== extractedText;
@@ -1653,7 +1735,17 @@ export const searchTendersByKeyword = async (
         await ensureTenderStorage();
 
         const knownTenderIds = new Set(await getAllGemTenderIds());
-        logger.info(`Scan skip cache loaded: ${knownTenderIds.size} existing tender id(s)`);
+        const missingTextByTenderId = new Map();
+        for (const row of await getGemTendersMissingExtractedText()) {
+            const key = String(row?.tender_id || "").trim();
+            if (key) missingTextByTenderId.set(key, row);
+        }
+        logger.info(
+            `Scan skip cache loaded: ${knownTenderIds.size} existing tender id(s)` +
+                (missingTextByTenderId.size
+                    ? `, ${missingTextByTenderId.size} missing extracted text`
+                    : ""),
+        );
 
         let page;
 
@@ -1779,6 +1871,43 @@ export const searchTendersByKeyword = async (
                     }
 
                     if (knownTenderIds.has(tenderId)) {
+                        const pendingBackfill = missingTextByTenderId.get(tenderId);
+                        if (pendingBackfill) {
+                            try {
+                                const backfill = await backfillExtractedTextFromCachedMedia({
+                                    tenderRow: pendingBackfill,
+                                    inScopePhrases,
+                                    scanUserId,
+                                });
+                                missingTextByTenderId.delete(tenderId);
+                                if (backfill?.filled) {
+                                    result.skipped_existing += 1;
+                                    recordScanTender(result, "existing", {
+                                        tender_id: tenderId,
+                                        backfilled_text: true,
+                                    });
+                                    if (backfill.in_scope_phrase) {
+                                        result.in_scope += 1;
+                                        recordScanTender(result, "in_scope", {
+                                            tender_id: tenderId,
+                                            phrase: backfill.in_scope_phrase,
+                                        });
+                                    } else if (backfill.out_of_scope_reason) {
+                                        result.out_of_scope += 1;
+                                        recordScanTender(result, "out_of_scope", {
+                                            tender_id: tenderId,
+                                            reason: backfill.out_of_scope_reason,
+                                        });
+                                    }
+                                    if (first_result_only) stop = true;
+                                    continue;
+                                }
+                            } catch (error) {
+                                logger.error(
+                                    `Backfill failed for already-inserted ${tenderId}: ${error}`,
+                                );
+                            }
+                        }
                         logger.info(`Skipping already-inserted tender: ${tenderId}`);
                         result.skipped_existing += 1;
                         recordScanTender(result, "existing", { tender_id: tenderId });

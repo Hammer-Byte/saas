@@ -323,6 +323,101 @@ export async function getAllGemTenderIds() {
         });
 }
 
+/** Tenders missing extracted PDF text (for scan-time backfill from cached MEDIA). */
+export async function getGemTendersMissingExtractedText() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                id,
+                tender_id,
+                document_media_id,
+                specification_links,
+                in_scope_phrase,
+                in_scope_phrases_json,
+                extracted_text
+            FROM GEM_TENDERS
+            WHERE extracted_text IS NULL
+               OR TRIM(extracted_text) = ''
+        `,
+    )
+        .then((rows) => rows || [])
+        .catch((error) => {
+            logger.error(`getGemTendersMissingExtractedText: ${error}`);
+            return [];
+        });
+}
+
+export async function updateGemTenderExtractedScopeById({
+    id,
+    extracted_text = null,
+    in_scope_phrase = undefined,
+    in_scope_phrases_json = undefined,
+}) {
+    const tenderId = Number(id);
+    if (!(tenderId >= 1)) {
+        throw new Error("updateGemTenderExtractedScopeById: invalid id");
+    }
+
+    const extractedTextValue =
+        extracted_text == null || !String(extracted_text).trim()
+            ? null
+            : String(extracted_text);
+
+    const hasPhrase = in_scope_phrase !== undefined;
+    const hasPhrasesJson = in_scope_phrases_json !== undefined;
+    const phraseValue = hasPhrase
+        ? in_scope_phrase
+            ? String(in_scope_phrase).slice(0, 255)
+            : null
+        : undefined;
+    const phrasesJsonValue = hasPhrasesJson
+        ? in_scope_phrases_json == null
+            ? null
+            : typeof in_scope_phrases_json === "string"
+              ? in_scope_phrases_json
+              : JSON.stringify(in_scope_phrases_json)
+        : undefined;
+
+    await executeSQLQuery((sql) => {
+        if (hasPhrase && hasPhrasesJson) {
+            return sql`
+                UPDATE GEM_TENDERS
+                SET
+                    extracted_text = ${extractedTextValue},
+                    in_scope_phrase = ${phraseValue},
+                    in_scope_phrases_json = ${phrasesJsonValue}
+                WHERE id = ${tenderId}
+            `;
+        }
+        if (hasPhrase) {
+            return sql`
+                UPDATE GEM_TENDERS
+                SET
+                    extracted_text = ${extractedTextValue},
+                    in_scope_phrase = ${phraseValue}
+                WHERE id = ${tenderId}
+            `;
+        }
+        if (hasPhrasesJson) {
+            return sql`
+                UPDATE GEM_TENDERS
+                SET
+                    extracted_text = ${extractedTextValue},
+                    in_scope_phrases_json = ${phrasesJsonValue}
+                WHERE id = ${tenderId}
+            `;
+        }
+        return sql`
+            UPDATE GEM_TENDERS
+            SET extracted_text = ${extractedTextValue}
+            WHERE id = ${tenderId}
+        `;
+    }).catch((error) => {
+        logger.error(`updateGemTenderExtractedScopeById: ${error}`);
+        throw error;
+    });
+}
+
 export async function getAllGemTenders({ from, to }) {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     if (!datePattern.test(String(from || "")) || !datePattern.test(String(to || ""))) {
