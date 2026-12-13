@@ -6,7 +6,12 @@ import {
     getGemTenderCategoryByName,
     updateGemTenderCategoryById,
 } from "../db/gem_tender_categories.js";
-import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
+import { attachVendorsToCategories } from "../db/gem_vendors.js";
+import {
+    GEM_SCANNER_FEATURES,
+    hasGemScannerAccess,
+    requireGemScannerAuthority,
+} from "./gem_scanner_access.js";
 
 /** Changing categories needs the Categories tab authority. */
 async function requireScannerAuthority({ cookie, set }) {
@@ -37,11 +42,20 @@ function asName(value) {
 }
 
 export async function listGemTenderCategories({ cookie, set }) {
-    if (!(await requireCategoryListAuthority({ cookie, set }))) {
+    const currentUser = await requireCategoryListAuthority({ cookie, set });
+    if (!currentUser) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
+    let categories = await getAllGemTenderCategories();
+    const user = {
+        authorities: currentUser.authorities,
+        super_admin: !!currentUser.super_admin,
+    };
+    if (hasGemScannerAccess(user, GEM_SCANNER_FEATURES.CATEGORIES)) {
+        categories = await attachVendorsToCategories(categories);
+    }
     set.status = 200;
-    return { categories: await getAllGemTenderCategories() };
+    return { categories };
 }
 
 export async function addGemTenderCategory({ body, cookie, set }) {

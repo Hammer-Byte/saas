@@ -14,6 +14,11 @@ import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
 import { getCurrentUser } from "./authentication.js";
+import {
+    GEM_SCANNER_FEATURES,
+    requireGemScannerAuthority,
+    scannerAuthError,
+} from "./gem_scanner_access.js";
 
 export function canManageGemVendors(currentUser) {
     if (!currentUser?.id) {
@@ -36,20 +41,28 @@ export function canAssignGemTenderVendors(currentUser) {
     return hasAuthority(currentUser.authorities, AUTHORITIES.ASSIGN_GEM_TENDER_VENDOR);
 }
 
-async function requireManager({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized", currentUser: null };
-    }
-    if (!canManageGemVendors(currentUser)) {
-        set.status = 403;
-        return {
-            error: "Only a super admin or users with manage GEM vendors authority can do this",
-            currentUser,
-        };
-    }
-    return { currentUser };
+async function requireVendorCatalog({ cookie, set }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.VENDORS],
+    });
+}
+
+async function requireVendorList({ cookie, set }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        any: [GEM_SCANNER_FEATURES.VENDORS, GEM_SCANNER_FEATURES.CATEGORIES],
+    });
+}
+
+async function requireCategoryAssign({ cookie, set }) {
+    return await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.CATEGORIES],
+    });
 }
 
 function asName(value) {
@@ -57,6 +70,56 @@ function asName(value) {
         .trim()
         .replace(/\s+/g, " ")
         .slice(0, 255);
+}
+
+function asWebsite(value) {
+    const website = String(value || "")
+        .trim()
+        .slice(0, 512);
+    return website || null;
+}
+
+function asEmails(value) {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    const seen = new Set();
+    const emails = [];
+    for (const item of value) {
+        const email = String(item || "")
+            .trim()
+            .slice(0, 255);
+        if (!email) continue;
+        const key = email.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        emails.push(email);
+    }
+    return emails;
+}
+
+function asPhones(value) {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+    const phones = [];
+    const seen = new Set();
+    for (const item of value) {
+        const number = String(
+            item && typeof item === "object" ? item.number : item || "",
+        )
+            .trim()
+            .slice(0, 64);
+        if (!number) continue;
+        const key = number.replace(/\s+/g, "");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        phones.push({
+            number,
+            whatsapp: !!(item && typeof item === "object" && item.whatsapp),
+        });
+    }
+    return phones;
 }
 
 function asCategoryIds(value) {
@@ -76,10 +139,25 @@ async function validateCategoryIds(categoryIds) {
     return { ok: true };
 }
 
+function contactsFromBody(body) {
+    const emails = asEmails(body?.emails);
+    const phones = asPhones(body?.phones);
+    if (!emails.length) {
+        return { error: "At least one email is required" };
+    }
+    if (!phones.length) {
+        return { error: "At least one phone number is required" };
+    }
+    return {
+        website: asWebsite(body?.website),
+        emails_json: JSON.stringify(emails),
+        phones_json: JSON.stringify(phones),
+    };
+}
+
 export async function listGemVendors({ cookie, set, query }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireVendorList({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const tenderCategoryId = Number(query?.tender_category_id || 0);
@@ -95,9 +173,8 @@ export async function listGemVendors({ cookie, set, query }) {
 }
 
 export async function getGemVendor({ params, cookie, set }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireVendorCatalog({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const vendor = await getGemVendorById({ id: params.id });
@@ -112,15 +189,20 @@ export async function getGemVendor({ params, cookie, set }) {
 }
 
 export async function addGemVendor({ body, cookie, set }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireVendorCatalog({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const name = asName(body?.name);
     if (!name) {
         set.status = 400;
         return { error: "Vendor name is required" };
+    }
+
+    const contacts = contactsFromBody(body);
+    if (contacts.error) {
+        set.status = 400;
+        return { error: contacts.error };
     }
 
     const categoryIds = asCategoryIds(body?.tender_category_ids ?? body?.category_ids);
@@ -132,7 +214,12 @@ export async function addGemVendor({ body, cookie, set }) {
         }
     }
 
-    const id = await createGemVendor({ name });
+    const id = await createGemVendor({
+        name,
+        website: contacts.website,
+        emails_json: contacts.emails_json,
+        phones_json: contacts.phones_json,
+    });
     if (!id) {
         set.status = 400;
         return { error: "Failed to create vendor" };
@@ -153,9 +240,8 @@ export async function addGemVendor({ body, cookie, set }) {
 }
 
 export async function updateGemVendor({ params, body, cookie, set }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireVendorCatalog({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const existing = await getGemVendorById({ id: params.id });
@@ -170,6 +256,12 @@ export async function updateGemVendor({ params, body, cookie, set }) {
         return { error: "Vendor name is required" };
     }
 
+    const contacts = contactsFromBody(body);
+    if (contacts.error) {
+        set.status = 400;
+        return { error: contacts.error };
+    }
+
     const hasCategoryField =
         body?.tender_category_ids !== undefined || body?.category_ids !== undefined;
     const categoryIds = asCategoryIds(body?.tender_category_ids ?? body?.category_ids);
@@ -181,7 +273,13 @@ export async function updateGemVendor({ params, body, cookie, set }) {
         }
     }
 
-    await updateGemVendorById({ id: existing.id, name });
+    await updateGemVendorById({
+        id: existing.id,
+        name,
+        website: contacts.website,
+        emails_json: contacts.emails_json,
+        phones_json: contacts.phones_json,
+    });
     if (hasCategoryField) {
         await replaceGemVendorCategories({
             vendor_id: existing.id,
@@ -197,9 +295,8 @@ export async function updateGemVendor({ params, body, cookie, set }) {
 }
 
 export async function deleteGemVendor({ params, cookie, set }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireVendorCatalog({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const existing = await getGemVendorById({ id: params.id });
@@ -214,9 +311,8 @@ export async function deleteGemVendor({ params, cookie, set }) {
 }
 
 export async function setCategoryVendors({ params, body, cookie, set }) {
-    const gate = await requireManager({ cookie, set });
-    if (gate.error) {
-        return { error: gate.error };
+    if (!(await requireCategoryAssign({ cookie, set }))) {
+        return scannerAuthError(set);
     }
 
     const tenderCategoryId = Number(params.tenderCategoryId || params.id || 0);

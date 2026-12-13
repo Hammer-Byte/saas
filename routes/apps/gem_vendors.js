@@ -43,6 +43,15 @@ export default function (app) {
         .post("/", addGemVendor, {
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
+                website: t.Optional(t.String({ maxLength: 512 })),
+                emails: t.Array(t.String({ minLength: 1, maxLength: 255 }), { minItems: 1 }),
+                phones: t.Array(
+                    t.Object({
+                        number: t.String({ minLength: 1, maxLength: 64 }),
+                        whatsapp: t.Optional(t.Boolean()),
+                    }),
+                    { minItems: 1 },
+                ),
                 tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
@@ -56,6 +65,15 @@ export default function (app) {
             }),
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
+                website: t.Optional(t.String({ maxLength: 512 })),
+                emails: t.Array(t.String({ minLength: 1, maxLength: 255 }), { minItems: 1 }),
+                phones: t.Array(
+                    t.Object({
+                        number: t.String({ minLength: 1, maxLength: 64 }),
+                        whatsapp: t.Optional(t.Boolean()),
+                    }),
+                    { minItems: 1 },
+                ),
                 tender_category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {

@@ -1644,15 +1644,15 @@ export const uiRoutes = new Elysia()
                 const needsTenderCategories =
                     scannerAccess.direct ||
                     scannerAccess.advance ||
-                    scannerAccess.categories ||
-                    scannerAccess.vendors;
+                    scannerAccess.categories;
                 let tenderCategories = [];
                 if (needsTenderCategories) {
                     tenderCategories = await getAllGemTenderCategories();
-                    if (scannerAccess.vendors) {
+                    if (scannerAccess.categories) {
                         tenderCategories = await attachVendorsToCategories(tenderCategories);
                     }
                 }
+                const loadVendors = scannerAccess.vendors || scannerAccess.categories;
                 return render(
                     "gem-categories",
                     appPage(session, {
@@ -1665,7 +1665,7 @@ export const uiRoutes = new Elysia()
                         inScopePhrases: scannerAccess.inScope
                             ? (await getAllGemInScopePhrases()) ?? []
                             : [],
-                        vendors: scannerAccess.vendors
+                        vendors: loadVendors
                             ? await attachCategoriesToVendors(await getAllGemVendors())
                             : [],
                         aiRules: scannerAccess.aiRules ? await getAllGemAiRules() : [],

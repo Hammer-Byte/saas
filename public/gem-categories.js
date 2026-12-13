@@ -6,6 +6,7 @@
         categories: page.categories || [],
         scanKeywords: page.scanKeywords || [],
         tenderCategories: page.tenderCategories || [],
+        vendors: page.vendors || [],
         phrases: page.inScopePhrases || [],
     };
     const selectedKeywordIds = new Set();
@@ -30,7 +31,7 @@
     // Scan button only exists for users with the scan authority; the server enforces it as well.
     let activeScannerTab = page.initialTab || "direct";
 
-    const tenderCategoriesTbody = document.getElementById("gem-tender-categories-tbody");
+    const tenderCategoriesList = document.getElementById("gem-tender-categories-list");
     const tenderCategoriesEmpty = document.getElementById("gem-tender-categories-empty");
     const tenderCategoriesTableWrap = document.getElementById("gem-tender-categories-table-wrap");
     const tenderCategoryAddButton = document.getElementById("gem-tender-category-add-btn");
@@ -797,20 +798,68 @@
     function renderTenderCategories() {
         tenderCategoriesEmpty.classList.toggle("d-none", state.tenderCategories.length > 0);
         tenderCategoriesTableWrap.classList.toggle("d-none", state.tenderCategories.length === 0);
-        tenderCategoriesTbody.innerHTML = state.tenderCategories
-            .map(
-                (tenderCategory) => `
-                <tr data-id="${tenderCategory.id}">
-                    <td>${tenderCategory.id}</td>
-                    <td>${escapeHtml(tenderCategory.name)}</td>
-                    <td class="text-end">
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary gem-tender-category-edit-btn" title="Edit category" aria-label="Edit category">${editIcon}</button>
-                            <button type="button" class="btn btn-outline-danger gem-tender-category-delete-btn" title="Delete category" aria-label="Delete category">${deleteIcon}</button>
+        if (!tenderCategoriesList) return;
+        tenderCategoriesList.innerHTML = state.tenderCategories
+            .map((tenderCategory) => {
+                const assignedIds = new Set(
+                    (tenderCategory.vendor_ids || []).map(Number).filter((id) => id >= 1),
+                );
+                const names = tenderCategory.vendor_names || [];
+                const summary = names.length
+                    ? `${names.length} vendor${names.length === 1 ? "" : "s"}`
+                    : "No vendors";
+                const vendorChecks = state.vendors.length
+                    ? state.vendors
+                          .map((vendor) => {
+                              const checked = assignedIds.has(Number(vendor.id)) ? "checked" : "";
+                              return `
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input gem-category-vendor-option"
+                                        type="checkbox"
+                                        value="${vendor.id}"
+                                        id="gem-cat-${tenderCategory.id}-vendor-${vendor.id}"
+                                        ${checked}
+                                    />
+                                    <label class="form-check-label" for="gem-cat-${tenderCategory.id}-vendor-${vendor.id}">
+                                        ${escapeHtml(vendor.name || "")}
+                                    </label>
+                                </div>`;
+                          })
+                          .join("")
+                    : `<p class="text-secondary small mb-0">No vendors yet. Add them on the Vendors tab.</p>`;
+                return `
+                <div class="accordion-item" data-id="${tenderCategory.id}">
+                    <h2 class="accordion-header d-flex align-items-stretch">
+                        <button
+                            class="accordion-button collapsed"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#gem-tender-cat-${tenderCategory.id}"
+                            aria-expanded="false"
+                            aria-controls="gem-tender-cat-${tenderCategory.id}"
+                        >
+                            <span class="me-2">${escapeHtml(tenderCategory.name)}</span>
+                            <span class="text-secondary small">${escapeHtml(summary)}</span>
+                        </button>
+                        <div class="d-flex align-items-center gap-1 px-2 border-bottom">
+                            <button type="button" class="btn btn-sm btn-outline-secondary gem-tender-category-edit-btn" title="Edit category" aria-label="Edit category">${editIcon}</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger gem-tender-category-delete-btn" title="Delete category" aria-label="Delete category">${deleteIcon}</button>
                         </div>
-                    </td>
-                </tr>`,
-            )
+                    </h2>
+                    <div
+                        id="gem-tender-cat-${tenderCategory.id}"
+                        class="accordion-collapse collapse"
+                        data-bs-parent="#gem-tender-categories-list"
+                    >
+                        <div class="accordion-body">
+                            <p class="small text-secondary">Assign vendors to this category.</p>
+                            ${vendorChecks}
+                            <button type="button" class="btn btn-sm btn-primary mt-3 gem-category-vendors-save">Save vendors</button>
+                        </div>
+                    </div>
+                </div>`;
+            })
             .join("");
     }
 
@@ -875,11 +924,11 @@
         }
     });
 
-    tenderCategoriesTbody.addEventListener("click", async (event) => {
-        const row = event.target.closest("tr[data-id]");
-        if (!row) return;
-        const id = Number(row.dataset.id);
-        const tenderCategory = state.tenderCategories.find((item) => item.id === id);
+    tenderCategoriesList?.addEventListener("click", async (event) => {
+        const item = event.target.closest(".accordion-item[data-id]");
+        if (!item) return;
+        const id = Number(item.dataset.id);
+        const tenderCategory = state.tenderCategories.find((row) => Number(row.id) === id);
         if (!tenderCategory) return;
 
         if (event.target.closest(".gem-tender-category-edit-btn")) {
@@ -897,14 +946,43 @@
                 const { ok, data } = await apiRequest(`/api/gem-tender-categories/${id}`, "DELETE");
                 if (!ok) {
                     showAlert(alertElement, data.error || "Failed to delete category.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+                    window.scrollTo({ top: 0, behavior: "smooth" });
                     return;
                 }
                 await Promise.all([loadTenderCategories(), loadScanKeywords(), loadGroups()]);
             } catch (error) {
                 console.error(error);
                 showAlert(alertElement, "Failed to delete category.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+            return;
+        }
+
+        if (event.target.closest(".gem-category-vendors-save")) {
+            const vendorIds = [...item.querySelectorAll(".gem-category-vendor-option:checked")]
+                .map((input) => Number(input.value))
+                .filter((vendorId) => vendorId >= 1);
+            const saveButton = event.target.closest(".gem-category-vendors-save");
+            saveButton.disabled = true;
+            try {
+                const { ok, data } = await apiRequest(
+                    `/api/gem-vendors/by-category/${id}`,
+                    "PATCH",
+                    { vendor_ids: vendorIds },
+                );
+                if (!ok) {
+                    showAlert(alertElement, data.error || "Failed to save vendors.");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    return;
+                }
+                showAlert(alertElement, "Vendors saved.", "success");
+                await loadTenderCategories();
+            } catch (error) {
+                console.error(error);
+                showAlert(alertElement, "Failed to save vendors.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            } finally {
+                saveButton.disabled = false;
             }
         }
     });

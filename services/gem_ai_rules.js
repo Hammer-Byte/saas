@@ -6,8 +6,11 @@ import {
     updateGemAiRuleById,
 } from "../db/gem_ai_rules.js";
 import { executeSQLQuery } from "../libs/db.js";
-import { canManageGemVendors } from "./gem_vendors.js";
-import { getCurrentUser } from "./authentication.js";
+import {
+    GEM_SCANNER_FEATURES,
+    requireGemScannerAuthority,
+    scannerAuthError,
+} from "./gem_scanner_access.js";
 
 const MAX_BODY_CHARS = 100000;
 const MAX_TITLE_CHARS = 255;
@@ -16,17 +19,13 @@ export const GEM_AI_RULE_SCOPE_ID = 1;
 export const GEM_AI_RULE_ELIGIBILITY_ID = 2;
 
 async function requireManager({ cookie, set }) {
-    const currentUser = await getCurrentUser({ cookie });
-    if (!currentUser?.id) {
-        set.status = 401;
-        return { error: "Unauthorized", currentUser: null };
-    }
-    if (!canManageGemVendors(currentUser)) {
-        set.status = 403;
-        return {
-            error: "Only a super admin or users with manage GEM vendors authority can do this",
-            currentUser,
-        };
+    const currentUser = await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.AI_RULES],
+    });
+    if (!currentUser) {
+        return { error: scannerAuthError(set).error, currentUser: null };
     }
     return { currentUser };
 }

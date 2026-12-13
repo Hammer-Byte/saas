@@ -799,6 +799,9 @@ export async function generateDBTables() {
         `CREATE TABLE IF NOT EXISTS GEM_VENDORS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
+            website VARCHAR(512) NULL,
+            emails_json TEXT NULL,
+            phones_json TEXT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )`,
@@ -1624,7 +1627,9 @@ export async function generateDBTables() {
                 'USE_GEM_SCANNER_CATEGORIES',
                 'USE_GEM_SCANNER_IN_SCOPE_PHRASES',
                 'USE_GEM_SCANNER_SCOPE',
-                'USE_GEM_SCANNER_ELIGIBILITY_RULES'
+                'USE_GEM_SCANNER_ELIGIBILITY_RULES',
+                'USE_GEM_SCANNER_VENDORS',
+                'USE_GEM_SCANNER_AI_RULES'
             )
             AND NOT EXISTS (
                 SELECT 1 FROM ROLE_AUTHORITIES AS EXISTING
@@ -1661,6 +1666,20 @@ export async function generateDBTables() {
         `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope BOOLEAN NOT NULL DEFAULT FALSE AFTER eligible`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope_phrases_json TEXT NULL AFTER in_scope_phrase`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN extracted_text MEDIUMTEXT NULL AFTER in_scope_phrases_json`,
+        `ALTER TABLE GEM_VENDORS ADD COLUMN website VARCHAR(512) NULL AFTER name`,
+        `ALTER TABLE GEM_VENDORS ADD COLUMN emails_json TEXT NULL AFTER website`,
+        `ALTER TABLE GEM_VENDORS ADD COLUMN phones_json TEXT NULL AFTER emails_json`,
+        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
+            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
+            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
+            INNER JOIN AUTHORITIES AS MANAGE_VENDORS
+                ON MANAGE_VENDORS.id = PAGE_GRANTS.authority_id
+                AND MANAGE_VENDORS.title = 'MANAGE_GEM_VENDORS'
+            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
+            WHERE NEW_AUTHORITIES.title IN (
+                'USE_GEM_SCANNER_VENDORS',
+                'USE_GEM_SCANNER_AI_RULES'
+            )`,
     ];
 
     for (const table of requiredTables) {

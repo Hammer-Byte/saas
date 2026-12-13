@@ -1,10 +1,54 @@
 import { logger } from "@hammerbyte/utils";
 import { executeSQLQuery } from "../libs/db.js";
 
-export async function createGemVendor({ name }) {
+function parseJsonArray(value) {
+    if (Array.isArray(value)) return value;
+    if (value == null || value === "") return [];
+    try {
+        const parsed = typeof value === "string" ? JSON.parse(value) : value;
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+export function parseVendorContacts(row) {
+    if (!row) return row;
+    const emails = parseJsonArray(row.emails_json).map((item) => String(item || "").trim()).filter(Boolean);
+    const phones = parseJsonArray(row.phones_json)
+        .map((item) => {
+            if (item && typeof item === "object") {
+                const number = String(item.number || "").trim();
+                if (!number) return null;
+                return { number, whatsapp: !!item.whatsapp };
+            }
+            const number = String(item || "").trim();
+            if (!number) return null;
+            return { number, whatsapp: false };
+        })
+        .filter(Boolean);
+    return {
+        ...row,
+        website: row.website ? String(row.website) : "",
+        emails,
+        phones,
+    };
+}
+
+function mapVendorRows(result) {
+    return Array.from(result ?? []).map(parseVendorContacts);
+}
+
+export async function createGemVendor({ name, website = null, emails_json = null, phones_json = null }) {
     return await executeSQLQuery(
         (sql) => sql`
-            INSERT INTO GEM_VENDORS ${sql({ name }, "name")}
+            INSERT INTO GEM_VENDORS ${sql(
+                { name, website, emails_json, phones_json },
+                "name",
+                "website",
+                "emails_json",
+                "phones_json",
+            )}
         `,
     )
         .then((result) => result.lastInsertRowid)
@@ -13,11 +57,21 @@ export async function createGemVendor({ name }) {
         });
 }
 
-export async function updateGemVendorById({ id, name }) {
+export async function updateGemVendorById({
+    id,
+    name,
+    website = null,
+    emails_json = null,
+    phones_json = null,
+}) {
     await executeSQLQuery(
         (sql) => sql`
             UPDATE GEM_VENDORS
-            SET name = ${name}
+            SET
+                name = ${name},
+                website = ${website},
+                emails_json = ${emails_json},
+                phones_json = ${phones_json}
             WHERE id = ${id}
         `,
     ).catch((error) => {
@@ -41,7 +95,7 @@ export async function getGemVendorById({ id }) {
             WHERE id = ${id}
         `,
     )
-        .then((result) => (result.length ? result[0] : null))
+        .then((result) => (result.length ? parseVendorContacts(result[0]) : null))
         .catch((error) => {
             logger.error(`getGemVendorById: ${error}`);
             return null;
@@ -56,7 +110,7 @@ export async function getAllGemVendors() {
             ORDER BY name ASC, id ASC
         `,
     )
-        .then((result) => Array.from(result ?? []))
+        .then((result) => mapVendorRows(result))
         .catch((error) => {
             logger.error(`getAllGemVendors: ${error}`);
             return [];
@@ -155,7 +209,7 @@ export async function getGemVendorsByTenderCategoryId({ tender_category_id }) {
             ORDER BY GEM_VENDORS.name ASC, GEM_VENDORS.id ASC
         `,
     )
-        .then((result) => Array.from(result ?? []))
+        .then((result) => mapVendorRows(result))
         .catch((error) => {
             logger.error(`getGemVendorsByTenderCategoryId: ${error}`);
             return [];
