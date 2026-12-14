@@ -761,6 +761,19 @@
                     <% } %>
                 </div>
 
+                <% if (tenderVendors && tenderVendors.length) { %>
+                    <div class="d-flex flex-wrap gap-2 mb-3" id="gem-tender-vendor-docs-links">
+                        <% tenderVendors.forEach(function (row) { %>
+                            <a
+                                href="/app/gem-vendors/<%= row.vendor_id %>?tab=documents"
+                                class="btn btn-sm btn-outline-secondary"
+                            >
+                                <%= row.vendor_name || ("Vendor #" + row.vendor_id) %> docs
+                            </a>
+                        <% }) %>
+                    </div>
+                <% } %>
+
                 <div
                     id="gem-tender-documents-empty"
                     class="text-secondary <%= documents && documents.length ? 'd-none' : '' %>"
