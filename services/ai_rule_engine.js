@@ -355,13 +355,6 @@ export async function deleteAiRule({ params, cookie, set }) {
     if (gate.error) return { error: gate.error };
 
     const id = Number(params.id);
-    if (id === AI_RULE_SCOPE_ID || id === AI_RULE_ELIGIBILITY_ID) {
-        set.status = 400;
-        return {
-            error: "Scope and Eligibility rules cannot be deleted (public /api/scope and /api/rules aliases)",
-        };
-    }
-
     const existing = await getAiRuleById({ id });
     if (!existing) {
         set.status = 404;
