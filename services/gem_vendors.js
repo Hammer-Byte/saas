@@ -373,3 +373,39 @@ export async function setCategoryVendors({ params, body, cookie, set }) {
     set.status = 200;
     return { message: "Category vendors updated", category: enriched };
 }
+
+export async function setVendorCategories({ params, body, cookie, set }) {
+    if (!(await requireVendorCatalog({ cookie, set }))) {
+        return scannerAuthError(set);
+    }
+
+    const vendorId = Number(params.id || 0);
+    if (!(vendorId >= 1)) {
+        set.status = 400;
+        return { error: "Invalid vendor" };
+    }
+
+    const existing = await getGemVendorById({ id: vendorId });
+    if (!existing) {
+        set.status = 404;
+        return { error: "Vendor not found" };
+    }
+
+    const categoryIds = asCategoryIds(body?.tender_category_ids ?? body?.category_ids);
+    const categoryCheck = await validateCategoryIds(categoryIds);
+    if (categoryCheck.error) {
+        set.status = 400;
+        return { error: categoryCheck.error };
+    }
+
+    await replaceGemVendorCategories({
+        vendor_id: vendorId,
+        tender_category_ids: categoryIds,
+    });
+
+    const [vendor] = await attachCategoriesToVendors([
+        await getGemVendorById({ id: vendorId }),
+    ]);
+    set.status = 200;
+    return { message: "Vendor categories updated", vendor };
+}

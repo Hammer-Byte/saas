@@ -5,6 +5,7 @@ import {
     getGemVendor,
     listGemVendors,
     setCategoryVendors,
+    setVendorCategories,
     updateGemVendor,
 } from "../../services/gem_vendors.js";
 
@@ -29,6 +30,18 @@ export default function (app) {
             detail: {
                 tags: ["GEM Vendors"],
                 summary: "Replace vendors mapped to a tender category",
+            },
+        })
+        .patch("/:id/categories", setVendorCategories, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+            }),
+            body: t.Object({
+                tender_category_ids: t.Array(t.Numeric({ minimum: 1 })),
+            }),
+            detail: {
+                tags: ["GEM Vendors"],
+                summary: "Replace categories mapped to a GEM vendor",
             },
         })
         .get("/:id", getGemVendor, {
