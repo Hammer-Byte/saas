@@ -805,6 +805,23 @@ export async function generateDBTables() {
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_VENDOR_DOCUMENTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            vendor_id INT NOT NULL,
+            media_id INT NOT NULL,
+            description VARCHAR(512) NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_gem_vendor_documents_vendor
+                FOREIGN KEY (vendor_id)
+                REFERENCES GEM_VENDORS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_vendor_documents_media
+                FOREIGN KEY (media_id)
+                REFERENCES MEDIA(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_VENDOR_CATEGORIES (
             vendor_id INT NOT NULL,
             tender_category_id INT NOT NULL,

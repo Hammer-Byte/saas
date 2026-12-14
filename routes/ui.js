@@ -100,10 +100,13 @@ import {
     attachVendorsToCategories,
     attachCategoriesToVendors,
     getAllGemVendors,
+    getGemVendorById,
     getGemVendorsByTenderCategoryId,
     getGemTenderVendorsByTenderId,
     getGemTenderVendorsByTenderIds,
 } from "../db/gem_vendors.js";
+import { getGemVendorDocumentsByVendorId } from "../db/gem_vendor_documents.js";
+import { canManageGemVendorDocuments } from "../services/gem_vendor_documents.js";
 import { getAllGemAiRules } from "../db/gem_ai_rules.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
@@ -1624,6 +1627,32 @@ export const uiRoutes = new Elysia()
                         title: "Documents — GEM Tenders — HammerByte",
                         documents: await getAllGemDocuments(),
                         canManage: canManageGemDocuments(currentUser),
+                    }),
+                );
+            })
+            .get("/app/gem-vendor-documents/:vendorId", async ({ render, session, params, redirect }) => {
+                const currentUser = {
+                    id: session?.id,
+                    super_admin: !!session?.super_admin,
+                    authorities: session?.authorities ?? [],
+                };
+                if (!canManageGemVendorDocuments(currentUser)) {
+                    return redirect("/app");
+                }
+
+                const vendor = await getGemVendorById({ id: params.vendorId });
+                if (!vendor) {
+                    return redirect("/not-found");
+                }
+
+                return render(
+                    "gem-vendor-documents",
+                    appPage(session, {
+                        title: `Documents — ${vendor.name} — HammerByte`,
+                        vendor,
+                        documents: await getGemVendorDocumentsByVendorId({
+                            vendor_id: vendor.id,
+                        }),
                     }),
                 );
             })
