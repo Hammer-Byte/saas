@@ -58,8 +58,7 @@
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th scope="col" style="width: 10rem;">Name</th>
-                                    <th scope="col" style="width: 5.5rem;">Active</th>
+                                    <th scope="col" style="width: 12rem;">Name</th>
                                     <th scope="col" style="width: 10rem;">Categories</th>
                                     <th scope="col">Description</th>
                                     <th scope="col" style="width: 8rem;">Website</th>
@@ -77,13 +76,15 @@
                                         data-id="<%= vendor.id %>"
                                         data-category-ids="<%= categoryIds.join(',') %>"
                                     >
-                                        <td><%= vendor.name || "—" %></td>
                                         <td>
-                                            <% if (vendorActive) { %>
-                                                <span class="badge text-bg-success">Active</span>
-                                            <% } else { %>
-                                                <span class="badge text-bg-secondary">Inactive</span>
-                                            <% } %>
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                <span><%= vendor.name || "—" %></span>
+                                                <% if (vendorActive) { %>
+                                                    <span class="badge text-bg-success">Active</span>
+                                                <% } else { %>
+                                                    <span class="badge text-bg-secondary">Inactive</span>
+                                                <% } %>
+                                            </div>
                                         </td>
                                         <td class="small text-secondary">
                                             <%= categoryNames.length ? categoryNames.join(", ") : "—" %>
