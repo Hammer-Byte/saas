@@ -1638,6 +1638,23 @@ export const uiRoutes = new Elysia()
             .get("/app/gem-vendor-documents/:vendorId", ({ params, redirect }) =>
                 redirect(`/app/gem-vendors/${params.vendorId}?tab=documents`),
             )
+            .get("/app/gem-vendors", async ({ render, session, redirect }) => {
+                const currentUser = {
+                    id: session?.id,
+                    super_admin: !!session?.super_admin,
+                    authorities: session?.authorities ?? [],
+                };
+                if (!canManageGemVendorDocuments(currentUser)) {
+                    return redirect("/app");
+                }
+                return render(
+                    "gem-vendors",
+                    appPage(session, {
+                        title: "Vendors — GEM Tenders — HammerByte",
+                        vendors: await attachCategoriesToVendors(await getAllGemVendors()),
+                    }),
+                );
+            })
             .get("/app/gem-vendors/:id", async ({ render, session, params, query, redirect }) => {
                 const currentUser = {
                     id: session?.id,
@@ -1671,7 +1688,7 @@ export const uiRoutes = new Elysia()
                 );
             })
             .get("/app/gem-assistants", ({ redirect }) => redirect("/app/gem-categories"))
-            .get("/app/gem-categories", async ({ render, session, redirect }) => {
+            .get("/app/gem-categories", async ({ render, session, redirect, query }) => {
                 if (
                     !canUseGemCategories(session?.authorities, {
                         super_admin: session?.super_admin,
@@ -1687,7 +1704,9 @@ export const uiRoutes = new Elysia()
                         await getAllGemTenderCategories(),
                     );
                 }
-                const loadVendors = scannerAccess.vendors || scannerAccess.categories;
+                const requestedTab = String(query?.tab || "").toLowerCase();
+                const openId = Number(query?.open);
+                const range = resolveGemScanHistoryRange(query);
                 return render(
                     "gem-categories",
                     appPage(session, {
@@ -1697,9 +1716,28 @@ export const uiRoutes = new Elysia()
                         inScopePhrases: scannerAccess.inScope
                             ? (await getAllGemInScopePhrases()) ?? []
                             : [],
-                        vendors: loadVendors
+                        // Categories tab still needs vendors for assignment checkboxes.
+                        vendors: scannerAccess.categories
                             ? await attachCategoriesToVendors(await getAllGemVendors())
                             : [],
+                        initialTab: requestedTab,
+                        range,
+                        runs: await getAllGemTenderScanRuns({
+                            ...range,
+                            includeIds: openId >= 1 ? [openId] : [],
+                        }),
+                        canStop: hasGemScannerAccess(
+                            {
+                                authorities: session?.authorities,
+                                super_admin: session?.super_admin,
+                            },
+                            GEM_SCANNER_FEATURES.START_SCAN,
+                        ),
+                        openRunId: openId >= 1 ? openId : null,
+                        GEM_TENDER_SCAN_TYPE_LABELS,
+                        GEM_TENDER_SCAN_STATUS_LABELS,
+                        GEM_TENDER_SCAN_ITEM_TYPE_LABELS,
+                        GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS,
                     }),
                 );
             })
@@ -1735,46 +1773,22 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
-            .get("/app/gem-tender-scan-history", async ({ render, session, redirect, query }) => {
-                if (
-                    !canUseGemCategories(session?.authorities, {
-                        super_admin: session?.super_admin,
-                    })
-                ) {
-                    return redirect("/app");
-                }
+            .get("/app/gem-tender-scan-history", ({ redirect, query }) => {
+                const params = new URLSearchParams();
+                params.set("tab", "history");
                 const openId = Number(query?.open);
-                // Default to today only; a deep link (?open=ID) keeps that run visible too.
-                const range = resolveGemScanHistoryRange(query);
-                return render(
-                    "gem-tender-scan-history",
-                    appPage(session, {
-                        title: "Scan History — GEM Tenders — HammerByte",
-                        range,
-                        runs: await getAllGemTenderScanRuns({
-                            ...range,
-                            includeIds: openId >= 1 ? [openId] : [],
-                        }),
-                        // Stop needs the scan authority; details are inline, there is no separate page.
-                        canStop: hasGemScannerAccess(
-                            { authorities: session?.authorities, super_admin: session?.super_admin },
-                            GEM_SCANNER_FEATURES.START_SCAN,
-                        ),
-                        openRunId: openId >= 1 ? openId : null,
-                        GEM_TENDER_SCAN_TYPE_LABELS,
-                        GEM_TENDER_SCAN_STATUS_LABELS,
-                        GEM_TENDER_SCAN_ITEM_TYPE_LABELS,
-                        GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS,
-                    }),
-                );
+                if (openId >= 1) params.set("open", String(openId));
+                if (query?.from) params.set("from", String(query.from));
+                if (query?.to) params.set("to", String(query.to));
+                return redirect(`/app/gem-categories?${params}`);
             })
-            // Old per-run page: details now open inline on the history page.
+            // Old per-run page: details now open inline on the Scanner History tab.
             .get("/app/gem-tender-scan-history/:id", ({ redirect, params }) => {
                 const runId = Number(params.id);
                 return redirect(
                     runId >= 1
-                        ? `/app/gem-tender-scan-history?open=${runId}`
-                        : "/app/gem-tender-scan-history",
+                        ? `/app/gem-categories?tab=history&open=${runId}`
+                        : "/app/gem-categories?tab=history",
                 );
             })
             .get("/app/gem-keyword-tenders", ({ redirect, query }) => {

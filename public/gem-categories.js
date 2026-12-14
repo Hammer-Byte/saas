@@ -180,7 +180,7 @@
                                 </div>`;
                           })
                           .join("")
-                    : `<p class="text-secondary small mb-0">No vendors yet. Add them on the Vendors tab.</p>`;
+                    : `<p class="text-secondary small mb-0">No vendors yet. Add them on the Vendors page.</p>`;
                 return `
                 <div class="accordion-item" data-id="${tenderCategory.id}">
                     <h2 class="accordion-header d-flex align-items-stretch">

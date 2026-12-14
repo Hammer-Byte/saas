@@ -41,6 +41,7 @@
     const tableWrap = document.getElementById("gem-history-table-wrap");
     const emptyState = document.getElementById("gem-history-empty");
     const alertElement = document.getElementById("gem-history-alert");
+    if (!tbody || !tableWrap || !emptyState) return;
 
     let lastSignature = "";
     let pollTimer = null;
@@ -473,7 +474,12 @@
         bootstrap.Modal.getInstance(modalElement)?.hide();
         state.expanded.clear();
         state.details.clear();
-        history.replaceState(null, "", `?${new URLSearchParams({ from, to })}`);
+        const params = new URLSearchParams({ from, to });
+        // Keep the Scanner History tab selected when this panel is embedded there.
+        if (new URLSearchParams(window.location.search).get("tab") === "history") {
+            params.set("tab", "history");
+        }
+        history.replaceState(null, "", `?${params}`);
         lastSignature = "";
         await refresh();
         schedulePoll();

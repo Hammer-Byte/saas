@@ -15,14 +15,15 @@
 
         <div class="row g-4">
             <%
-                // Scanner tile: needs the Scanner page authority and at least one of its tab authorities.
                 const scanner = scannerAccess || {};
                 const showScannerTile = !!(
                     scanner.categories ||
                     scanner.inScope ||
-                    scanner.vendors ||
-                    scanner.canStartScan
+                    scanner.canStartScan ||
+                    !!super_admin ||
+                    (authorities || []).includes(AUTHORITIES.USE_PAGE_GEM_CATEGORIES)
                 );
+                const showVendorsTile = !!scanner.vendors;
             %>
             <% if (showScannerTile) { %>
             <div class="col-12 col-sm-6 col-lg-3">
@@ -31,7 +32,20 @@
                         <div class="card-body p-4">
                             <div class="app-section-icon mb-3">S</div>
                             <h2 class="h5 text-dark mb-2">Scanner</h2>
-                            <p class="text-secondary small mb-0">Daily Bid Start/End date-range scans on GeM, plus categories, phrases, and vendors.</p>
+                            <p class="text-secondary small mb-0">Daily Bid Start/End date-range scans, categories, phrases, and scan history.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <% } %>
+            <% if (showVendorsTile) { %>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/app/gem-vendors" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">V</div>
+                            <h2 class="h5 text-dark mb-2">Vendors</h2>
+                            <p class="text-secondary small mb-0">Vendor catalog, contacts, and registration documents.</p>
                         </div>
                     </div>
                 </a>
@@ -48,22 +62,6 @@
                             <div class="app-section-icon mb-3">T</div>
                             <h2 class="h5 text-dark mb-2">Tenders</h2>
                             <p class="text-secondary small mb-0">Browse matched tenders by end date, group, and other filters.</p>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <% } %>
-            <% if (
-                !!super_admin ||
-                (authorities || []).includes(AUTHORITIES.USE_PAGE_GEM_CATEGORIES)
-            ) { %>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/gem-tender-scan-history" class="text-decoration-none">
-                    <div class="card border-0 shadow-sm h-100 app-section-card">
-                        <div class="card-body p-4">
-                            <div class="app-section-icon mb-3">H</div>
-                            <h2 class="h5 text-dark mb-2">History</h2>
-                            <p class="text-secondary small mb-0">Past GeM tender scan runs.</p>
                         </div>
                     </div>
                 </a>

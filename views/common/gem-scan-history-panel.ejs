@@ -1,0 +1,60 @@
+<div id="gem-history-alert" class="alert d-none" role="alert"></div>
+
+<form id="gem-history-filter" class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-3 d-flex flex-wrap align-items-end gap-3">
+        <div>
+            <label for="gem-history-from" class="form-label small text-secondary mb-1">From</label>
+            <input type="date" id="gem-history-from" class="form-control form-control-sm" value="<%= range?.from || '' %>" required>
+        </div>
+        <div>
+            <label for="gem-history-to" class="form-label small text-secondary mb-1">To</label>
+            <input type="date" id="gem-history-to" class="form-control form-control-sm" value="<%= range?.to || '' %>" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Quick ranges">
+            <button type="button" class="btn btn-outline-secondary" data-range="today">Today</button>
+            <button type="button" class="btn btn-outline-secondary" data-range="yesterday">Yesterday</button>
+            <button type="button" class="btn btn-outline-secondary" data-range="7">Last 7 days</button>
+            <button type="button" class="btn btn-outline-secondary" data-range="30">Last 30 days</button>
+        </div>
+        <span id="gem-history-count" class="small text-secondary ms-auto"></span>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div id="gem-history-empty" class="p-4 p-md-5 text-center text-secondary d-none">No scan runs in this date range.</div>
+        <div class="table-responsive" id="gem-history-table-wrap">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Started by</th>
+                        <th scope="col" class="text-end">New</th>
+                        <th scope="col">Duration</th>
+                        <th scope="col" class="text-end"></th>
+                    </tr>
+                </thead>
+                <tbody id="gem-history-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gem-run-modal" tabindex="-1" aria-labelledby="gem-run-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="gem-run-modal-title">Scan</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body bg-light" id="gem-run-modal-body"></div>
+            <div class="modal-footer" id="gem-run-modal-footer">
+                <span data-stop-slot></span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>

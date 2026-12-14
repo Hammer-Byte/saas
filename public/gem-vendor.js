@@ -503,6 +503,11 @@
             return;
         }
         if (uploadedFile) {
+            const lowerName = String(uploadedFile.name || "").toLowerCase();
+            if (!lowerName.endsWith(".pdf") && uploadedFile.type !== "application/pdf") {
+                showAlert(formAlert, "Only PDF files are allowed.", "danger");
+                return;
+            }
             const sizeCheck = window.validateUploadFiles?.(uploadedFile);
             if (sizeCheck && !sizeCheck.ok) {
                 showAlert(formAlert, sizeCheck.error, "danger");
@@ -574,4 +579,155 @@
     });
 
     syncBulkBar();
+
+    // ---------- Merge all documents into one PDF ----------
+
+    const mergeModalElement = document.getElementById("documents-merge-modal");
+    const mergeList = document.getElementById("documents-merge-list");
+    const mergeAlert = document.getElementById("documents-merge-alert");
+    const mergeConfirmBtn = document.getElementById("documents-merge-confirm-btn");
+    const mergeOrder = Array.isArray(seed.documents) ? seed.documents.map((doc) => ({ ...doc })) : [];
+
+    function escapeMergeText(value) {
+        return String(value || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function moveMergeItem(fromIndex, toIndex) {
+        if (toIndex < 0 || toIndex >= mergeOrder.length) return;
+        const [item] = mergeOrder.splice(fromIndex, 1);
+        mergeOrder.splice(toIndex, 0, item);
+        renderMergeList();
+    }
+
+    function renderMergeList() {
+        if (!mergeList) return;
+        mergeList.innerHTML = mergeOrder
+            .map((doc, index) => {
+                const title = doc.description || doc.media_name || `Document ${doc.id}`;
+                const subtitle = doc.description && doc.media_name ? doc.media_name : "";
+                return `
+                <li
+                    class="list-group-item d-flex align-items-center gap-2"
+                    draggable="true"
+                    data-index="${index}"
+                >
+                    <span class="text-secondary user-select-none" aria-hidden="true">⋮⋮</span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold text-truncate">${escapeMergeText(title)}</div>
+                        ${
+                            subtitle
+                                ? `<div class="small text-secondary text-truncate">${escapeMergeText(subtitle)}</div>`
+                                : ""
+                        }
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Reorder">
+                        <button type="button" class="btn btn-outline-secondary documents-merge-up" data-index="${index}" ${
+                            index === 0 ? "disabled" : ""
+                        } aria-label="Move up">↑</button>
+                        <button type="button" class="btn btn-outline-secondary documents-merge-down" data-index="${index}" ${
+                            index === mergeOrder.length - 1 ? "disabled" : ""
+                        } aria-label="Move down">↓</button>
+                    </div>
+                </li>`;
+            })
+            .join("");
+    }
+
+    mergeModalElement?.addEventListener("show.bs.modal", () => {
+        hideAlert(mergeAlert);
+        renderMergeList();
+    });
+
+    let dragFromIndex = null;
+    mergeList?.addEventListener("dragstart", (event) => {
+        const row = event.target.closest("li[data-index]");
+        if (!row) return;
+        dragFromIndex = Number(row.dataset.index);
+        event.dataTransfer.effectAllowed = "move";
+        row.classList.add("opacity-50");
+    });
+    mergeList?.addEventListener("dragend", (event) => {
+        event.target.closest("li[data-index]")?.classList.remove("opacity-50");
+        dragFromIndex = null;
+    });
+    mergeList?.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+    });
+    mergeList?.addEventListener("drop", (event) => {
+        event.preventDefault();
+        const row = event.target.closest("li[data-index]");
+        if (!row || dragFromIndex === null) return;
+        const toIndex = Number(row.dataset.index);
+        if (toIndex === dragFromIndex) return;
+        moveMergeItem(dragFromIndex, toIndex);
+        dragFromIndex = null;
+    });
+    mergeList?.addEventListener("click", (event) => {
+        const upBtn = event.target.closest(".documents-merge-up");
+        const downBtn = event.target.closest(".documents-merge-down");
+        if (upBtn) {
+            const index = Number(upBtn.dataset.index);
+            moveMergeItem(index, index - 1);
+            return;
+        }
+        if (downBtn) {
+            const index = Number(downBtn.dataset.index);
+            moveMergeItem(index, index + 1);
+        }
+    });
+
+    mergeConfirmBtn?.addEventListener("click", async () => {
+        hideAlert(mergeAlert);
+        if (!(vendorId >= 1) || !mergeOrder.length) {
+            showAlert(mergeAlert, "No documents to merge.", "danger");
+            return;
+        }
+
+        mergeConfirmBtn.disabled = true;
+        try {
+            const response = await fetch("/api/gem-vendor-documents/merge", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", Accept: "application/pdf" },
+                body: JSON.stringify({
+                    vendor_id: vendorId,
+                    document_ids: mergeOrder.map((doc) => Number(doc.id)),
+                }),
+            });
+
+            const contentType = String(response.headers.get("content-type") || "");
+            if (!response.ok) {
+                const data = contentType.includes("application/json")
+                    ? await response.json().catch(() => ({}))
+                    : {};
+                showAlert(mergeAlert, data.error || "Failed to merge PDFs.", "danger");
+                return;
+            }
+
+            const blob = await response.blob();
+            const disposition = response.headers.get("content-disposition") || "";
+            const match = /filename="([^"]+)"/i.exec(disposition);
+            const fileName = match?.[1] || "vendor-documents.pdf";
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            bootstrap.Modal.getInstance(mergeModalElement)?.hide();
+            showAlert(docsPageAlert, "Merged PDF downloaded.", "success");
+        } catch (error) {
+            console.error(error);
+            showAlert(mergeAlert, "Failed to merge PDFs.", "danger");
+        } finally {
+            mergeConfirmBtn.disabled = false;
+        }
+    });
 })();

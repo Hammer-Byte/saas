@@ -1,0 +1,210 @@
+<%- include('common/header') %>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <p class="text-secondary small mb-1">
+                    <a href="/app" class="text-decoration-none">App</a> /
+                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
+                    Vendors
+                </p>
+                <h1 class="h3 mb-1">Vendors</h1>
+                <p class="text-secondary mb-0">
+                    Click a vendor to manage details and documents. Assign categories on the Scanner Categories tab.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    id="open-add-vendor-btn"
+                    data-bs-toggle="modal"
+                    data-bs-target="#vendor-modal"
+                >
+                    Add vendor
+                </button>
+            </div>
+        </div>
+
+        <div id="gem-vendors-alert" class="alert d-none" role="alert"></div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <% if (!vendors || vendors.length === 0) { %>
+                    <div class="p-4 text-center text-secondary">No vendors yet.</div>
+                <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Active</th>
+                                    <th scope="col">Pending action</th>
+                                    <th scope="col">Description</th>
+                                    <th scope="col">Website</th>
+                                    <th scope="col">Emails</th>
+                                    <th scope="col">Phones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vendors-tbody">
+                                <% vendors.forEach(function (vendor) { %>
+                                    <% const vendorActive = vendor.active === undefined || vendor.active === null ? true : !!vendor.active; %>
+                                    <tr
+                                        class="hb-row-link"
+                                        data-href="/app/gem-vendors/<%= vendor.id %>"
+                                        data-id="<%= vendor.id %>"
+                                    >
+                                        <td><%= vendor.name || "—" %></td>
+                                        <td>
+                                            <% if (vendorActive) { %>
+                                                <span class="badge text-bg-success">Active</span>
+                                            <% } else { %>
+                                                <span class="badge text-bg-secondary">Inactive</span>
+                                            <% } %>
+                                        </td>
+                                        <td class="text-secondary small">
+                                            <%= vendor.pending_action
+                                                ? (vendor.pending_action.length > 80
+                                                    ? vendor.pending_action.slice(0, 80) + "…"
+                                                    : vendor.pending_action)
+                                                : "—" %>
+                                        </td>
+                                        <td class="text-secondary small">
+                                            <%= vendor.description
+                                                ? (vendor.description.length > 120
+                                                    ? vendor.description.slice(0, 120) + "…"
+                                                    : vendor.description)
+                                                : "—" %>
+                                        </td>
+                                        <td>
+                                            <% if (vendor.website) { %>
+                                                <a href="<%= vendor.website %>" target="_blank" rel="noopener noreferrer"><%= vendor.website %></a>
+                                            <% } else { %>
+                                                —
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% const emails = vendor.emails || []; %>
+                                            <%= emails.length ? emails.join(", ") : "—" %>
+                                        </td>
+                                        <td>
+                                            <% const phones = vendor.phones || []; %>
+                                            <% if (!phones.length) { %>
+                                                —
+                                            <% } else { %>
+                                                <ul class="list-unstyled mb-0">
+                                                    <% phones.forEach(function (phone) { %>
+                                                        <li>
+                                                            <%= phone.number %>
+                                                            <% if (phone.whatsapp) { %>
+                                                                <span class="badge text-bg-success">WhatsApp</span>
+                                                            <% } %>
+                                                        </li>
+                                                    <% }) %>
+                                                </ul>
+                                            <% } %>
+                                        </td>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="vendor-modal" tabindex="-1" aria-labelledby="vendor-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="vendor-form" novalidate>
+                <input type="hidden" id="vendor-id" name="id" value="" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="vendor-modal-label">Add vendor</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="vendor-form-alert" class="alert d-none" role="alert"></div>
+                    <div class="mb-3">
+                        <label for="vendor-name" class="form-label">Name</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="vendor-name"
+                            name="name"
+                            maxlength="255"
+                            required
+                            placeholder="e.g. Mr Ramesh HP coordinator"
+                        />
+                    </div>
+                    <div class="mb-3">
+                        <label for="vendor-website" class="form-label">Website</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="vendor-website"
+                            name="website"
+                            maxlength="512"
+                            placeholder="https://example.com"
+                        />
+                    </div>
+                    <div class="mb-3">
+                        <label for="vendor-description" class="form-label">Description <span class="text-secondary fw-normal">(optional)</span></label>
+                        <textarea
+                            class="form-control"
+                            id="vendor-description"
+                            name="description"
+                            rows="3"
+                            maxlength="5000"
+                            placeholder="Notes about this vendor…"
+                        ></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="vendor-active" name="active" checked />
+                            <label class="form-check-label" for="vendor-active">Active</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="vendor-pending-action" class="form-label">Pending action <span class="text-secondary fw-normal">(optional)</span></label>
+                        <textarea
+                            class="form-control"
+                            id="vendor-pending-action"
+                            name="pending_action"
+                            rows="2"
+                            maxlength="5000"
+                            placeholder="e.g. Await renewed registration certificate"
+                        ></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">Emails</label>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="vendor-email-add-btn">Add email</button>
+                        </div>
+                        <div id="vendor-emails-list"></div>
+                    </div>
+                    <div class="mb-0">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label mb-0">Phone numbers</label>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="vendor-phone-add-btn">Add phone</button>
+                        </div>
+                        <div id="vendor-phones-list"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="vendor-submit-btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/gem-vendors.js" defer></script>
+<%- include('common/footer') %>
