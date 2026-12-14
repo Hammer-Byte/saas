@@ -364,14 +364,11 @@
                                                     <td class="text-secondary"><%= rate.customer_name || "—" %></td>
                                                     <td><%= Number(rate.hourly_rate).toFixed(2) %></td>
                                                     <td class="text-end">
-                                                        <button
-                                                            type="button"
-                                                            class="btn btn-sm btn-outline-danger user-project-rate-delete-btn"
-                                                            data-project-id="<%= rate.project_id %>"
-                                                            disabled
-                                                        >
-                                                            Delete
-                                                        </button>
+                                                        <%- include('common/icon-actions', {
+                                                            edit: false,
+                                                            deleteClass: 'user-project-rate-delete-btn',
+                                                            deleteAttrs: `data-project-id="${rate.project_id}" disabled`,
+                                                        }) %>
                                                     </td>
                                                 </tr>
                                             <% }) %>
@@ -432,7 +429,11 @@
                     <div class="d-flex gap-2 mt-4 flex-wrap" id="user-detail-actions">
                         <button type="submit" id="save-user-btn" class="btn btn-primary d-none">Save</button>
                         <button type="button" id="cancel-edit-user-btn" class="btn btn-outline-secondary d-none">Cancel</button>
-                        <button type="button" id="edit-user-btn" class="btn btn-outline-primary">Edit</button>
+                        <%- include('common/icon-actions', {
+                            editId: 'edit-user-btn',
+                            editClass: '',
+                            deleteAction: false,
+                        }) %>
                         <a href="/app/users" class="btn btn-outline-secondary">Back</a>
                     </div>
                 </form>

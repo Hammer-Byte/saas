@@ -1,0 +1,385 @@
+<%- include('common/header') %>
+
+<%
+    const vendorActive = vendor.active === undefined || vendor.active === null ? true : !!vendor.active;
+    const vendorEmails = vendor.emails || [];
+    const vendorPhones = vendor.phones || [];
+    const categoryNames = vendor.category_names || [];
+    const tabParam = String(typeof activeTab !== "undefined" ? activeTab : "details").toLowerCase();
+    const documentsTabActive = tabParam === "documents";
+%>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div
+        class="container hb-page"
+        id="gem-vendor-page"
+        data-vendor-id="<%= vendor.id %>"
+    >
+        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <p class="text-secondary small mb-1">
+                    <a href="/app" class="text-decoration-none">App</a> /
+                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
+                    <a href="/app/gem-categories" class="text-decoration-none">Scanner</a> /
+                    <%= vendor.name || "Vendor" %>
+                </p>
+                <h1 class="h3 mb-1"><%= vendor.name || "Vendor" %></h1>
+                <p class="text-secondary mb-0">Manage vendor details and documents.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <%- include('common/icon-actions', {
+                    edit: false,
+                    deleteId: 'gem-vendor-delete-btn',
+                    deleteClass: '',
+                    deleteTitle: 'Delete vendor',
+                }) %>
+                <a href="/app/gem-categories" class="btn btn-outline-secondary">Back to Scanner</a>
+            </div>
+        </div>
+
+        <div id="gem-vendor-alert" class="alert d-none" role="alert"></div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
+                <ul class="nav nav-tabs card-header-tabs" id="gem-vendor-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link <%= documentsTabActive ? '' : 'active' %>"
+                            id="gem-vendor-details-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#gem-vendor-details-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="gem-vendor-details-pane"
+                            aria-selected="<%= documentsTabActive ? 'false' : 'true' %>"
+                        >
+                            Details
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link <%= documentsTabActive ? 'active' : '' %>"
+                            id="gem-vendor-documents-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#gem-vendor-documents-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="gem-vendor-documents-pane"
+                            aria-selected="<%= documentsTabActive ? 'true' : 'false' %>"
+                        >
+                            Documents
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body p-4">
+                <div class="tab-content" id="gem-vendor-tab-content">
+                    <div
+                        class="tab-pane fade <%= documentsTabActive ? '' : 'show active' %>"
+                        id="gem-vendor-details-pane"
+                        role="tabpanel"
+                        aria-labelledby="gem-vendor-details-tab"
+                        tabindex="0"
+                    >
+                        <form id="gem-vendor-details-form" novalidate>
+                            <div id="gem-vendor-details-form-alert" class="alert d-none" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="vendor-name" class="form-label">Name</label>
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="vendor-name"
+                                        name="name"
+                                        maxlength="255"
+                                        required
+                                        value="<%= vendor.name || '' %>"
+                                    />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="vendor-website" class="form-label">Website</label>
+                                    <input
+                                        type="text"
+                                        class="form-control"
+                                        id="vendor-website"
+                                        name="website"
+                                        maxlength="512"
+                                        value="<%= vendor.website || '' %>"
+                                        placeholder="https://example.com"
+                                    />
+                                </div>
+                                <div class="col-12">
+                                    <label for="vendor-description" class="form-label">Description <span class="text-secondary fw-normal">(optional)</span></label>
+                                    <textarea
+                                        class="form-control"
+                                        id="vendor-description"
+                                        name="description"
+                                        rows="3"
+                                        maxlength="5000"
+                                        placeholder="Notes about this vendor…"
+                                    ><%= vendor.description || '' %></textarea>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check form-switch mt-1">
+                                        <input
+                                            class="form-check-input"
+                                            type="checkbox"
+                                            role="switch"
+                                            id="vendor-active"
+                                            name="active"
+                                            <%= vendorActive ? 'checked' : '' %>
+                                        />
+                                        <label class="form-check-label" for="vendor-active">Active</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label for="vendor-pending-action" class="form-label">Pending action <span class="text-secondary fw-normal">(optional)</span></label>
+                                    <textarea
+                                        class="form-control"
+                                        id="vendor-pending-action"
+                                        name="pending_action"
+                                        rows="2"
+                                        maxlength="5000"
+                                        placeholder="e.g. Await renewed registration certificate"
+                                    ><%= vendor.pending_action || '' %></textarea>
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="form-label mb-0">Emails</label>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="vendor-email-add-btn">Add email</button>
+                                    </div>
+                                    <div id="vendor-emails-list"></div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="form-label mb-0">Phone numbers</label>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="vendor-phone-add-btn">Add phone</button>
+                                    </div>
+                                    <div id="vendor-phones-list"></div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="text-secondary small mb-1">Categories</div>
+                                    <div>
+                                        <% if (!categoryNames.length) { %>
+                                            —
+                                        <% } else { %>
+                                            <%= categoryNames.join(", ") %>
+                                            <div class="form-text">Assign categories from the Scanner Categories tab.</div>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-end gap-2 mt-4">
+                                <button type="submit" class="btn btn-primary" id="gem-vendor-save-btn">Save changes</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div
+                        class="tab-pane fade <%= documentsTabActive ? 'show active' : '' %>"
+                        id="gem-vendor-documents-pane"
+                        role="tabpanel"
+                        aria-labelledby="gem-vendor-documents-tab"
+                        tabindex="0"
+                    >
+                        <div id="gem-vendor-documents-alert" class="alert d-none" role="alert"></div>
+
+                        <div
+                            id="gem-vendor-documents-bulk-bar"
+                            class="card border mb-3 d-none"
+                        >
+                            <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+                                <span class="small text-secondary" id="gem-vendor-documents-selected-count">0 selected</span>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    id="gem-vendor-documents-bulk-delete-btn"
+                                    disabled
+                                >
+                                    Delete
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    id="gem-vendor-documents-bulk-clear-btn"
+                                >
+                                    Clear selection
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                            <h2 class="h6 mb-0">Documents</h2>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                id="open-add-document-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#document-modal"
+                            >
+                                Add document
+                            </button>
+                        </div>
+                        <div class="mb-3">
+                            <label for="documents-search" class="form-label visually-hidden">Search documents</label>
+                            <input
+                                type="search"
+                                class="form-control"
+                                id="documents-search"
+                                placeholder="Search by title or file name…"
+                                autocomplete="off"
+                            />
+                        </div>
+
+                        <% if (!documents || documents.length === 0) { %>
+                            <div id="documents-empty" class="p-4 text-center text-secondary border rounded">
+                                No documents for this vendor yet.
+                            </div>
+                            <div class="table-responsive d-none" id="documents-table-wrap">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th scope="col" style="width: 2.5rem;"></th>
+                                            <th scope="col">Title</th>
+                                            <th scope="col">Created On</th>
+                                            <th scope="col" class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="documents-tbody"></tbody>
+                                </table>
+                            </div>
+                        <% } else { %>
+                            <div id="documents-empty" class="p-4 text-center text-secondary border rounded d-none">
+                                No documents match your search.
+                            </div>
+                            <div class="table-responsive border rounded" id="documents-table-wrap">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th scope="col" style="width: 2.5rem;">
+                                                <input
+                                                    type="checkbox"
+                                                    class="form-check-input"
+                                                    id="documents-select-all"
+                                                    aria-label="Select all visible documents"
+                                                />
+                                            </th>
+                                            <th scope="col">Title</th>
+                                            <th scope="col">Created On</th>
+                                            <th scope="col" class="text-end">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="documents-tbody">
+                                        <% documents.forEach(function (document) { %>
+                                            <tr
+                                                data-id="<%= document.id %>"
+                                                data-name="<%= document.media_name || '' %>"
+                                                data-description="<%= document.description || '' %>"
+                                            >
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        class="form-check-input document-select"
+                                                        value="<%= document.id %>"
+                                                        aria-label="Select document"
+                                                    />
+                                                </td>
+                                                <td><%= document.description || "—" %></td>
+                                                <td
+                                                    data-readable-date="<%= document.created_on || '' %>"
+                                                    data-date-format="DD/MM/YYYY HH:mm:ss"
+                                                ></td>
+                                                <td class="text-end">
+                                                    <%- include('common/icon-actions', {
+                                                        view: true,
+                                                        viewHref: `/api/media/${document.media_id}`,
+                                                        viewTitle: 'View file',
+                                                        viewTarget: '_blank',
+                                                        viewRel: 'noopener noreferrer',
+                                                        editClass: 'document-edit-btn',
+                                                        deleteClass: 'document-delete-btn',
+                                                    }) %>
+                                                </td>
+                                            </tr>
+                                        <% }) %>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="document-modal" tabindex="-1" aria-labelledby="document-modal-label" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="document-form" novalidate>
+                <input type="hidden" id="document-id" name="id" value="" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="document-modal-label">Add document</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="document-form-alert" class="alert d-none" role="alert"></div>
+                    <div class="mb-3">
+                        <label for="document-file" class="form-label">File</label>
+                        <input type="file" class="form-control" id="document-file" name="file" required />
+                        <div class="form-text d-none" id="document-file-hint">
+                            Leave empty to keep the current file.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="document-description" class="form-label">Description</label>
+                        <textarea
+                            class="form-control"
+                            id="document-description"
+                            name="description"
+                            rows="3"
+                            maxlength="512"
+                        ></textarea>
+                    </div>
+                    <div id="document-upload-progress" class="d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="small text-secondary" id="document-upload-status">Uploading…</span>
+                            <span class="small text-secondary" id="document-upload-percent">0%</span>
+                        </div>
+                        <div
+                            class="progress"
+                            role="progressbar"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="0"
+                            id="document-upload-progressbar"
+                        >
+                            <div
+                                class="progress-bar progress-bar-striped progress-bar-animated"
+                                id="document-upload-bar"
+                                style="width: 0%"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="document-submit-btn">Upload</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.__GEM_VENDOR_PAGE__ = {
+        emails: <%- JSON.stringify(vendorEmails) %>,
+        phones: <%- JSON.stringify(vendorPhones) %>,
+    };
+</script>
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/gem-vendor.js" defer></script>
+<%- include('common/footer') %>

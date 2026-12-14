@@ -68,20 +68,10 @@
                             <% } %>
                         </p>
                         <% if (resolvedCanManage) { %>
-                            <div class="d-inline-flex gap-1">
-                                <button
-                                    type="button"
-                                    class="btn btn-sm btn-outline-secondary <%= resolvedEditBtnClass %>"
-                                >
-                                    Edit
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn btn-sm btn-outline-danger <%= resolvedDeleteBtnClass %>"
-                                >
-                                    Delete
-                                </button>
-                            </div>
+                            <%- include('common/icon-actions', {
+                                editClass: resolvedEditBtnClass,
+                                deleteClass: resolvedDeleteBtnClass,
+                            }) %>
                         <% } %>
                     </div>
                     <p class="mb-0 hb-comment-body"><%= comment[resolvedBodyField] || comment.note || "" %></p>

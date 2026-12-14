@@ -44,6 +44,9 @@ export default function (app) {
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
                 website: t.Optional(t.String({ maxLength: 512 })),
+                description: t.Optional(t.String({ maxLength: 5000 })),
+                active: t.Optional(t.Boolean()),
+                pending_action: t.Optional(t.String({ maxLength: 5000 })),
                 emails: t.Array(t.String({ minLength: 1, maxLength: 255 }), { minItems: 1 }),
                 phones: t.Array(
                     t.Object({
@@ -66,6 +69,9 @@ export default function (app) {
             body: t.Object({
                 name: t.String({ minLength: 1, maxLength: 255 }),
                 website: t.Optional(t.String({ maxLength: 512 })),
+                description: t.Optional(t.String({ maxLength: 5000 })),
+                active: t.Optional(t.Boolean()),
+                pending_action: t.Optional(t.String({ maxLength: 5000 })),
                 emails: t.Array(t.String({ minLength: 1, maxLength: 255 }), { minItems: 1 }),
                 phones: t.Array(
                     t.Object({

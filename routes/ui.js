@@ -1630,7 +1630,10 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
-            .get("/app/gem-vendor-documents/:vendorId", async ({ render, session, params, redirect }) => {
+            .get("/app/gem-vendor-documents/:vendorId", ({ params, redirect }) =>
+                redirect(`/app/gem-vendors/${params.vendorId}?tab=documents`),
+            )
+            .get("/app/gem-vendors/:id", async ({ render, session, params, query, redirect }) => {
                 const currentUser = {
                     id: session?.id,
                     super_admin: !!session?.super_admin,
@@ -1640,19 +1643,25 @@ export const uiRoutes = new Elysia()
                     return redirect("/app");
                 }
 
-                const vendor = await getGemVendorById({ id: params.vendorId });
+                const vendor = await getGemVendorById({ id: params.id });
                 if (!vendor) {
                     return redirect("/not-found");
                 }
 
+                const [enriched] = await attachCategoriesToVendors([vendor]);
+                const tab = String(query?.tab || "").toLowerCase() === "documents"
+                    ? "documents"
+                    : "details";
+
                 return render(
-                    "gem-vendor-documents",
+                    "gem-vendor",
                     appPage(session, {
-                        title: `Documents — ${vendor.name} — HammerByte`,
-                        vendor,
+                        title: `${enriched.name || "Vendor"} — HammerByte`,
+                        vendor: enriched,
                         documents: await getGemVendorDocumentsByVendorId({
-                            vendor_id: vendor.id,
+                            vendor_id: enriched.id,
                         }),
+                        activeTab: tab,
                     }),
                 );
             })

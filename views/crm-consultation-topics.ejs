@@ -55,7 +55,10 @@
                             <% } %>
                         </td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-secondary topic-edit-btn">Edit</button>
+                            <%- include('common/icon-actions', {
+                                editClass: 'topic-edit-btn',
+                                deleteAction: false,
+                            }) %>
                         </td>
                     </tr>
                     <% }) %>

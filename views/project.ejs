@@ -114,8 +114,12 @@
                     <div class="d-flex gap-2 mt-4 flex-wrap">
                         <button type="submit" id="save-project-btn" class="btn btn-primary d-none">Save</button>
                         <button type="button" id="cancel-edit-project-btn" class="btn btn-outline-secondary d-none">Cancel</button>
-                        <button type="button" id="edit-project-btn" class="btn btn-outline-primary">Edit</button>
-                        <button type="button" id="delete-project-btn" class="btn btn-outline-danger">Delete</button>
+                        <%- include('common/icon-actions', {
+                            editId: 'edit-project-btn',
+                            editClass: '',
+                            deleteId: 'delete-project-btn',
+                            deleteClass: '',
+                        }) %>
                         <a href="/app/project-documents/<%= customerProject.id %>" class="btn btn-outline-primary">Documents</a>
                         <a href="/app/customers/<%= customer.id %>" class="btn btn-outline-secondary">Back to customer</a>
                     </div>

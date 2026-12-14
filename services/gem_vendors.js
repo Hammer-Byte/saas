@@ -79,6 +79,25 @@ function asWebsite(value) {
     return website || null;
 }
 
+function asDescription(value) {
+    const description = String(value || "").trim();
+    return description ? description.slice(0, 5000) : null;
+}
+
+function asPendingAction(value) {
+    const pending = String(value || "").trim();
+    return pending ? pending.slice(0, 5000) : null;
+}
+
+function asActive(value) {
+    if (value === undefined || value === null || value === "") return true;
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    const text = String(value).trim().toLowerCase();
+    if (["0", "false", "no", "off"].includes(text)) return false;
+    return true;
+}
+
 function asEmails(value) {
     if (!Array.isArray(value)) {
         return [];
@@ -217,6 +236,9 @@ export async function addGemVendor({ body, cookie, set }) {
     const id = await createGemVendor({
         name,
         website: contacts.website,
+        description: asDescription(body?.description),
+        active: asActive(body?.active),
+        pending_action: asPendingAction(body?.pending_action),
         emails_json: contacts.emails_json,
         phones_json: contacts.phones_json,
     });
@@ -277,6 +299,9 @@ export async function updateGemVendor({ params, body, cookie, set }) {
         id: existing.id,
         name,
         website: contacts.website,
+        description: asDescription(body?.description),
+        active: asActive(body?.active),
+        pending_action: asPendingAction(body?.pending_action),
         emails_json: contacts.emails_json,
         phones_json: contacts.phones_json,
     });

@@ -1,33 +1,24 @@
 (() => {
-    const pageAlert = document.getElementById("gem-vendors-alert") || document.getElementById("gem-ai-rules-alert") || document.getElementById("gem-scanner-alert");
+    const pageAlert =
+        document.getElementById("gem-vendors-alert") ||
+        document.getElementById("gem-ai-rules-alert") ||
+        document.getElementById("gem-scanner-alert");
 
     const vendorForm = document.getElementById("vendor-form");
     const vendorFormAlert = document.getElementById("vendor-form-alert");
-    const vendorModalElement = document.getElementById("vendor-modal");
     const vendorModalLabel = document.getElementById("vendor-modal-label");
     const vendorSubmitButton = document.getElementById("vendor-submit-btn");
     const openAddVendorButton = document.getElementById("open-add-vendor-btn");
-    const vendorsTbody = document.getElementById("vendors-tbody");
     const vendorIdInput = document.getElementById("vendor-id");
     const vendorNameInput = document.getElementById("vendor-name");
     const vendorWebsiteInput = document.getElementById("vendor-website");
+    const vendorDescriptionInput = document.getElementById("vendor-description");
+    const vendorActiveInput = document.getElementById("vendor-active");
+    const vendorPendingActionInput = document.getElementById("vendor-pending-action");
     const vendorEmailsList = document.getElementById("vendor-emails-list");
     const vendorPhonesList = document.getElementById("vendor-phones-list");
     const vendorEmailAddButton = document.getElementById("vendor-email-add-btn");
     const vendorPhoneAddButton = document.getElementById("vendor-phone-add-btn");
-
-    function decodeJsonAttr(value) {
-        if (!value) return [];
-        try {
-            return JSON.parse(decodeURIComponent(value));
-        } catch {
-            try {
-                return JSON.parse(value);
-            } catch {
-                return [];
-            }
-        }
-    }
 
     function addEmailRow(value = "") {
         if (!vendorEmailsList) return;
@@ -63,7 +54,9 @@
         if (vendorEmailsList) vendorEmailsList.innerHTML = "";
         if (vendorPhonesList) vendorPhonesList.innerHTML = "";
         (emails.length ? emails : [""]).forEach((email) => addEmailRow(email));
-        (phones.length ? phones : [{ number: "", whatsapp: false }]).forEach((phone) => addPhoneRow(phone));
+        (phones.length ? phones : [{ number: "", whatsapp: false }]).forEach((phone) =>
+            addPhoneRow(phone),
+        );
     }
 
     function collectedEmails() {
@@ -86,21 +79,12 @@
     function openAddVendorModal() {
         vendorForm?.reset();
         if (vendorIdInput) vendorIdInput.value = "";
+        if (vendorActiveInput) vendorActiveInput.checked = true;
+        if (vendorPendingActionInput) vendorPendingActionInput.value = "";
+        if (vendorDescriptionInput) vendorDescriptionInput.value = "";
         hideAlert(vendorFormAlert);
         if (vendorModalLabel) vendorModalLabel.textContent = "Add vendor";
         resetContactRows();
-    }
-
-    function openEditVendorModal(row) {
-        hideAlert(vendorFormAlert);
-        if (vendorModalLabel) vendorModalLabel.textContent = "Edit vendor";
-        if (vendorIdInput) vendorIdInput.value = row.dataset.id || "";
-        if (vendorNameInput) vendorNameInput.value = row.dataset.name || "";
-        if (vendorWebsiteInput) vendorWebsiteInput.value = row.dataset.website || "";
-        resetContactRows({
-            emails: decodeJsonAttr(row.dataset.emails),
-            phones: decodeJsonAttr(row.dataset.phones),
-        });
     }
 
     openAddVendorButton?.addEventListener("click", openAddVendorModal);
@@ -130,53 +114,16 @@
         row.remove();
     });
 
-    vendorsTbody?.addEventListener("click", async (event) => {
-        const row = event.target.closest("tr[data-id]");
-        if (!row) return;
-
-        if (event.target.closest(".vendor-edit-btn")) {
-            openEditVendorModal(row);
-            window.bootstrap?.Modal?.getOrCreateInstance(vendorModalElement)?.show();
-            return;
-        }
-
-        if (event.target.closest(".vendor-delete-btn")) {
-            const confirmed = await window.showConfirm({
-                title: "Delete vendor?",
-                description: "This removes the vendor from the catalog and from any tenders.",
-                choices: [
-                    { label: "Cancel", variant: "secondary", value: false },
-                    { label: "Delete", variant: "danger", value: true },
-                ],
-            });
-            if (!confirmed) return;
-            try {
-                const response = await fetch(`/api/gem-vendors/${row.dataset.id}`, {
-                    method: "DELETE",
-                    credentials: "same-origin",
-                });
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok) {
-                    showAlert(pageAlert, data.error || "Failed to delete vendor.", "danger");
-                    return;
-                }
-                window.location.reload();
-            } catch (error) {
-                console.error(error);
-                showAlert(pageAlert, "Failed to delete vendor.", "danger");
-            }
-        }
-    });
-
     vendorForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
         hideAlert(vendorFormAlert);
-        const vendorId = Number(vendorIdInput?.value || 0);
         const name = String(vendorNameInput?.value || "").trim();
         const website = String(vendorWebsiteInput?.value || "").trim();
+        const description = String(vendorDescriptionInput?.value || "").trim();
+        const active = !!vendorActiveInput?.checked;
+        const pending_action = String(vendorPendingActionInput?.value || "").trim();
         const emails = collectedEmails();
         const phones = collectedPhones();
-        const isEdit = Number.isInteger(vendorId) && vendorId > 0;
         if (!name) {
             showAlert(vendorFormAlert, "Name is required.", "danger");
             return;
@@ -191,18 +138,27 @@
         }
         if (vendorSubmitButton) vendorSubmitButton.disabled = true;
         try {
-            const response = await fetch(
-                isEdit ? `/api/gem-vendors/${vendorId}` : "/api/gem-vendors",
-                {
-                    method: isEdit ? "PATCH" : "POST",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name, website, emails, phones }),
-                },
-            );
+            const response = await fetch("/api/gem-vendors", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name,
+                    website,
+                    description,
+                    active,
+                    pending_action,
+                    emails,
+                    phones,
+                }),
+            });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 showAlert(vendorFormAlert, data.error || "Failed to save vendor.", "danger");
+                return;
+            }
+            if (data.vendor?.id) {
+                window.location.href = `/app/gem-vendors/${data.vendor.id}`;
                 return;
             }
             window.location.reload();
@@ -214,16 +170,19 @@
         }
     });
 
+    // ---------- AI Rules (same scanner page script) ----------
+
+    const aiRulesTbody = document.getElementById("ai-rules-tbody");
     const aiRuleForm = document.getElementById("ai-rule-form");
     const aiRuleFormAlert = document.getElementById("ai-rule-form-alert");
     const aiRuleModalElement = document.getElementById("ai-rule-modal");
     const aiRuleModalLabel = document.getElementById("ai-rule-modal-label");
     const aiRuleSubmitButton = document.getElementById("ai-rule-submit-btn");
     const openAddAiRuleButton = document.getElementById("open-add-ai-rule-btn");
-    const aiRulesTbody = document.getElementById("ai-rules-tbody");
     const aiRuleIdInput = document.getElementById("ai-rule-id");
     const aiRuleTitleInput = document.getElementById("ai-rule-title");
     const aiRuleBodyInput = document.getElementById("ai-rule-body");
+    const aiRulesPageAlert = document.getElementById("gem-ai-rules-alert") || pageAlert;
 
     function openAddAiRuleModal() {
         aiRuleForm?.reset();
@@ -275,13 +234,13 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    showAlert(pageAlert, data.error || "Failed to delete AI rule.", "danger");
+                    showAlert(aiRulesPageAlert, data.error || "Failed to delete rule.", "danger");
                     return;
                 }
                 window.location.reload();
             } catch (error) {
                 console.error(error);
-                showAlert(pageAlert, "Failed to delete AI rule.", "danger");
+                showAlert(aiRulesPageAlert, "Failed to delete rule.", "danger");
             }
         }
     });
@@ -310,13 +269,13 @@
             );
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                showAlert(aiRuleFormAlert, data.error || "Failed to save AI rule.", "danger");
+                showAlert(aiRuleFormAlert, data.error || "Failed to save rule.", "danger");
                 return;
             }
             window.location.reload();
         } catch (error) {
             console.error(error);
-            showAlert(aiRuleFormAlert, "Failed to save AI rule.", "danger");
+            showAlert(aiRuleFormAlert, "Failed to save rule.", "danger");
         } finally {
             if (aiRuleSubmitButton) aiRuleSubmitButton.disabled = false;
         }

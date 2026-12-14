@@ -299,10 +299,10 @@
                 const detail = detailParts.join(" · ");
                 const isCustom = Boolean(row.custom);
                 const actions = isCustom
-                    ? `<div class="d-flex gap-2">
-                            <button type="button" class="btn btn-link btn-sm p-0 recipient-edit-btn">Edit</button>
-                            <button type="button" class="btn btn-link btn-sm text-danger p-0 recipient-remove-btn">Delete</button>
-                       </div>`
+                    ? window.renderIconActionsHtml({
+                          editClass: "recipient-edit-btn",
+                          deleteClass: "recipient-remove-btn",
+                      })
                     : "";
                 const mediums = [];
                 if (row.email) {

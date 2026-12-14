@@ -28,18 +28,15 @@
                     <% if (lead.designation) { %> · <%= lead.designation %><% } %>
                 </p>
             </div>
-            <div class="d-flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#lead-edit-modal"
-                    id="open-edit-lead-btn"
-                >
-                    Edit lead
-                </button>
-                <button type="button" class="btn btn-outline-danger" id="delete-lead-btn">Delete</button>
-            </div>
+            <%- include('common/icon-actions', {
+                editId: 'open-edit-lead-btn',
+                editClass: '',
+                editTitle: 'Edit lead',
+                editAttrs: 'data-bs-toggle="modal" data-bs-target="#lead-edit-modal"',
+                deleteId: 'delete-lead-btn',
+                deleteClass: '',
+                deleteTitle: 'Delete lead',
+            }) %>
         </div>
 
         <div id="lead-alert" class="alert d-none" role="alert"></div>
@@ -177,8 +174,10 @@
                                 </p>
                                 <% if (canManageNote(note)) { %>
                                     <div class="d-inline-flex gap-1">
-                                        <button type="button" class="btn btn-sm btn-outline-secondary lead-note-edit-btn">Edit</button>
-                                        <button type="button" class="btn btn-sm btn-outline-danger lead-note-delete-btn">Delete</button>
+                                        <%- include('common/icon-actions', {
+                                            editClass: 'lead-note-edit-btn',
+                                            deleteClass: 'lead-note-delete-btn',
+                                        }) %>
                                     </div>
                                 <% } %>
                             </div>

@@ -313,21 +313,12 @@
                                         >
                                             Add subclause
                                         </button>
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-primary clause-edit-btn"
-                                            data-id="<%= clause.id %>"
-                                            data-title="<%= String(clause.title).replace(/"/g, '&quot;') %>"
-                                        >
-                                            Edit
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-danger clause-delete-btn"
-                                            data-id="<%= clause.id %>"
-                                        >
-                                            Delete
-                                        </button>
+                                        <%- include('common/icon-actions', {
+                                            editClass: 'clause-edit-btn',
+                                            deleteClass: 'clause-delete-btn',
+                                            editAttrs: `data-id="${clause.id}" data-title="${String(clause.title).replace(/"/g, '&quot;')}"`,
+                                            deleteAttrs: `data-id="${clause.id}"`,
+                                        }) %>
                                     </div>
                                 </div>
                                 <% if (clause.subclauses && clause.subclauses.length > 0) { %>
@@ -357,21 +348,12 @@
                                                         >
                                                             ↓
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            class="btn btn-sm btn-outline-primary subclause-edit-btn"
-                                                            data-id="<%= subclause.id %>"
-                                                            data-body="<%= encodeURIComponent(subclause.body) %>"
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            class="btn btn-sm btn-outline-danger subclause-delete-btn"
-                                                            data-id="<%= subclause.id %>"
-                                                        >
-                                                            Delete
-                                                        </button>
+                                                        <%- include('common/icon-actions', {
+                                                            editClass: 'subclause-edit-btn',
+                                                            deleteClass: 'subclause-delete-btn',
+                                                            editAttrs: `data-id="${subclause.id}" data-body="${encodeURIComponent(subclause.body)}"`,
+                                                            deleteAttrs: `data-id="${subclause.id}"`,
+                                                        }) %>
                                                     </div>
                                                 </div>
                                             </li>

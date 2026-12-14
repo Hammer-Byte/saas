@@ -221,7 +221,7 @@
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                             <div>
                                 <h2 class="h5 mb-1">Vendors</h2>
-                                <p class="text-secondary small mb-0">Catalog of vendors. Assign them to categories on the Categories tab.</p>
+                                <p class="text-secondary small mb-0">Click a vendor to manage details and documents. Assign categories on the Categories tab.</p>
                             </div>
                             <button
                                 type="button"
@@ -243,22 +243,44 @@
                                     <thead class="table-light">
                                         <tr>
                                             <th scope="col">Name</th>
+                                            <th scope="col">Active</th>
+                                            <th scope="col">Pending action</th>
+                                            <th scope="col">Description</th>
                                             <th scope="col">Website</th>
                                             <th scope="col">Emails</th>
                                             <th scope="col">Phones</th>
-                                            <th scope="col" class="text-end">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody id="vendors-tbody">
                                         <% vendors.forEach(function (vendor) { %>
+                                            <% const vendorActive = vendor.active === undefined || vendor.active === null ? true : !!vendor.active; %>
                                             <tr
+                                                class="hb-row-link"
+                                                data-href="/app/gem-vendors/<%= vendor.id %>"
                                                 data-id="<%= vendor.id %>"
-                                                data-name="<%= vendor.name || '' %>"
-                                                data-website="<%= vendor.website || '' %>"
-                                                data-emails="<%= encodeURIComponent(JSON.stringify(vendor.emails || [])) %>"
-                                                data-phones="<%= encodeURIComponent(JSON.stringify(vendor.phones || [])) %>"
                                             >
                                                 <td><%= vendor.name || "—" %></td>
+                                                <td>
+                                                    <% if (vendorActive) { %>
+                                                        <span class="badge text-bg-success">Active</span>
+                                                    <% } else { %>
+                                                        <span class="badge text-bg-secondary">Inactive</span>
+                                                    <% } %>
+                                                </td>
+                                                <td class="text-secondary small">
+                                                    <%= vendor.pending_action
+                                                        ? (vendor.pending_action.length > 80
+                                                            ? vendor.pending_action.slice(0, 80) + "…"
+                                                            : vendor.pending_action)
+                                                        : "—" %>
+                                                </td>
+                                                <td class="text-secondary small">
+                                                    <%= vendor.description
+                                                        ? (vendor.description.length > 120
+                                                            ? vendor.description.slice(0, 120) + "…"
+                                                            : vendor.description)
+                                                        : "—" %>
+                                                </td>
                                                 <td>
                                                     <% if (vendor.website) { %>
                                                         <a href="<%= vendor.website %>" target="_blank" rel="noopener noreferrer"><%= vendor.website %></a>
@@ -286,18 +308,6 @@
                                                             <% }) %>
                                                         </ul>
                                                     <% } %>
-                                                </td>
-                                                <td class="text-end">
-                                                    <div class="d-inline-flex gap-1 justify-content-end">
-                                                        <a
-                                                            class="btn btn-sm btn-outline-primary"
-                                                            href="/app/gem-vendor-documents/<%= vendor.id %>"
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                        >Documents</a>
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary vendor-edit-btn">Edit</button>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger vendor-delete-btn">Delete</button>
-                                                    </div>
                                                 </td>
                                             </tr>
                                         <% }) %>
@@ -364,10 +374,11 @@
                                                 ></td>
                                                 <td class="text-end">
                                                     <div class="d-inline-flex gap-1 justify-content-end">
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary ai-rule-edit-btn">Edit</button>
-                                                        <% if (Number(rule.id) !== 1 && Number(rule.id) !== 2) { %>
-                                                            <button type="button" class="btn btn-sm btn-outline-danger ai-rule-delete-btn">Delete</button>
-                                                        <% } %>
+                                                        <%- include('common/icon-actions', {
+                                                            editClass: 'ai-rule-edit-btn',
+                                                            deleteClass: 'ai-rule-delete-btn',
+                                                            deleteAction: Number(rule.id) !== 1 && Number(rule.id) !== 2,
+                                                        }) %>
                                                     </div>
                                                 </td>
                                             </tr>
@@ -505,6 +516,34 @@
                             maxlength="512"
                             placeholder="https://example.com"
                         />
+                    </div>
+                    <div class="mb-3">
+                        <label for="vendor-description" class="form-label">Description <span class="text-secondary fw-normal">(optional)</span></label>
+                        <textarea
+                            class="form-control"
+                            id="vendor-description"
+                            name="description"
+                            rows="3"
+                            maxlength="5000"
+                            placeholder="Notes about this vendor…"
+                        ></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="vendor-active" name="active" checked />
+                            <label class="form-check-label" for="vendor-active">Active</label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="vendor-pending-action" class="form-label">Pending action <span class="text-secondary fw-normal">(optional)</span></label>
+                        <textarea
+                            class="form-control"
+                            id="vendor-pending-action"
+                            name="pending_action"
+                            rows="2"
+                            maxlength="5000"
+                            placeholder="e.g. Await renewed registration certificate"
+                        ></textarea>
                     </div>
                     <div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">

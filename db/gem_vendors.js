@@ -30,6 +30,9 @@ export function parseVendorContacts(row) {
     return {
         ...row,
         website: row.website ? String(row.website) : "",
+        description: row.description ? String(row.description) : "",
+        active: row.active === undefined || row.active === null ? true : !!Number(row.active),
+        pending_action: row.pending_action ? String(row.pending_action) : "",
         emails,
         phones,
     };
@@ -39,13 +42,32 @@ function mapVendorRows(result) {
     return Array.from(result ?? []).map(parseVendorContacts);
 }
 
-export async function createGemVendor({ name, website = null, emails_json = null, phones_json = null }) {
+export async function createGemVendor({
+    name,
+    website = null,
+    description = null,
+    active = true,
+    pending_action = null,
+    emails_json = null,
+    phones_json = null,
+}) {
     return await executeSQLQuery(
         (sql) => sql`
             INSERT INTO GEM_VENDORS ${sql(
-                { name, website, emails_json, phones_json },
+                {
+                    name,
+                    website,
+                    description,
+                    active: !!active,
+                    pending_action,
+                    emails_json,
+                    phones_json,
+                },
                 "name",
                 "website",
+                "description",
+                "active",
+                "pending_action",
                 "emails_json",
                 "phones_json",
             )}
@@ -61,6 +83,9 @@ export async function updateGemVendorById({
     id,
     name,
     website = null,
+    description = null,
+    active = true,
+    pending_action = null,
     emails_json = null,
     phones_json = null,
 }) {
@@ -70,6 +95,9 @@ export async function updateGemVendorById({
             SET
                 name = ${name},
                 website = ${website},
+                description = ${description},
+                active = ${!!active},
+                pending_action = ${pending_action},
                 emails_json = ${emails_json},
                 phones_json = ${phones_json}
             WHERE id = ${id}

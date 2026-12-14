@@ -118,7 +118,14 @@
                     <div class="d-flex gap-2 mt-4 flex-wrap">
                         <button type="submit" id="save-invoice-btn" class="btn btn-primary d-none">Save</button>
                         <button type="button" id="cancel-edit-invoice-btn" class="btn btn-outline-secondary d-none">Cancel</button>
-                        <button type="button" id="edit-invoice-btn" class="btn btn-outline-primary">Edit due date</button>
+                        <%- include('common/icon-actions', {
+                            editId: 'edit-invoice-btn',
+                            editClass: '',
+                            editTitle: 'Edit due date',
+                            deleteId: 'delete-invoice-btn',
+                            deleteClass: '',
+                            deleteTitle: 'Delete invoice',
+                        }) %>
                         <a href="/api/customer-invoices/<%= invoice.id %>/pdf" class="btn btn-outline-primary">Download PDF</a>
                         <button
                             type="button"
@@ -130,7 +137,6 @@
                         >
                             Send reminder
                         </button>
-                        <button type="button" id="delete-invoice-btn" class="btn btn-outline-danger">Delete invoice</button>
                         <a href="/app/projects/<%= invoice.project_id %>" class="btn btn-outline-secondary">
                             Project
                         </a>
@@ -195,23 +201,12 @@
                                                         Open task
                                                     </a>
                                                 <% } %>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-outline-primary invoice-item-edit-btn"
-                                                    data-id="<%= row.id %>"
-                                                    data-item="<%= row.item.replace(/"/g, '&quot;') %>"
-                                                    data-cost="<%= row.cost %>"
-                                                    data-quantity="<%= row.quantity %>"
-                                                >
-                                                    Edit
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-outline-danger invoice-item-delete-btn"
-                                                    data-id="<%= row.id %>"
-                                                >
-                                                    Delete
-                                                </button>
+                                                <%- include('common/icon-actions', {
+                                                    editClass: 'invoice-item-edit-btn',
+                                                    deleteClass: 'invoice-item-delete-btn',
+                                                    editAttrs: `data-id="${row.id}" data-item="${row.item.replace(/"/g, '&quot;')}" data-cost="${row.cost}" data-quantity="${row.quantity}"`,
+                                                    deleteAttrs: `data-id="${row.id}"`,
+                                                }) %>
                                             </div>
                                         </td>
                                     </tr>
@@ -276,26 +271,12 @@
                                         <td><%= (Number(row.amount) + Number(row.gst)).toFixed(2) %></td>
                                         <% if (!isFullyPaid) { %>
                                             <td>
-                                                <div class="d-flex gap-2">
-                                                    <button
-                                                        type="button"
-                                                        class="btn btn-sm btn-outline-primary invoice-payment-edit-btn"
-                                                        data-id="<%= row.id %>"
-                                                        data-amount="<%= row.amount %>"
-                                                        data-gst="<%= row.gst %>"
-                                                        data-created-on="<%= row.created_on || '' %>"
-                                                        data-note="<%= (row.note || '').replace(/"/g, '&quot;') %>"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        class="btn btn-sm btn-outline-danger invoice-payment-delete-btn"
-                                                        data-id="<%= row.id %>"
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </div>
+                                                <%- include('common/icon-actions', {
+                                                    editClass: 'invoice-payment-edit-btn',
+                                                    deleteClass: 'invoice-payment-delete-btn',
+                                                    editAttrs: `data-id="${row.id}" data-amount="${row.amount}" data-gst="${row.gst}" data-created-on="${row.created_on || ''}" data-note="${(row.note || '').replace(/"/g, '&quot;')}"`,
+                                                    deleteAttrs: `data-id="${row.id}"`,
+                                                }) %>
                                             </td>
                                         <% } %>
                                     </tr>

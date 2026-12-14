@@ -258,22 +258,12 @@
                                         <div class="inquiry-note-body" style="white-space: pre-wrap;"><%= note.note %></div>
                                     </div>
                                     <% if (Number(note.user_id) === currentUserId) { %>
-                                        <div class="d-flex flex-column gap-1">
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-secondary inquiry-note-edit-btn"
-                                                data-note-id="<%= note.id %>"
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-danger inquiry-note-delete-btn"
-                                                data-note-id="<%= note.id %>"
-                                            >
-                                                Delete
-                                            </button>
-                                        </div>
+                                        <%- include('common/icon-actions', {
+                                            editClass: 'inquiry-note-edit-btn',
+                                            deleteClass: 'inquiry-note-delete-btn',
+                                            editAttrs: `data-note-id="${note.id}"`,
+                                            deleteAttrs: `data-note-id="${note.id}"`,
+                                        }) %>
                                     <% } %>
                                 </div>
                             </div>
