@@ -156,10 +156,15 @@ export async function notifyGemScanFinished({ runId }) {
 
         const items = await getGemTenderScanRunItemsByRunId({ run_id: run.id });
         const status = run.status;
+        const typeLabel = GEM_TENDER_SCAN_TYPE_LABELS[run.scan_type] || run.scan_type || "Scan";
+        const rangeLabel =
+            run.date_start || run.date_end
+                ? ` (${run.date_start || "—"} → ${run.date_end || "—"})`
+                : "";
         const injects = {
             recipient_name: esc(run.created_by_name || recipient),
             run_id: String(run.id),
-            scan_type: esc(GEM_TENDER_SCAN_TYPE_LABELS[run.scan_type] || run.scan_type || "Scan"),
+            scan_type: esc(`${typeLabel}${rangeLabel}`),
             status_label: esc(GEM_TENDER_SCAN_STATUS_LABELS[status] || status),
             status_color: STATUS_COLORS[status] || "#374151",
             started_on: esc(getReadableDate("DD/MM/YYYY HH:mm:ss", run.started_on) || "—"),

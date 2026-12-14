@@ -200,7 +200,7 @@ class GemListingPage {
     }
 }
 
-/** GeM /advance-search — category dropdown or Bid number. */
+/** GeM /advance-search — category dropdown, Bid number, or bid start/end dates. */
 export class GemPage extends GemListingPage {
     static path = "/advance-search";
 
@@ -229,6 +229,121 @@ export class GemPage extends GemListingPage {
                 input.dispatchEvent(new Event("change", { bubbles: true }));
             }
         `);
+    }
+
+    async clearCategory() {
+        await this.driver.executeScript(`
+            const select = document.querySelector("#categorybid");
+            if (!select) return;
+            if (window.jQuery) {
+                window.jQuery(select).val("").trigger("change");
+            } else {
+                select.value = "";
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+        `);
+    }
+
+    /**
+     * Set a GeM datepicker field to DD-MM-YYYY.
+     * Tries common Advance Search ids/names for bid start or bid end.
+     */
+    async setDateField(role, displayDate) {
+        const value = String(displayDate || "").trim();
+        if (!value) return { ok: false, reason: "empty_date" };
+        const result = await this.driver.executeScript(
+            `
+            const role = String(arguments[0] || "");
+            const value = String(arguments[1] || "").trim();
+            const selectors =
+                role === "start"
+                    ? [
+                          "#bid_start_date",
+                          "#bidStartDate",
+                          "#start_date",
+                          "#fromDate",
+                          "input[name='bid_start_date']",
+                          "input[name='bidStartDate']",
+                          "input[name='start_date']",
+                          "input[id*='bid'][id*='start' i]",
+                          "input[name*='bid'][name*='start' i]",
+                      ]
+                    : [
+                          "#bid_end_date",
+                          "#bidEndDate",
+                          "#end_date",
+                          "#toDate",
+                          "input[name='bid_end_date']",
+                          "input[name='bidEndDate']",
+                          "input[name='end_date']",
+                          "input[id*='bid'][id*='end' i]",
+                          "input[name*='bid'][name*='end' i]",
+                      ];
+
+            const setValue = (input) => {
+                input.removeAttribute("readonly");
+                input.focus();
+                if (window.jQuery) {
+                    const $input = window.jQuery(input);
+                    $input.val(value);
+                    if ($input.datepicker) {
+                        try { $input.datepicker("setDate", value); } catch (e) {}
+                        try { $input.datepicker("hide"); } catch (e) {}
+                    }
+                    $input.trigger("input").trigger("change").trigger("blur");
+                } else {
+                    input.value = value;
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                    input.dispatchEvent(new Event("blur", { bubbles: true }));
+                }
+                return String(input.value || "").trim() === value;
+            };
+
+            for (const selector of selectors) {
+                let input = null;
+                try { input = document.querySelector(selector); } catch (e) { continue; }
+                if (!input) continue;
+                if (setValue(input)) {
+                    return { ok: true, selector, value: input.value };
+                }
+            }
+
+            // Fallback: label text near "Bid Start" / "Bid End".
+            const needle = role === "start" ? /bid\\s*start/i : /bid\\s*end/i;
+            const labels = Array.from(document.querySelectorAll("label, span, td, th, div"));
+            for (const node of labels) {
+                const text = String(node.textContent || "").replace(/\\s+/g, " ").trim();
+                if (!needle.test(text) || text.length > 40) continue;
+                const root = node.closest("tr, .form-group, .row, .col, div") || node.parentElement;
+                const input = root && root.querySelector("input");
+                if (input && setValue(input)) {
+                    return { ok: true, selector: "label-near", value: input.value };
+                }
+            }
+            return { ok: false, reason: "date_field_not_found" };
+            `,
+            role,
+            value,
+        );
+        return result || { ok: false, reason: "script_failed" };
+    }
+
+    async setBidStartDate(displayDate) {
+        return await this.setDateField("start", displayDate);
+    }
+
+    async setBidEndDate(displayDate) {
+        return await this.setDateField("end", displayDate);
+    }
+
+    /** Clear category + bid number, set start/end dates for a date-range scan. */
+    async prepareDateRangeSearch({ startDisplay, endDisplay }) {
+        await this.clearCategory();
+        await this.clearBidNumber();
+        const start = await this.setBidStartDate(startDisplay);
+        const end = await this.setBidEndDate(endDisplay);
+        return { start, end };
     }
 
     async setBidNumber(bidNumber) {

@@ -1,11 +1,10 @@
-import { AUTHORITIES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { AUTHORITIES } from "../constants.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
 import {
     createGemCategory,
     deleteGemCategoryById,
     getAllGemCategories,
     getGemCategoriesByGroupId,
-    getGemCategoriesByIds,
     getGemCategoryByGroupIdAndName,
     getGemCategoryById,
     updateGemCategoryById,
@@ -18,12 +17,7 @@ import {
     getGemCategoryGroupByName,
     updateGemCategoryGroupById,
 } from "../db/gem_category_groups.js";
-import {
-    createGemTenderScanRun,
-    getGemTenderScanRunById,
-} from "../db/gem_tender_scan_runs.js";
 import { hasAuthority } from "../libs/app_page.js";
-import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
 export function canUseGemCategories(authorities, { super_admin = false } = {}) {
@@ -33,14 +27,14 @@ export function canUseGemCategories(authorities, { super_admin = false } = {}) {
     return hasAuthority(authorities, AUTHORITIES.USE_PAGE_GEM_CATEGORIES);
 }
 
-/** Advance Search tab authority (groups + GEM categories); starting a scan also needs the scan authority. */
+/** Legacy GEM category-group APIs (UI removed); gate on Categories tab authority. */
 async function requireGemCategoriesAuthority({ cookie, set, scan = false }) {
     return await requireGemScannerAuthority({
         cookie,
         set,
         all: scan
-            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.ADVANCE_SEARCH]
-            : [GEM_SCANNER_FEATURES.ADVANCE_SEARCH],
+            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.CATEGORIES]
+            : [GEM_SCANNER_FEATURES.CATEGORIES],
     });
 }
 
@@ -280,75 +274,10 @@ export async function deleteGemCategory({ params, cookie, set }) {
     set.status = 204;
 }
 
-export async function startGemCategoryScan({ body, cookie, set }) {
-    const currentUser = await requireGemCategoriesAuthority({ cookie, set, scan: true });
-    if (!currentUser) {
-        return {
-            error: set.status === 401 ? "Unauthorized" : "Missing authority",
-            processing: false,
-        };
-    }
-
-    const selectedIds = Array.isArray(body?.category_ids)
-        ? [...new Set(body.category_ids.map((id) => Number(id)).filter((id) => id >= 1))]
-        : [];
-    if (!selectedIds.length) {
-        set.status = 400;
-        return { error: "Select at least one category to scan", processing: false };
-    }
-
-    const categories = await getGemCategoriesByIds({ ids: selectedIds });
-    if (!categories.length) {
-        set.status = 400;
-        return { error: "No valid categories selected", processing: false };
-    }
-
-    const missingHb = categories.find(
-        (category) => !(Number(category.tender_category_id) >= 1),
-    );
-    if (missingHb) {
-        set.status = 400;
-        return {
-            error: `Group for “${missingHb.name}” needs a HammerByte category before scanning`,
-            processing: false,
-        };
-    }
-
-    const keywords = categories.map((category) => ({
-        keyword: category.name,
-        exact_search: false,
-        category_group_id: Number(category.group_id),
-        tender_category_id: Number(category.tender_category_id),
-        search_mode: "advance_search",
-    }));
-
-    const runId = await createGemTenderScanRun({
-        keyword_count: keywords.length,
-        created_by: currentUser.id,
-        scan_type: GEM_TENDER_SCAN_TYPES.ADVANCE_SEARCH,
-    });
-    if (!runId) {
-        set.status = 400;
-        return { error: "Failed to create scan run", processing: false };
-    }
-
-    const job = await enqueueGemScanJob({
-        runId,
-        keywords,
-        createdBy: currentUser.id,
-        title: `GeM category scan (${keywords.length})`,
-    });
-    if (!job) {
-        set.status = 400;
-        return { error: "Failed to queue GeM scan", processing: false };
-    }
-
-    set.status = 202;
+export async function startGemCategoryScan({ set }) {
+    set.status = 410;
     return {
-        message: `Scan queued for ${keywords.length} categor${keywords.length === 1 ? "y" : "ies"}`,
-        processing: true,
-        job_id: job.id,
-        category_count: keywords.length,
-        run: await getGemTenderScanRunById({ id: runId }),
+        error: "Advance Search category scans were removed; use Scanner date-range Scan",
+        processing: false,
     };
 }

@@ -22,16 +22,11 @@ async function requireScannerAuthority({ cookie, set }) {
     });
 }
 
-/** Listing is also needed by the Direct Search and Advance Search tabs (category dropdowns). */
 async function requireCategoryListAuthority({ cookie, set }) {
     return await requireGemScannerAuthority({
         cookie,
         set,
-        any: [
-            GEM_SCANNER_FEATURES.CATEGORIES,
-            GEM_SCANNER_FEATURES.DIRECT_SEARCH,
-            GEM_SCANNER_FEATURES.ADVANCE_SEARCH,
-        ],
+        any: [GEM_SCANNER_FEATURES.CATEGORIES],
     });
 }
 

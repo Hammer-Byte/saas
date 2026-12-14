@@ -4,13 +4,13 @@ import { startGemScannerScan } from "../../services/gem_scanner.js";
 export default function (app) {
     return app.post("/scan", startGemScannerScan, {
         body: t.Object({
-            keyword_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
-            category_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
+            start: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
+            end: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
         }),
         detail: {
             tags: ["GEM Scanner"],
             summary:
-                "Start a queued GeM scan: Direct Search keywords first, then Advance Search categories",
+                "Start a queued GeM advance-search scan for Bid Start/End date range (default today+10 IST)",
         },
     });
 }

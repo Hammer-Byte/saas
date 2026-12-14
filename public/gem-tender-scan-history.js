@@ -239,6 +239,12 @@
         const starter = run.created_by_name || run.created_by_email || "—";
         const rows = [
             ["Type", labels.type?.[run.scan_type] || run.scan_type || "—"],
+            [
+                "Date range",
+                run.date_start || run.date_end
+                    ? `${run.date_start || "—"} → ${run.date_end || "—"}`
+                    : "—",
+            ],
             ["Started by", starter],
             ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],

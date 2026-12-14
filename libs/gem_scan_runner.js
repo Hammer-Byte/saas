@@ -17,7 +17,11 @@ import {
 import { getIstDateTime } from "./date.js";
 import { openHeadlessFirefox, quitDriver } from "./gem_browser.js";
 import { cleanupCachedSourceMediaForClosedTenders } from "./gem_tender_source_files.js";
-import { GEM_SCAN_ITEM_OUTCOMES, searchTendersByKeyword } from "./tenderer/gem_crawler.js";
+import {
+    GEM_SCAN_ITEM_OUTCOMES,
+    searchTendersByDateRange,
+    searchTendersByKeyword,
+} from "./tenderer/gem_crawler.js";
 import { GEM_SEARCH_MODES } from "./tenderer/gem_pom.js";
 
 let queueTail = Promise.resolve();
@@ -313,14 +317,218 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
     if (trackRun) await notifyGemScanFinished({ runId });
 }
 
+async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
+    const start = String(dateRange?.start || "").trim();
+    const end = String(dateRange?.end || "").trim();
+    const label = `dates ${start} → ${end}`;
+    const trackRun = runId >= 1;
+    const stopRequested = () => trackRun && stopRequests.has(runId);
+
+    if (!start || !end) {
+        throw new Error("Date-range scan needs start and end");
+    }
+
+    if (stopRequested()) {
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: GEM_TENDER_SCAN_STATUSES.STOPPED,
+            tender_count: 0,
+            error_message: "Stopped before it started",
+            finished_on: getIstDateTime(),
+        });
+        stopRequests.delete(runId);
+        await notifyGemScanFinished({ runId });
+        return;
+    }
+
+    let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
+    if (!scanUserId && trackRun) {
+        const run = await getGemTenderScanRunById({ id: runId });
+        scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
+    }
+
+    let inScopePhrases = [];
+    if (scanUserId) {
+        const saved = await getAllGemInScopePhrases();
+        if (saved === null) {
+            const message = "Could not load the in scope phrases, nothing was scanned";
+            logger.error(`gem scan ${runId} failed: ${message}`);
+            if (trackRun) {
+                await updateGemTenderScanRunById({
+                    id: runId,
+                    status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                    tender_count: 0,
+                    error_message: message,
+                    finished_on: getIstDateTime(),
+                });
+                stopRequests.delete(runId);
+                await notifyGemScanFinished({ runId });
+            }
+            return;
+        }
+        inScopePhrases = prepareInScopePhrases(saved);
+        logger.info(
+            inScopePhrases.length
+                ? `gem scan: ${inScopePhrases.length} in scope phrase(s) active`
+                : "gem scan: no in scope phrases saved, every new tender will be marked out of scope",
+        );
+    }
+
+    if (trackRun) {
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: GEM_TENDER_SCAN_STATUSES.RUNNING,
+        });
+    }
+
+    let driver = null;
+    const totals = {
+        items: 1,
+        inserted: 0,
+        skippedExisting: 0,
+        skippedRa: 0,
+        failedTenders: 0,
+        inScope: 0,
+        outOfScope: 0,
+        failedItems: 0,
+    };
+
+    try {
+        await cleanupCachedSourceMediaForClosedTenders();
+        driver = await openHeadlessFirefox({ label: "gem-scan" });
+
+        const itemId = trackRun
+            ? await createGemTenderScanRunItem({
+                  run_id: runId,
+                  position: 0,
+                  item_type: "date_range",
+                  label,
+                  search_mode: GEM_SEARCH_MODES.ADVANCE_SEARCH,
+                  started_on: getIstDateTime(),
+              })
+            : null;
+
+        let result;
+        try {
+            result = await searchTendersByDateRange(driver, {
+                start,
+                end,
+                inScopePhrases,
+                scanUserId,
+                shouldStop: stopRequested,
+            });
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error(`gem date-range scan failed: ${message}`);
+            result = failedResult(
+                { keyword: label, search_mode: GEM_SEARCH_MODES.ADVANCE_SEARCH },
+                message,
+            );
+            result.item_type = "date_range";
+        }
+
+        totals.inserted += result.inserted;
+        totals.skippedExisting += result.skipped_existing;
+        totals.skippedRa += result.skipped_ra;
+        totals.failedTenders += result.failed;
+        totals.inScope += result.in_scope || 0;
+        totals.outOfScope += result.out_of_scope || 0;
+        if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
+            totals.failedItems += 1;
+        }
+
+        if (itemId) {
+            await finishGemTenderScanRunItem({
+                id: itemId,
+                item_type: "date_range",
+                matched_category_text: null,
+                outcome: result.outcome,
+                total_records: result.total_records,
+                expected_pages: result.expected_pages,
+                pages_scanned: result.pages_scanned,
+                ended_early: result.ended_early,
+                cards_found: result.cards_found,
+                inserted_count: result.inserted,
+                skipped_existing_count: result.skipped_existing,
+                skipped_ra_count: result.skipped_ra,
+                failed_count: result.failed,
+                in_scope_count: result.in_scope || 0,
+                out_of_scope_count: result.out_of_scope || 0,
+                error_message: result.error,
+                details: JSON.stringify(result.tenders),
+                finished_on: getIstDateTime(),
+            });
+        }
+
+        let status = GEM_TENDER_SCAN_STATUSES.COMPLETED;
+        let summary = runSummary(totals);
+        if (result.stopped || stopRequested()) {
+            status = GEM_TENDER_SCAN_STATUSES.STOPPED;
+            summary = `Stopped by user — ${summary}`;
+        } else if (totals.failedItems === totals.items) {
+            status = GEM_TENDER_SCAN_STATUSES.FAILED;
+        } else if (totals.failedItems > 0 || totals.failedTenders > 0) {
+            status = GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS;
+        }
+
+        if (trackRun) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status,
+                tender_count: totals.inserted,
+                error_message: summary,
+                finished_on: getIstDateTime(),
+            });
+        }
+        logger.info(`gem scan ${runId} ${status} — ${summary} (date range)`);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`gem date-range scan ${runId} failed: ${message}`);
+        if (trackRun) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                tender_count: totals.inserted,
+                error_message: `${message} (${runSummary(totals)})`,
+                finished_on: getIstDateTime(),
+            });
+        }
+    } finally {
+        await quitDriver(driver, "gem-scan");
+        if (trackRun) {
+            stopRequests.delete(runId);
+            await closeUnfinishedGemTenderScanRunItems({
+                run_id: runId,
+                finished_on: getIstDateTime(),
+            });
+        }
+    }
+
+    if (trackRun) await notifyGemScanFinished({ runId });
+}
+
 /**
  * Queue a GeM scan on a single in-process chain (one browser at a time).
- * Returns a job-like handle for API compatibility ({ id }).
+ * Pass `dateRange: { start, end }` for daily/manual date scans, or `keywords` for adhoc lines.
  */
-export function enqueueGemScanJob({ runId, keywords, createdBy = null }) {
+export function enqueueGemScanJob({
+    runId,
+    keywords = null,
+    dateRange = null,
+    createdBy = null,
+}) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
     queueTail = queueTail
-        .then(() => runGemScan({ runId: Number(runId), keywords, createdBy }))
+        .then(() => {
+            if (dateRange?.start && dateRange?.end) {
+                return runGemDateRangeScan({
+                    runId: Number(runId),
+                    dateRange,
+                    createdBy,
+                });
+            }
+            return runGemScan({ runId: Number(runId), keywords, createdBy });
+        })
         .catch((error) => {
             const message = error instanceof Error ? error.message : String(error);
             logger.error(`gem scan queue error: ${message}`);

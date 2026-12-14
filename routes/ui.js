@@ -64,9 +64,6 @@ import { getContractClausesByContractId } from "../db/contract_clauses.js";
 import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
-import { getAllGemCategoryGroups } from "../db/gem_category_groups.js";
-import { getAllGemCategories } from "../db/gem_categories.js";
-import { getAllGemScanKeywords } from "../db/gem_scan_keywords.js";
 import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
@@ -1641,16 +1638,11 @@ export const uiRoutes = new Elysia()
                 }
                 // Each tab (and the Scan button) has its own authority; only load what is shown.
                 const scannerAccess = gemScannerPageAccess(session);
-                const needsTenderCategories =
-                    scannerAccess.direct ||
-                    scannerAccess.advance ||
-                    scannerAccess.categories;
                 let tenderCategories = [];
-                if (needsTenderCategories) {
-                    tenderCategories = await getAllGemTenderCategories();
-                    if (scannerAccess.categories) {
-                        tenderCategories = await attachVendorsToCategories(tenderCategories);
-                    }
+                if (scannerAccess.categories) {
+                    tenderCategories = await attachVendorsToCategories(
+                        await getAllGemTenderCategories(),
+                    );
                 }
                 const loadVendors = scannerAccess.vendors || scannerAccess.categories;
                 return render(
@@ -1658,9 +1650,6 @@ export const uiRoutes = new Elysia()
                     appPage(session, {
                         title: "Scanner — GEM Tenders — HammerByte",
                         scannerAccess,
-                        groups: scannerAccess.advance ? await getAllGemCategoryGroups() : [],
-                        categories: scannerAccess.advance ? await getAllGemCategories() : [],
-                        scanKeywords: scannerAccess.direct ? await getAllGemScanKeywords() : [],
                         tenderCategories,
                         inScopePhrases: scannerAccess.inScope
                             ? (await getAllGemInScopePhrases()) ?? []

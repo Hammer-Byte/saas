@@ -7,6 +7,7 @@ import bucketizer from "./libs/bucketizer.js";
 import { allowTraffic } from "./server.js";
 import { startGemTenderEligibilityReminderWatcher } from "./libs/gem_tender_eligibility_remind.js";
 import { startGemTenderUnattendedWatcher } from "./libs/gem_tender_unattended.js";
+import { startGemDailyScanWatcher } from "./libs/gem_daily_scan.js";
 import { startInquiryFollowupReminderWatcher } from "./libs/inquiry_followup_remind.js";
 import { startConsultationReminderWatcher } from "./libs/consultation_remind.js";
 import { startJobInterviewReminderWatcher } from "./libs/job_interview_remind.js";
@@ -34,6 +35,8 @@ try {
     logger.success("GEM Tender Eligibility Reminder Watcher Ready");
     startGemTenderUnattendedWatcher();
     logger.success("GEM Tender Unattended Watcher Ready");
+    startGemDailyScanWatcher();
+    logger.success("GEM Daily Date-Range Scan Watcher Ready");
     startInquiryFollowupReminderWatcher();
     logger.success("Inquiry Follow-up Reminder Watcher Ready");
     startJobInterviewReminderWatcher();

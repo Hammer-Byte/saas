@@ -44,10 +44,7 @@ import contracts from "./apps/contracts.js";
 import contractsSign from "./apps/contracts_sign.js";
 import contractClauses from "./apps/contract_clauses.js";
 import clauseSubclauses from "./apps/clause_subclauses.js";
-import gemCategoryGroups from "./apps/gem_category_groups.js";
-import gemCategories from "./apps/gem_categories.js";
 import gemTenderCategories from "./apps/gem_tender_categories.js";
-import gemScanKeywords from "./apps/gem_scan_keywords.js";
 import gemInScopePhrases from "./apps/gem_in_scope_phrases.js";
 import gemPublicTexts from "./apps/gem_public_texts.js";
 import gemScanner from "./apps/gem_scanner.js";
@@ -135,10 +132,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/contracts", contracts)
             .group("/contract-clauses", contractClauses)
             .group("/clause-subclauses", clauseSubclauses)
-            .group("/gem-category-groups", gemCategoryGroups)
-            .group("/gem-categories", gemCategories)
             .group("/gem-tender-categories", gemTenderCategories)
-            .group("/gem-scan-keywords", gemScanKeywords)
             .group("/gem-in-scope-phrases", gemInScopePhrases)
             .group("/gem-public-texts", gemPublicTexts)
             .group("/gem-scanner", gemScanner)

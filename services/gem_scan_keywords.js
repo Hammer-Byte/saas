@@ -1,28 +1,21 @@
-import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import {
     createGemScanKeyword,
     deleteGemScanKeywordById,
     getAllGemScanKeywords,
     getGemScanKeywordById,
-    getGemScanKeywordsByIds,
     updateGemScanKeywordById,
 } from "../db/gem_scan_keywords.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
-import {
-    createGemTenderScanRun,
-    getGemTenderScanRunById,
-} from "../db/gem_tender_scan_runs.js";
-import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
-/** Direct Search tab authority; starting a scan also needs the scan authority. */
+/** Legacy Direct Search APIs (UI removed). */
 async function requireScannerAuthority({ cookie, set, scan = false }) {
     return await requireGemScannerAuthority({
         cookie,
         set,
         all: scan
-            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.DIRECT_SEARCH]
-            : [GEM_SCANNER_FEATURES.DIRECT_SEARCH],
+            ? [GEM_SCANNER_FEATURES.START_SCAN, GEM_SCANNER_FEATURES.CATEGORIES]
+            : [GEM_SCANNER_FEATURES.CATEGORIES],
     });
 }
 
@@ -136,74 +129,10 @@ export async function deleteGemScanKeyword({ params, cookie, set }) {
     set.status = 204;
 }
 
-export async function startGemScanKeywordScan({ body, cookie, set }) {
-    const currentUser = await requireScannerAuthority({ cookie, set, scan: true });
-    if (!currentUser) {
-        return {
-            error: set.status === 401 ? "Unauthorized" : "Missing authority",
-            processing: false,
-        };
-    }
-
-    const selectedIds = Array.isArray(body?.keyword_ids)
-        ? [...new Set(body.keyword_ids.map((id) => Number(id)).filter((id) => id >= 1))]
-        : [];
-    if (!selectedIds.length) {
-        set.status = 400;
-        return { error: "Select at least one keyword to scan", processing: false };
-    }
-
-    const rows = await getGemScanKeywordsByIds({ ids: selectedIds });
-    if (!rows.length) {
-        set.status = 400;
-        return { error: "No valid keywords selected", processing: false };
-    }
-
-    const missingCategory = rows.find(
-        (row) => !(Number(row.tender_category_id) >= 1),
-    );
-    if (missingCategory) {
-        set.status = 400;
-        return {
-            error: `Keyword “${missingCategory.keyword}” needs a HammerByte category`,
-            processing: false,
-        };
-    }
-
-    const keywords = rows.map((row) => ({
-        keyword: row.keyword,
-        exact_search: !!Number(row.exact_search),
-        tender_category_id: Number(row.tender_category_id),
-        search_mode: "all_bids",
-    }));
-
-    const runId = await createGemTenderScanRun({
-        keyword_count: keywords.length,
-        created_by: currentUser.id,
-        scan_type: GEM_TENDER_SCAN_TYPES.DIRECT_SEARCH,
-    });
-    if (!runId) {
-        set.status = 400;
-        return { error: "Failed to create scan run", processing: false };
-    }
-
-    const job = await enqueueGemScanJob({
-        runId,
-        keywords,
-        createdBy: currentUser.id,
-        title: `GeM keyword scan (${keywords.length})`,
-    });
-    if (!job) {
-        set.status = 400;
-        return { error: "Failed to queue GeM scan", processing: false };
-    }
-
-    set.status = 202;
+export async function startGemScanKeywordScan({ set }) {
+    set.status = 410;
     return {
-        message: `Scan queued for ${keywords.length} keyword${keywords.length === 1 ? "" : "s"}`,
-        processing: true,
-        job_id: job.id,
-        keyword_count: keywords.length,
-        run: await getGemTenderScanRunById({ id: runId }),
+        error: "Direct Search keyword scans were removed; use Scanner date-range Scan",
+        processing: false,
     };
 }

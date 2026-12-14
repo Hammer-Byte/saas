@@ -1214,9 +1214,8 @@ export async function bulkSetGemTenderLock({ body, cookie, set }) {
 
 /**
  * One-off GeM free-text search from the tenders list (Add tender).
- * Each line is searched on All Bids (Contains); only the first result is added.
- * Bid numbers still use advance-search by bid.
- * Does not assign a category; set it on the tender detail page if needed.
+ * One line = one search; first result only.
+ * GeM bid numbers use advance-search #bno; other free text uses All Bids Contains.
  */
 export async function startGemAdhocTenderScan({ body, cookie, set }) {
     const auth = await requireGemTendersUser({ cookie, set });
@@ -1247,12 +1246,16 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         return { error: "At least one search text is required", processing: false };
     }
 
-    const keywords = queries.map((keyword) => ({
-        keyword,
-        exact_search: false,
-        search_mode: "all_bids",
-        first_result_only: true,
-    }));
+    const bidNumberRe = /^GEM\/\d{4}\/B\/\d+$/i;
+    const keywords = queries.map((keyword) => {
+        const isBid = bidNumberRe.test(keyword);
+        return {
+            keyword,
+            exact_search: false,
+            search_mode: isBid ? "advance_search" : "all_bids",
+            first_result_only: true,
+        };
+    });
 
     const runId = await createGemTenderScanRun({
         keyword_count: keywords.length,

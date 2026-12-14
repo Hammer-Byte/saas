@@ -5,19 +5,15 @@
 <%
     // Per-tab / Scan button access comes from the server (scannerAccess); the API enforces it too.
     const access = scannerAccess || {};
-    const firstTab = access.direct
-        ? "direct"
-        : access.advance
-          ? "advance"
-          : access.categories
-            ? "categories"
-            : access.inScope
-              ? "in-scope"
-              : access.vendors
-                ? "vendors"
-                : access.aiRules
-                  ? "ai-rules"
-                  : null;
+    const firstTab = access.categories
+        ? "categories"
+        : access.inScope
+          ? "in-scope"
+          : access.vendors
+            ? "vendors"
+            : access.aiRules
+              ? "ai-rules"
+              : null;
     const paneClass = function (key, allowed) {
         if (!allowed) return "d-none";
         return "tab-pane fade" + (firstTab === key ? " show active" : "");
@@ -38,7 +34,7 @@
                 </p>
                 <h1 class="h3 mb-1">Scanner</h1>
                 <p class="text-secondary mb-0">
-                    Select keywords and/or GEM categories, then run one scan (keywords first, then categories).
+                    Daily Advance Search by bid start/end dates (default today + 10 days IST). Manage categories, in-scope phrases, vendors, and AI rules here.
                 </p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -54,7 +50,6 @@
                     type="button"
                     class="btn btn-success"
                     id="gem-scanner-scan-btn"
-                    disabled
                 >
                     Scan
                 </button>
@@ -71,38 +66,6 @@
         <% } %>
 
         <ul class="nav nav-tabs mb-4 <%= firstTab ? '' : 'd-none' %>" id="gem-scanner-tabs" role="tablist">
-            <% if (access.direct) { %>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="<%= tabClass('direct') %>"
-                    id="gem-direct-search-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#gem-direct-search-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="gem-direct-search-pane"
-                    aria-selected="<%= firstTab === 'direct' %>"
-                >
-                    Direct Search
-                </button>
-            </li>
-            <% } %>
-            <% if (access.advance) { %>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="<%= tabClass('advance') %>"
-                    id="gem-advance-search-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#gem-advance-search-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="gem-advance-search-pane"
-                    aria-selected="<%= firstTab === 'advance' %>"
-                >
-                    Advance Search
-                </button>
-            </li>
-            <% } %>
             <% if (access.categories) { %>
             <li class="nav-item" role="presentation">
                 <button
@@ -170,60 +133,7 @@
         </ul>
 
         <%# Panes of tabs the user cannot use stay hidden (d-none) and receive no data. %>
-        <div class="tab-content <%= access.canStartScan ? '' : 'gem-scan-disabled' %>">
-            <%# Direct Search %>
-            <div class="<%= paneClass('direct', access.direct) %>" id="gem-direct-search-pane" role="tabpanel" aria-labelledby="gem-direct-search-tab" tabindex="0">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                            <div>
-                                <h2 class="h5 mb-1">Direct Search</h2>
-                                <p class="text-secondary small mb-0">
-                                    Search GeM for each selected keyword. Matched tenders are stored under the keyword's HammerByte category.
-                                </p>
-                            </div>
-                            <button type="button" class="btn btn-outline-primary" id="gem-keyword-add-btn">
-                                + Add keyword
-                            </button>
-                        </div>
-
-                        <div class="form-check border-bottom pb-2 mb-2" id="gem-keyword-select-all-wrap">
-                            <input class="form-check-input" type="checkbox" id="gem-keyword-select-all" />
-                            <label class="form-check-label fw-semibold" for="gem-keyword-select-all">Select all</label>
-                        </div>
-                        <div id="gem-keywords-list"></div>
-                        <p class="text-secondary mb-0 d-none" id="gem-keywords-empty">
-                            No keywords yet. Add one to start scanning.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <%# Advance Search %>
-            <div class="<%= paneClass('advance', access.advance) %>" id="gem-advance-search-pane" role="tabpanel" aria-labelledby="gem-advance-search-tab" tabindex="0">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                    <div>
-                        <h2 class="h5 mb-1">Advance Search</h2>
-                        <p class="text-secondary small mb-0">
-                            Group GeM categories, pick a HammerByte category for each group, then scan selected categories.
-                        </p>
-                    </div>
-                    <button type="button" class="btn btn-outline-primary" id="gem-group-add-btn">+ Add group</button>
-                </div>
-                <div class="form-check mb-3 d-none" id="gem-advance-select-all-wrap">
-                    <input class="form-check-input" type="checkbox" id="gem-advance-select-all" />
-                    <label class="form-check-label fw-semibold" for="gem-advance-select-all">
-                        Select all categories
-                    </label>
-                </div>
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-0">
-                        <div id="gem-groups-list"></div>
-                        <div class="hb-empty d-none" id="gem-groups-empty">No groups yet. Add one to get started.</div>
-                    </div>
-                </div>
-            </div>
-
+        <div class="tab-content">
             <%# Categories %>
             <div class="<%= paneClass('categories', access.categories) %>" id="gem-categories-pane" role="tabpanel" aria-labelledby="gem-categories-tab" tabindex="0">
                 <div class="card border-0 shadow-sm">
@@ -232,7 +142,7 @@
                             <div>
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
-                                    HammerByte categories used to organise matched tenders from both scan types.
+                                    HammerByte categories used to organise matched tenders.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-primary" id="gem-tender-category-add-btn">
@@ -498,97 +408,30 @@
     </div>
 </div>
 
-<div class="modal fade" id="gem-keyword-modal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="gem-scan-date-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content" id="gem-keyword-form" novalidate>
+        <form class="modal-content" id="gem-scan-date-form" novalidate>
             <div class="modal-header">
-                <h2 class="modal-title h5" id="gem-keyword-modal-title">Add keyword</h2>
+                <h2 class="modal-title h5" id="gem-scan-date-modal-title">Start date-range scan</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div id="gem-keyword-form-alert" class="alert alert-danger d-none" role="alert"></div>
-                <input type="hidden" id="gem-keyword-id" value="" />
+                <div id="gem-scan-date-form-alert" class="alert alert-danger d-none" role="alert"></div>
+                <p class="text-secondary small">
+                    GeM Advance Search uses Bid Start and Bid End dates. Defaults are today + 10 days (IST).
+                </p>
                 <div class="mb-3">
-                    <label for="gem-keyword-input" class="form-label">Keyword</label>
-                    <input type="text" class="form-control" id="gem-keyword-input" maxlength="512" required />
-                </div>
-                <div class="mb-3">
-                    <label for="gem-keyword-tender-category" class="form-label">HammerByte category</label>
-                    <select class="form-select" id="gem-keyword-tender-category" required></select>
-                </div>
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" id="gem-keyword-exact-search" />
-                    <label class="form-check-label" for="gem-keyword-exact-search">Exact search</label>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="gem-keyword-submit-btn">Save</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="modal fade" id="gem-group-modal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content" id="gem-group-form" novalidate>
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="gem-group-modal-title">Add group</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="gem-group-form-alert" class="alert alert-danger d-none" role="alert"></div>
-                <input type="hidden" id="gem-group-id" value="" />
-                <div class="mb-3">
-                    <label for="gem-group-name" class="form-label">Group name</label>
-                    <input
-                        type="text"
-                        class="form-control"
-                        id="gem-group-name"
-                        maxlength="255"
-                        placeholder="e.g. Desktops"
-                        required
-                    />
+                    <label for="gem-scan-date-start" class="form-label">Start</label>
+                    <input type="date" class="form-control" id="gem-scan-date-start" required />
                 </div>
                 <div class="mb-0">
-                    <label for="gem-group-tender-category" class="form-label">HammerByte category</label>
-                    <select class="form-select" id="gem-group-tender-category"></select>
+                    <label for="gem-scan-date-end" class="form-label">End</label>
+                    <input type="date" class="form-control" id="gem-scan-date-end" required />
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="gem-group-submit-btn">Save</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="modal fade" id="gem-category-modal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content" id="gem-category-form" novalidate>
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="gem-category-modal-title">Add GEM category</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="gem-category-form-alert" class="alert alert-danger d-none" role="alert"></div>
-                <input type="hidden" id="gem-category-id" value="" />
-                <input type="hidden" id="gem-category-group-id" value="" />
-                <div class="mb-0">
-                    <label for="gem-category-name" class="form-label">GEM category name</label>
-                    <input
-                        type="text"
-                        class="form-control"
-                        id="gem-category-name"
-                        maxlength="512"
-                        placeholder="e.g. High End Desktop Computer"
-                        required
-                    />
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="gem-category-submit-btn">Save</button>
+                <button type="submit" class="btn btn-success" id="gem-scan-date-submit-btn">Start scan</button>
             </div>
         </form>
     </div>
@@ -712,9 +555,6 @@
 
 <script>
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
-        groups: groups || [],
-        categories: categories || [],
-        scanKeywords: scanKeywords || [],
         tenderCategories: tenderCategories || [],
         inScopePhrases: inScopePhrases || [],
         vendors: vendors || [],
@@ -722,19 +562,6 @@
         canStartScan: !!access.canStartScan,
     }).replace(/</g, "\\u003c") %>;
 </script>
-<style>
-    /* Without the scan authority there is nothing to select for scanning. */
-    .gem-scan-disabled .gem-keyword-check,
-    .gem-scan-disabled .gem-category-check,
-    .gem-scan-disabled .gem-group-select-all,
-    .gem-scan-disabled #gem-keyword-select-all-wrap,
-    .gem-scan-disabled #gem-advance-select-all-wrap {
-        display: none !important;
-    }
-    .gem-scan-disabled .form-check:not(.form-switch) {
-        padding-left: 0;
-    }
-</style>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>

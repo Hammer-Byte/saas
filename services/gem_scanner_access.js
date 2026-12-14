@@ -5,13 +5,11 @@ import { getCurrentUser } from "./authentication.js";
 /**
  * GEM Scanner access.
  * - USE_PAGE_GEM_CATEGORIES: open the Scanner page (tile) and scan history.
- * - Each tab and the Scan button has its own authority on top of the page one.
+ * - Each remaining tab and the Scan button has its own authority on top of the page one.
  * Super admins pass everything.
  */
 export const GEM_SCANNER_FEATURES = {
     START_SCAN: AUTHORITIES.START_GEM_SCAN,
-    DIRECT_SEARCH: AUTHORITIES.USE_GEM_SCANNER_DIRECT_SEARCH,
-    ADVANCE_SEARCH: AUTHORITIES.USE_GEM_SCANNER_ADVANCE_SEARCH,
     CATEGORIES: AUTHORITIES.USE_GEM_SCANNER_CATEGORIES,
     IN_SCOPE_PHRASES: AUTHORITIES.USE_GEM_SCANNER_IN_SCOPE_PHRASES,
     SCOPE: AUTHORITIES.USE_GEM_SCANNER_SCOPE,
@@ -38,8 +36,6 @@ function hasAnyGemScannerAccess({ authorities, super_admin = false }, ...feature
 export function gemScannerPageAccess(session) {
     const user = { authorities: session?.authorities, super_admin: !!session?.super_admin };
     const tabs = {
-        direct: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.DIRECT_SEARCH),
-        advance: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.ADVANCE_SEARCH),
         categories: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.CATEGORIES),
         inScope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.IN_SCOPE_PHRASES),
         scope: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.SCOPE),
@@ -49,10 +45,7 @@ export function gemScannerPageAccess(session) {
     };
     return {
         ...tabs,
-        // Scan needs the scan authority and a tab to pick what to scan from.
-        canStartScan:
-            hasGemScannerAccess(user, GEM_SCANNER_FEATURES.START_SCAN) &&
-            (tabs.direct || tabs.advance),
+        canStartScan: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.START_SCAN),
     };
 }
 

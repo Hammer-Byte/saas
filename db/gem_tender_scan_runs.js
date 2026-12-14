@@ -4,7 +4,9 @@ import { executeSQLQuery } from "../libs/db.js";
 export async function createGemTenderScanRun({
     keyword_count = 0,
     created_by = null,
-    scan_type = "advance_search",
+    scan_type = "date_range",
+    date_start = null,
+    date_end = null,
 }) {
     return await executeSQLQuery(
         (sql) => sql`
@@ -12,11 +14,15 @@ export async function createGemTenderScanRun({
                 {
                     keyword_count,
                     created_by,
-                    scan_type: String(scan_type || "advance_search"),
+                    scan_type: String(scan_type || "date_range"),
+                    date_start: date_start || null,
+                    date_end: date_end || null,
                 },
                 "keyword_count",
                 "created_by",
                 "scan_type",
+                "date_start",
+                "date_end",
             )}
         `,
     )
@@ -75,6 +81,23 @@ export async function getUnfinishedGemTenderScanRunIds() {
         .catch((error) => {
             logger.error(`getUnfinishedGemTenderScanRunIds: ${error}`);
             return [];
+        });
+}
+
+/** True when a date-range scan is already queued or in flight. */
+export async function hasActiveDateRangeGemScanRun() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id FROM GEM_TENDER_SCAN_RUNS
+            WHERE scan_type = 'date_range'
+              AND status IN ('queued', 'running', 'stopping')
+            LIMIT 1
+        `,
+    )
+        .then((result) => Array.from(result ?? []).length > 0)
+        .catch((error) => {
+            logger.error(`hasActiveDateRangeGemScanRun: ${error}`);
+            return false;
         });
 }
 
