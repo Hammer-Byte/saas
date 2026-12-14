@@ -113,29 +113,144 @@
         row.remove();
     });
 
-    const categoryFilter = document.getElementById("gem-vendors-category-filter");
+    // ---------- Sidebar filters ----------
+
+    const filterCategory = document.getElementById("gem-vendors-filter-category");
+    const filterActive = document.getElementById("gem-vendors-filter-active");
+    const filterPending = document.getElementById("gem-vendors-filter-pending");
+    const clearFiltersBtn = document.getElementById("gem-vendors-clear-filters-btn");
     const vendorsTbody = document.getElementById("vendors-tbody");
     const vendorsTableWrap = document.getElementById("gem-vendors-table-wrap");
     const vendorsFilterEmpty = document.getElementById("gem-vendors-filter-empty");
+    const filterStatus = document.getElementById("gem-vendors-filter-status");
 
-    function applyCategoryFilter() {
+    function vendorMainRows() {
+        if (!vendorsTbody) return [];
+        return [...vendorsTbody.querySelectorAll("tr.gem-vendor-row[data-id]")];
+    }
+
+    function expandRowFor(vendorId) {
+        return vendorsTbody?.querySelector(`tr.gem-vendor-expand-row[data-vendor-id="${vendorId}"]`);
+    }
+
+    function applyFilters() {
         if (!vendorsTbody) return;
-        const selected = String(categoryFilter?.value || "").trim();
+        const category = String(filterCategory?.value || "").trim();
+        const active = String(filterActive?.value || "").trim();
+        const pending = String(filterPending?.value || "").trim();
         let visible = 0;
-        for (const row of vendorsTbody.querySelectorAll("tr[data-id]")) {
+
+        for (const row of vendorMainRows()) {
             const ids = String(row.dataset.categoryIds || "")
                 .split(",")
                 .map((value) => value.trim())
                 .filter(Boolean);
-            const show = !selected || ids.includes(selected);
+            const matchesCategory = !category || ids.includes(category);
+            const matchesActive = !active || String(row.dataset.active || "") === active;
+            const matchesPending = !pending || String(row.dataset.pending || "") === pending;
+            const show = matchesCategory && matchesActive && matchesPending;
             row.classList.toggle("d-none", !show);
+            const expandRow = expandRowFor(row.dataset.id);
+            if (expandRow) {
+                if (!show) {
+                    const collapse = expandRow.querySelector(".collapse");
+                    if (collapse?.classList.contains("show")) {
+                        bootstrap.Collapse.getOrCreateInstance(collapse, { toggle: false }).hide();
+                    }
+                }
+                expandRow.classList.toggle("d-none", !show);
+            }
             if (show) visible += 1;
         }
+
         vendorsTableWrap?.classList.toggle("d-none", visible === 0);
         vendorsFilterEmpty?.classList.toggle("d-none", visible > 0);
+
+        const parts = [];
+        if (category) {
+            const label =
+                filterCategory?.selectedOptions?.[0]?.textContent?.trim() || `Category ${category}`;
+            parts.push(label);
+        }
+        if (active === "1") parts.push("Active");
+        if (active === "0") parts.push("Inactive");
+        if (pending === "1") parts.push("Has pending action");
+        if (pending === "0") parts.push("No pending action");
+        if (filterStatus) {
+            if (parts.length) {
+                filterStatus.textContent = `Filtered: ${parts.join(" · ")} (${visible})`;
+                filterStatus.classList.remove("d-none");
+            } else {
+                filterStatus.textContent = "";
+                filterStatus.classList.add("d-none");
+            }
+        }
     }
 
-    categoryFilter?.addEventListener("change", applyCategoryFilter);
+    filterCategory?.addEventListener("change", applyFilters);
+    filterActive?.addEventListener("change", applyFilters);
+    filterPending?.addEventListener("change", applyFilters);
+    clearFiltersBtn?.addEventListener("click", () => {
+        if (filterCategory) filterCategory.value = "";
+        if (filterActive) filterActive.value = "";
+        if (filterPending) filterPending.value = "";
+        applyFilters();
+    });
+
+    // ---------- Expand / save categories ----------
+
+    vendorsTbody?.addEventListener("click", async (event) => {
+        const saveBtn = event.target.closest(".gem-vendor-categories-save");
+        if (!saveBtn) return;
+
+        const vendorId = Number(saveBtn.dataset.vendorId || 0);
+        const expandRow = expandRowFor(vendorId);
+        const mainRow = vendorsTbody.querySelector(`tr.gem-vendor-row[data-id="${vendorId}"]`);
+        if (!(vendorId >= 1) || !expandRow || !mainRow) return;
+
+        const tender_category_ids = [
+            ...expandRow.querySelectorAll(".gem-vendor-category-option:checked"),
+        ]
+            .map((input) => Number(input.value))
+            .filter((id) => id >= 1);
+
+        saveBtn.disabled = true;
+        try {
+            const response = await fetch(`/api/gem-vendors/${vendorId}/categories`, {
+                method: "PATCH",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tender_category_ids }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to save categories.", "danger");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                return;
+            }
+
+            const vendor = data.vendor || {};
+            const names = vendor.category_names || [];
+            const ids = (vendor.category_ids || []).map(Number).filter((id) => id >= 1);
+            mainRow.dataset.categoryIds = ids.join(",");
+            const cell = mainRow.querySelector(".gem-vendor-categories-cell");
+            if (cell) cell.textContent = names.length ? names.join(", ") : "—";
+
+            // Keep checkbox state in sync with saved ids.
+            for (const input of expandRow.querySelectorAll(".gem-vendor-category-option")) {
+                input.checked = ids.includes(Number(input.value));
+            }
+
+            showAlert(pageAlert, data.message || "Categories saved.", "success");
+            applyFilters();
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to save categories.", "danger");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
 
     vendorForm?.addEventListener("submit", async (event) => {
         event.preventDefault();

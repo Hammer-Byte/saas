@@ -13,10 +13,21 @@
                 </p>
                 <h1 class="h3 mb-1">Vendors</h1>
                 <p class="text-secondary mb-0">
-                    Click a vendor to manage details and documents. Assign categories on the Scanner Categories tab.
+                    Expand a vendor to assign categories. Open a row to manage details and documents.
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2">
+                <% if (vendors && vendors.length) { %>
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#gem-vendors-filters-panel"
+                    aria-controls="gem-vendors-filters-panel"
+                >
+                    Filters
+                </button>
+                <% } %>
                 <button
                     type="button"
                     class="btn btn-primary"
@@ -30,18 +41,7 @@
         </div>
 
         <div id="gem-vendors-alert" class="alert d-none" role="alert"></div>
-
-        <% if (vendors && vendors.length) { %>
-            <div class="mb-3" style="max-width: 18rem;">
-                <label for="gem-vendors-category-filter" class="form-label small mb-1">Filter by category</label>
-                <select class="form-select form-select-sm" id="gem-vendors-category-filter" autocomplete="off">
-                    <option value="">All categories</option>
-                    <% (tenderCategories || []).forEach(function (category) { %>
-                        <option value="<%= category.id %>"><%= category.name %></option>
-                    <% }) %>
-                </select>
-            </div>
-        <% } %>
+        <p class="text-secondary small mb-3 d-none" id="gem-vendors-filter-status" role="status"></p>
 
         <div class="card border-0 shadow-sm">
             <div class="card-body p-0">
@@ -52,12 +52,13 @@
                         id="gem-vendors-filter-empty"
                         class="p-4 text-center text-secondary d-none"
                     >
-                        No vendors for this category.
+                        No vendors match the current filters.
                     </div>
                     <div class="table-responsive" id="gem-vendors-table-wrap">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
+                                    <th scope="col" style="width: 2.5rem;"></th>
                                     <th scope="col" style="width: 12rem;">Name</th>
                                     <th scope="col" style="width: 10rem;">Categories</th>
                                     <th scope="col">Description</th>
@@ -70,15 +71,31 @@
                                     <% const vendorActive = vendor.active === undefined || vendor.active === null ? true : !!vendor.active; %>
                                     <% const categoryIds = (vendor.category_ids || []).map(Number).filter(function (id) { return id >= 1; }); %>
                                     <% const categoryNames = vendor.category_names || []; %>
+                                    <% const hasPending = !!(vendor.pending_action && String(vendor.pending_action).trim()); %>
                                     <tr
-                                        class="hb-row-link"
+                                        class="hb-row-link gem-vendor-row"
                                         data-href="/app/gem-vendors/<%= vendor.id %>"
                                         data-id="<%= vendor.id %>"
                                         data-category-ids="<%= categoryIds.join(',') %>"
+                                        data-active="<%= vendorActive ? '1' : '0' %>"
+                                        data-pending="<%= hasPending ? '1' : '0' %>"
                                     >
                                         <td>
+                                            <button
+                                                type="button"
+                                                class="btn btn-sm btn-outline-secondary gem-vendor-expand-btn"
+                                                data-bs-toggle="collapse"
+                                                data-bs-target="#gem-vendor-cats-<%= vendor.id %>"
+                                                aria-expanded="false"
+                                                aria-controls="gem-vendor-cats-<%= vendor.id %>"
+                                                title="Assign categories"
+                                            >
+                                                ▾
+                                            </button>
+                                        </td>
+                                        <td>
                                             <div class="d-flex flex-wrap align-items-center gap-2">
-                                                <span><%= vendor.name || "—" %></span>
+                                                <span class="gem-vendor-name"><%= vendor.name || "—" %></span>
                                                 <% if (vendorActive) { %>
                                                     <span class="badge text-bg-success">Active</span>
                                                 <% } else { %>
@@ -86,7 +103,7 @@
                                                 <% } %>
                                             </div>
                                         </td>
-                                        <td class="small text-secondary">
+                                        <td class="small text-secondary gem-vendor-categories-cell">
                                             <%= categoryNames.length ? categoryNames.join(", ") : "—" %>
                                         </td>
                                         <td class="text-secondary small">
@@ -99,10 +116,49 @@
                                                 —
                                             <% } %>
                                         </td>
-                                        <td class="small<%= !vendorActive && vendor.pending_action ? ' text-danger' : ' text-secondary' %>" style="<%= !vendorActive && vendor.pending_action ? 'opacity: 0.75;' : '' %>">
-                                            <% if (!vendorActive && vendor.pending_action) { %>
+                                        <td class="small<%= !vendorActive && hasPending ? ' text-danger' : ' text-secondary' %>" style="<%= !vendorActive && hasPending ? 'opacity: 0.75;' : '' %>">
+                                            <% if (!vendorActive && hasPending) { %>
                                                 <%= vendor.pending_action %>
                                             <% } %>
+                                        </td>
+                                    </tr>
+                                    <tr class="gem-vendor-expand-row" data-vendor-id="<%= vendor.id %>">
+                                        <td colspan="6" class="p-0 border-0">
+                                            <div class="collapse" id="gem-vendor-cats-<%= vendor.id %>">
+                                                <div class="p-3 bg-light border-bottom">
+                                                    <p class="small text-secondary mb-2">Assign categories to this vendor.</p>
+                                                    <% if (!tenderCategories || !tenderCategories.length) { %>
+                                                        <p class="text-secondary small mb-0">No categories yet. Add them on the Scanner Categories tab.</p>
+                                                    <% } else { %>
+                                                        <div class="row row-cols-1 row-cols-md-3 g-2 gem-vendor-category-options">
+                                                            <% tenderCategories.forEach(function (category) { %>
+                                                                <div class="col">
+                                                                    <div class="form-check">
+                                                                        <input
+                                                                            class="form-check-input gem-vendor-category-option"
+                                                                            type="checkbox"
+                                                                            value="<%= category.id %>"
+                                                                            id="gem-vendor-<%= vendor.id %>-cat-<%= category.id %>"
+                                                                            data-label="<%= category.name %>"
+                                                                            <%= categoryIds.includes(Number(category.id)) ? "checked" : "" %>
+                                                                        />
+                                                                        <label class="form-check-label" for="gem-vendor-<%= vendor.id %>-cat-<%= category.id %>">
+                                                                            <%= category.name %>
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            <% }) %>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-primary mt-3 gem-vendor-categories-save"
+                                                            data-vendor-id="<%= vendor.id %>"
+                                                        >
+                                                            Save categories
+                                                        </button>
+                                                    <% } %>
+                                                </div>
+                                            </div>
                                         </td>
                                     </tr>
                                 <% }) %>
@@ -114,6 +170,50 @@
         </div>
     </div>
 </main>
+
+<% if (vendors && vendors.length) { %>
+<div
+    class="offcanvas offcanvas-end hb-filter-offcanvas"
+    tabindex="-1"
+    id="gem-vendors-filters-panel"
+    aria-labelledby="gem-vendors-filters-panel-label"
+>
+    <div class="offcanvas-header border-bottom">
+        <h2 class="offcanvas-title h5 mb-0" id="gem-vendors-filters-panel-label">Filters</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        <div class="mb-3">
+            <label for="gem-vendors-filter-category" class="form-label">Category</label>
+            <select class="form-select form-select-sm" id="gem-vendors-filter-category" autocomplete="off">
+                <option value="">All categories</option>
+                <% (tenderCategories || []).forEach(function (category) { %>
+                    <option value="<%= category.id %>"><%= category.name %></option>
+                <% }) %>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="gem-vendors-filter-active" class="form-label">Active</label>
+            <select class="form-select form-select-sm" id="gem-vendors-filter-active" autocomplete="off">
+                <option value="">All</option>
+                <option value="1">Active</option>
+                <option value="0">Inactive</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="gem-vendors-filter-pending" class="form-label">Pending action</label>
+            <select class="form-select form-select-sm" id="gem-vendors-filter-pending" autocomplete="off">
+                <option value="">All</option>
+                <option value="1">Yes</option>
+                <option value="0">No</option>
+            </select>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="gem-vendors-clear-filters-btn">
+            Clear filters
+        </button>
+    </div>
+</div>
+<% } %>
 
 <div class="modal fade" id="vendor-modal" tabindex="-1" aria-labelledby="vendor-modal-label" aria-hidden="true">
     <div class="modal-dialog modal-lg">
