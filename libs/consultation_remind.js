@@ -25,7 +25,10 @@ export async function checkConsultationReminders() {
         const meeting_link = settings?.meeting_link || "";
 
         for (const booking of pending) {
-            const sent = sendConsultationReminderEmails({ booking, meeting_link });
+            const sent = await sendConsultationReminderEmails({
+                booking,
+                meeting_link,
+            });
             if (!sent) {
                 continue;
             }

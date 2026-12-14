@@ -368,7 +368,7 @@ export async function addTask({ body, cookie, set }) {
 
     const task = await getTaskById({ id: taskId });
     if (assigneeUser && Number(assigneeUser.id) !== Number(currentUser.id)) {
-        notifyTaskAssigned({
+        await notifyTaskAssigned({
             task,
             assigneeUser,
             assignedByUser: currentUser,
@@ -724,7 +724,7 @@ export async function updateTask({ body, cookie, set }) {
         assigneeUser &&
         Number(assigneeUser.id) !== Number(currentUser.id)
     ) {
-        notifyTaskAssigned({
+        await notifyTaskAssigned({
             task,
             assigneeUser,
             assignedByUser: currentUser,
@@ -732,7 +732,7 @@ export async function updateTask({ body, cookie, set }) {
     }
 
     if (transition.notifyReviewer && reviewerUser) {
-        notifyTaskReviewRequested({
+        await notifyTaskReviewRequested({
             task,
             reviewerUser,
             requestedByUser: currentUser,
@@ -887,7 +887,7 @@ export async function updateTaskState({ params, body, cookie, set }) {
         const assigneeUser = await getUserById({ id: transition.assigneeUserId });
         if (assigneeUser && Number(assigneeUser.id) !== Number(currentUser.id)) {
             const taskForAssign = await getTaskById({ id: existingTask.id });
-            notifyTaskAssigned({
+            await notifyTaskAssigned({
                 task: taskForAssign,
                 assigneeUser,
                 assignedByUser: currentUser,
@@ -903,7 +903,7 @@ export async function updateTaskState({ params, body, cookie, set }) {
     const task = await getTaskById({ id: existingTask.id });
 
     if (transition.notifyReviewer && reviewerUser) {
-        notifyTaskReviewRequested({
+        await notifyTaskReviewRequested({
             task,
             reviewerUser,
             requestedByUser: currentUser,
@@ -1000,7 +1000,7 @@ export async function bulkUpdateTaskState({ body, cookie, set }) {
         if (transition.notifyReviewer && transition.reviewerUserId) {
             const reviewerUser = await getUserById({ id: transition.reviewerUserId });
             if (reviewerUser) {
-                notifyTaskReviewRequested({
+                await notifyTaskReviewRequested({
                     task,
                     reviewerUser,
                     requestedByUser: currentUser,

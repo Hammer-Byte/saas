@@ -233,6 +233,22 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS USER_NOTIFICATION_PREFERENCES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            event_key VARCHAR(64) NOT NULL,
+            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            use_professional BOOLEAN NOT NULL DEFAULT TRUE,
+            use_personal BOOLEAN NOT NULL DEFAULT FALSE,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_user_notification_preference (user_id, event_key),
+            CONSTRAINT fk_user_notification_preferences_user
+                FOREIGN KEY (user_id)
+                REFERENCES USERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVICES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             title VARCHAR(56) NOT NULL UNIQUE,

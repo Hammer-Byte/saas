@@ -406,3 +406,135 @@ export const AUTHORITY_DESCRIPTIONS = {
     MANAGE_GEM_DOCUMENTS: "Add, edit, and delete GEM section documents",
     MANAGE_GEM_VENDORS: "Manage GEM vendors catalog (legacy; prefer Scanner Vendors tab authority)",
 };
+
+/** Staff-inbound notification event keys (user prefs). */
+export const NOTIFICATION_EVENT_KEYS = {
+    GEM_ASSIGNMENT: "gem.assignment",
+    GEM_QUOTE_REQUESTED: "gem.quote_requested",
+    GEM_ELIGIBILITY_REMINDER: "gem.eligibility_reminder",
+    GEM_SCAN_FINISHED: "gem.scan_finished",
+    TASK_ASSIGNED: "task.assigned",
+    TASK_REVIEW_REQUESTED: "task.review_requested",
+    TASK_OVERDUE: "task.overdue",
+    TASK_REMINDER: "task.reminder",
+    INQUIRY_NEW_ADMIN: "inquiry.new_admin",
+    INQUIRY_ASSIGNED: "inquiry.assigned",
+    INQUIRY_MISSING_FOLLOWUP: "inquiry.missing_followup",
+    JOB_INTERVIEW_INTERVIEWER: "job.interview_interviewer",
+    JOB_INTERVIEW_REMINDER_INTERVIEWER: "job.interview_reminder_interviewer",
+    CONSULTATION_OWNER_BOOKED: "consultation.owner_booked",
+    CONSULTATION_OWNER_REMINDER: "consultation.owner_reminder",
+};
+
+export const NOTIFICATION_CATEGORIES = [
+    { id: "gem", label: "GEM" },
+    { id: "tasks", label: "Tasks" },
+    { id: "inquiries", label: "Inquiries" },
+    { id: "jobs", label: "Jobs" },
+    { id: "consultations", label: "Consultations" },
+];
+
+/**
+ * Catalog of configurable staff notifications.
+ * defaultChannels: channels used when no USER_NOTIFICATION_PREFERENCES row exists.
+ */
+export const NOTIFICATION_EVENTS = [
+    {
+        key: NOTIFICATION_EVENT_KEYS.GEM_ASSIGNMENT,
+        category: "gem",
+        label: "Assignment",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.GEM_QUOTE_REQUESTED,
+        category: "gem",
+        label: "Quote requested",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.GEM_ELIGIBILITY_REMINDER,
+        category: "gem",
+        label: "Eligibility reminder",
+        defaultChannels: ["personal"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.GEM_SCAN_FINISHED,
+        category: "gem",
+        label: "Scan finished",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.TASK_ASSIGNED,
+        category: "tasks",
+        label: "Assigned",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.TASK_REVIEW_REQUESTED,
+        category: "tasks",
+        label: "Review requested",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.TASK_OVERDUE,
+        category: "tasks",
+        label: "Overdue alert",
+        defaultChannels: ["personal"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.TASK_REMINDER,
+        category: "tasks",
+        label: "Scheduled reminder",
+        defaultChannels: ["personal"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.INQUIRY_NEW_ADMIN,
+        category: "inquiries",
+        label: "New inquiry (admin)",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.INQUIRY_ASSIGNED,
+        category: "inquiries",
+        label: "Assigned",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.INQUIRY_MISSING_FOLLOWUP,
+        category: "inquiries",
+        label: "Missing follow-up",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.JOB_INTERVIEW_INTERVIEWER,
+        category: "jobs",
+        label: "Interview invite (interviewer)",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.JOB_INTERVIEW_REMINDER_INTERVIEWER,
+        category: "jobs",
+        label: "Interview reminder (interviewer)",
+        defaultChannels: ["personal"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.CONSULTATION_OWNER_BOOKED,
+        category: "consultations",
+        label: "Booked (owner)",
+        defaultChannels: ["professional"],
+    },
+    {
+        key: NOTIFICATION_EVENT_KEYS.CONSULTATION_OWNER_REMINDER,
+        category: "consultations",
+        label: "Reminder (owner)",
+        defaultChannels: ["professional"],
+    },
+];
+
+export const NOTIFICATION_EVENT_BY_KEY = Object.fromEntries(
+    NOTIFICATION_EVENTS.map((event) => [event.key, event]),
+);
+
+export const NOTIFICATION_EVENT_KEY_SET = new Set(
+    NOTIFICATION_EVENTS.map((event) => event.key),
+);

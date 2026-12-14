@@ -9,6 +9,10 @@ import {
 import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
 import { getGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getReadableDate } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 const STATUS_COLORS = {
@@ -148,9 +152,20 @@ export async function notifyGemScanFinished({ runId }) {
         const run = await getGemTenderScanRunById({ id: Number(runId) });
         if (!run) return;
 
-        const recipient = String(run.created_by_email || "").trim();
-        if (!recipient) {
-            logger.info(`gem scan #${run.id}: no starter email, summary not sent`);
+        const starterUser = {
+            id: run.created_by,
+            email: run.created_by_email,
+            personal_email: run.created_by_personal_email,
+            full_name: run.created_by_name,
+        };
+        const recipients = await resolveNotificationEmailsForUser(
+            starterUser,
+            NOTIFICATION_EVENT_KEYS.GEM_SCAN_FINISHED,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `gem scan #${run.id}: no starter recipients after prefs, summary not sent`,
+            );
             return;
         }
 
@@ -162,7 +177,7 @@ export async function notifyGemScanFinished({ runId }) {
                 ? ` (${run.date_start || "—"} → ${run.date_end || "—"})`
                 : "";
         const injects = {
-            recipient_name: esc(run.created_by_name || recipient),
+            recipient_name: esc(run.created_by_name || recipients[0]),
             run_id: String(run.id),
             scan_type: esc(`${typeLabel}${rangeLabel}`),
             status_label: esc(GEM_TENDER_SCAN_STATUS_LABELS[status] || status),
@@ -187,13 +202,15 @@ export async function notifyGemScanFinished({ runId }) {
             ),
         );
 
-        transporter.transport({
-            recipient,
-            subject: buildSubject(run),
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(`gem scan #${run.id} summary emailed to ${recipient} (${status})`);
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: buildSubject(run),
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(`gem scan #${run.id} summary emailed to ${recipient} (${status})`);
+        }
     } catch (error) {
         logger.error(`notifyGemScanFinished: ${error}`);
     }

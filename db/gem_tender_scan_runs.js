@@ -124,6 +124,7 @@ export async function getGemTenderScanRunById({ id }) {
                 GEM_TENDER_SCAN_RUNS.*,
                 USERS.full_name AS created_by_name,
                 USERS.email AS created_by_email,
+                USERS.personal_email AS created_by_personal_email,
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,

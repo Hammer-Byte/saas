@@ -18,6 +18,10 @@ import { getJobPositionById } from "../db/job_positions.js";
 import { getUserById } from "../db/users.js";
 import { getWritableDate } from "../libs/date.js";
 import transporter from "../libs/transporter.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "../libs/user_notification_prefs.js";
 import { canUseJobs } from "./jobs.js";
 import { getCurrentUser } from "./authentication.js";
 
@@ -117,7 +121,7 @@ function sendInterviewEmail({
     }
 }
 
-function sendInterviewerNotification({
+async function sendInterviewerNotification({
     interviewer,
     applicant,
     jobTitle,
@@ -125,6 +129,17 @@ function sendInterviewerNotification({
     meetingLink,
 }) {
     try {
+        const recipients = await resolveNotificationEmailsForUser(
+            interviewer,
+            NOTIFICATION_EVENT_KEYS.JOB_INTERVIEW_INTERVIEWER,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `sendInterviewerNotification: skipped for user #${interviewer?.id} (prefs/no email)`,
+            );
+            return;
+        }
+
         const interviewDate =
             getWritableDate("DD/MM/YYYY", interviewAt) || String(interviewAt);
         const interviewTime =
@@ -143,12 +158,14 @@ function sendInterviewerNotification({
                 app_name: "HammerByte",
             },
         );
-        transporter.transport({
-            recipient: interviewer.email,
-            subject: `Interview assigned: ${applicant.full_name} for ${jobTitle}`,
-            body: html,
-            html_enabled: true,
-        });
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `Interview assigned: ${applicant.full_name} for ${jobTitle}`,
+                body: html,
+                html_enabled: true,
+            });
+        }
     } catch (error) {
         logger.error(`sendInterviewerNotification: ${error}`);
     }
@@ -322,7 +339,7 @@ export async function scheduleJobApplicationInterview({ body, cookie, set }) {
         meetingLink,
         replyEmail,
     });
-    sendInterviewerNotification({
+    await sendInterviewerNotification({
         interviewer,
         applicant,
         jobTitle: applicant.job_title,

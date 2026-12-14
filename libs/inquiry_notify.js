@@ -1,6 +1,11 @@
 import { filer, logger } from "@hammerbyte/utils";
 import { INQUIRY_STATE_LABELS, INQUIRY_STATES } from "../constants.js";
-import { getAllAdminUsers } from "../db/users.js";
+import { getAllAdminUsers, getUserById } from "../db/users.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    loadNotificationPrefsMap,
+    resolveNotificationEmailsFromMap,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 function publicBaseUrl() {
@@ -16,27 +21,36 @@ function displaySource(source) {
     return source;
 }
 
-function pushUniqueRecipient(recipientUsers, seenEmails, user) {
-    const email = String(user?.email || "").trim();
-    if (!email || seenEmails.has(email.toLowerCase())) return;
-    seenEmails.add(email.toLowerCase());
-    recipientUsers.push({
-        email,
-        name: user?.full_name || user?.email || "there",
-    });
+async function collectPrefRecipients(users, eventKey) {
+    const deliveries = [];
+    const seenEmails = new Set();
+    for (const user of users || []) {
+        if (!user) continue;
+        const prefsMap = user.id
+            ? await loadNotificationPrefsMap(user.id)
+            : new Map();
+        const emails = resolveNotificationEmailsFromMap(user, eventKey, prefsMap);
+        const name = user.full_name || user.email || "there";
+        for (const email of emails) {
+            const key = email.toLowerCase();
+            if (seenEmails.has(key)) continue;
+            seenEmails.add(key);
+            deliveries.push({ email, name });
+        }
+    }
+    return deliveries;
 }
 
 export async function notifyAdminsNewInquiry({ inquiry }) {
     try {
         const admins = await getAllAdminUsers();
-        const recipientUsers = [];
-        const seenEmails = new Set();
-        for (const admin of admins || []) {
-            pushUniqueRecipient(recipientUsers, seenEmails, admin);
-        }
+        const recipientUsers = await collectPrefRecipients(
+            admins,
+            NOTIFICATION_EVENT_KEYS.INQUIRY_NEW_ADMIN,
+        );
 
         if (!recipientUsers.length) {
-            logger.error("notifyAdminsNewInquiry: no admin emails");
+            logger.info("notifyAdminsNewInquiry: no admin recipients after prefs");
             return;
         }
 
@@ -89,11 +103,18 @@ export function notifyInquireeReceived({ inquiry }) {
     }
 }
 
-export function notifyInquiryAssigned({ inquiry, assigneeUser, assignedByUser }) {
+export async function notifyInquiryAssigned({ inquiry, assigneeUser, assignedByUser }) {
     try {
-        const recipient = String(assigneeUser?.email || "").trim();
-        if (!recipient) {
-            logger.error("notifyInquiryAssigned: assignee has no email");
+        const prefsMap = await loadNotificationPrefsMap(assigneeUser?.id);
+        const recipients = resolveNotificationEmailsFromMap(
+            assigneeUser,
+            NOTIFICATION_EVENT_KEYS.INQUIRY_ASSIGNED,
+            prefsMap,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyInquiryAssigned: skipped for user #${assigneeUser?.id} (prefs/no email)`,
+            );
             return;
         }
 
@@ -109,13 +130,17 @@ export function notifyInquiryAssigned({ inquiry, assigneeUser, assignedByUser })
             detail_url: `${publicBaseUrl()}/app/inquiries/${inquiry.id}`,
             app_name: "HammerByte",
         });
-        transporter.transport({
-            recipient,
-            subject: `Inquiry assigned — #${inquiry.id}`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(`inquiry assignment email queued for ${recipient} (inquiry #${inquiry.id})`);
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `Inquiry assigned — #${inquiry.id}`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(
+                `inquiry assignment email queued for ${recipient} (inquiry #${inquiry.id})`,
+            );
+        }
     } catch (error) {
         logger.error(`notifyInquiryAssigned: ${error}`);
     }
@@ -124,20 +149,34 @@ export function notifyInquiryAssigned({ inquiry, assigneeUser, assignedByUser })
 export async function notifyInquiryMissingFollowup({ inquiry, slot, dueLabel }) {
     try {
         const admins = await getAllAdminUsers();
-        const recipientUsers = [];
-        const seenEmails = new Set();
-        for (const admin of admins || []) {
-            pushUniqueRecipient(recipientUsers, seenEmails, admin);
-        }
-        if (inquiry.assignee_email || inquiry.assignee_full_name) {
-            pushUniqueRecipient(recipientUsers, seenEmails, {
-                email: inquiry.assignee_email,
-                full_name: inquiry.assignee_full_name,
-            });
+        const users = [...(admins || [])];
+
+        const assigneeId = Number(inquiry.assignee_user_id);
+        if (assigneeId >= 1) {
+            const assignee =
+                (await getUserById({ id: assigneeId })) ||
+                (inquiry.assignee_email
+                    ? {
+                          id: assigneeId,
+                          email: inquiry.assignee_email,
+                          personal_email: inquiry.assignee_personal_email,
+                          full_name: inquiry.assignee_full_name,
+                      }
+                    : null);
+            if (assignee) {
+                users.push(assignee);
+            }
         }
 
+        const recipientUsers = await collectPrefRecipients(
+            users,
+            NOTIFICATION_EVENT_KEYS.INQUIRY_MISSING_FOLLOWUP,
+        );
+
         if (!recipientUsers.length) {
-            logger.error("notifyInquiryMissingFollowup: no recipients");
+            logger.info(
+                `notifyInquiryMissingFollowup: no recipients after prefs (inquiry #${inquiry.id})`,
+            );
             return;
         }
 

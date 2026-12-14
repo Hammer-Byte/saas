@@ -15,6 +15,10 @@ import {
     upsertUserProjectRate,
 } from "../../services/users.js";
 import { getUserRoles } from "../../services/user_roles.js";
+import {
+    getUserNotificationPreferences,
+    updateUserNotificationPreferences,
+} from "../../services/user_notification_preferences.js";
 
 const loginMethodSchema = t.Union([
     t.Literal(USER_LOGIN_METHODS.OTP),
@@ -104,6 +108,34 @@ export default function (app) {
             detail: {
                 tags: ["Users"],
                 summary: "List roles for a user",
+            },
+        })
+        .get("/:id/notification-preferences", getUserNotificationPreferences, {
+            params: t.Object({
+                id: t.Numeric(),
+            }),
+            detail: {
+                tags: ["Users"],
+                summary: "Get notification preferences for a user",
+            },
+        })
+        .put("/:id/notification-preferences", updateUserNotificationPreferences, {
+            params: t.Object({
+                id: t.Numeric(),
+            }),
+            body: t.Object({
+                preferences: t.Array(
+                    t.Object({
+                        event_key: t.String({ minLength: 1, maxLength: 64 }),
+                        enabled: t.Boolean(),
+                        use_professional: t.Boolean(),
+                        use_personal: t.Boolean(),
+                    }),
+                ),
+            }),
+            detail: {
+                tags: ["Users"],
+                summary: "Save notification preferences for a user",
             },
         })
         .get("/:id/project-rates", listUserProjectRates, {

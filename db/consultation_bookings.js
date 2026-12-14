@@ -203,6 +203,7 @@ export async function getPendingConsultationReminders({ now }) {
                 CONSULTATION_BOOKINGS.*,
                 CONSULTATION_TOPICS.title AS topic_title,
                 CONSULTATION_SLOTS.starts_at,
+                CONSULTATION_SLOTS.created_by_user_id AS slot_owner_user_id,
                 USERS.full_name AS owner_name,
                 USERS.email AS owner_email,
                 USERS.personal_email AS owner_personal_email

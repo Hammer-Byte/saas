@@ -4,6 +4,10 @@ import {
     stampJobApplicantInterviewReminderSentOn,
 } from "../db/job_applicant_interviews.js";
 import { getIstDateTime, getWritableDate } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 const CHECK_INTERVAL_MS = 60 * 1000;
@@ -46,13 +50,20 @@ function sendApplicantReminder({ interview }) {
     return true;
 }
 
-function sendInterviewerReminder({ interview }) {
-    const recipient = String(
-        interview.interviewer_personal_email || interview.interviewer_email || "",
-    ).trim();
-    if (!recipient) {
+async function sendInterviewerReminder({ interview }) {
+    const interviewerUser = {
+        id: interview.interviewer_user_id,
+        email: interview.interviewer_email,
+        personal_email: interview.interviewer_personal_email,
+        full_name: interview.interviewer_name,
+    };
+    const recipients = await resolveNotificationEmailsForUser(
+        interviewerUser,
+        NOTIFICATION_EVENT_KEYS.JOB_INTERVIEW_REMINDER_INTERVIEWER,
+    );
+    if (!recipients.length) {
         logger.info(
-            `interview reminder skipped — no interviewer email (interview #${interview.id})`,
+            `interview reminder skipped — prefs/no interviewer email (interview #${interview.id})`,
         );
         return false;
     }
@@ -74,12 +85,14 @@ function sendInterviewerReminder({ interview }) {
         },
     );
 
-    transporter.transport({
-        recipient,
-        subject: `Interview reminder — ${interview.candidate_name || "candidate"} for ${interview.job_title || "role"}`,
-        body: html,
-        html_enabled: true,
-    });
+    for (const recipient of recipients) {
+        transporter.transport({
+            recipient,
+            subject: `Interview reminder — ${interview.candidate_name || "candidate"} for ${interview.job_title || "role"}`,
+            body: html,
+            html_enabled: true,
+        });
+    }
     return true;
 }
 
@@ -97,7 +110,7 @@ export async function checkJobInterviewReminders() {
 
         for (const interview of pending) {
             const applicantSent = sendApplicantReminder({ interview });
-            const interviewerSent = sendInterviewerReminder({ interview });
+            const interviewerSent = await sendInterviewerReminder({ interview });
             if (!applicantSent && !interviewerSent) {
                 continue;
             }

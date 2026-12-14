@@ -1,5 +1,9 @@
 import { filer, logger } from "@hammerbyte/utils";
 import { getWritableDate } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 function formatSlotParts(startsAt) {
@@ -9,8 +13,13 @@ function formatSlotParts(startsAt) {
     };
 }
 
-function ownerRecipient(booking) {
-    return String(booking.owner_email || booking.owner_personal_email || "").trim();
+function ownerUserFromBooking(booking) {
+    return {
+        id: booking.slot_owner_user_id,
+        email: booking.owner_email,
+        personal_email: booking.owner_personal_email,
+        full_name: booking.owner_name,
+    };
 }
 
 export function sendConsultationOtpEmail({ email, otp }) {
@@ -27,7 +36,7 @@ export function sendConsultationOtpEmail({ email, otp }) {
     });
 }
 
-export function sendConsultationBookedEmails({ booking, meeting_link }) {
+export async function sendConsultationBookedEmails({ booking, meeting_link }) {
     const { date, time } = formatSlotParts(booking.starts_at);
     const meetingLink = String(meeting_link || "").trim() || "—";
 
@@ -46,8 +55,11 @@ export function sendConsultationBookedEmails({ booking, meeting_link }) {
         html_enabled: true,
     });
 
-    const ownerEmail = ownerRecipient(booking);
-    if (!ownerEmail) {
+    const ownerRecipients = await resolveNotificationEmailsForUser(
+        ownerUserFromBooking(booking),
+        NOTIFICATION_EVENT_KEYS.CONSULTATION_OWNER_BOOKED,
+    );
+    if (!ownerRecipients.length) {
         logger.info(`consultation booked owner email skipped (booking #${booking.id})`);
         return;
     }
@@ -63,15 +75,17 @@ export function sendConsultationBookedEmails({ booking, meeting_link }) {
         meeting_link: meetingLink,
         app_name: "HammerByte",
     });
-    transporter.transport({
-        recipient: ownerEmail,
-        subject: `New consultation booking — ${booking.full_name || "guest"}`,
-        body: ownerHtml,
-        html_enabled: true,
-    });
+    for (const recipient of ownerRecipients) {
+        transporter.transport({
+            recipient,
+            subject: `New consultation booking — ${booking.full_name || "guest"}`,
+            body: ownerHtml,
+            html_enabled: true,
+        });
+    }
 }
 
-export function sendConsultationReminderEmails({ booking, meeting_link }) {
+export async function sendConsultationReminderEmails({ booking, meeting_link }) {
     const { date, time } = formatSlotParts(booking.starts_at);
     const meetingLink = String(meeting_link || "").trim() || "—";
     let sent = false;
@@ -97,8 +111,11 @@ export function sendConsultationReminderEmails({ booking, meeting_link }) {
         sent = true;
     }
 
-    const ownerEmail = ownerRecipient(booking);
-    if (ownerEmail) {
+    const ownerRecipients = await resolveNotificationEmailsForUser(
+        ownerUserFromBooking(booking),
+        NOTIFICATION_EVENT_KEYS.CONSULTATION_OWNER_REMINDER,
+    );
+    if (ownerRecipients.length) {
         const ownerHtml = filer.prepareTemplated(
             "templates/consultation_reminder_owner.html",
             {
@@ -113,12 +130,14 @@ export function sendConsultationReminderEmails({ booking, meeting_link }) {
                 app_name: "HammerByte",
             },
         );
-        transporter.transport({
-            recipient: ownerEmail,
-            subject: `Consultation starting soon — ${booking.full_name || "guest"}`,
-            body: ownerHtml,
-            html_enabled: true,
-        });
+        for (const recipient of ownerRecipients) {
+            transporter.transport({
+                recipient,
+                subject: `Consultation starting soon — ${booking.full_name || "guest"}`,
+                body: ownerHtml,
+                html_enabled: true,
+            });
+        }
         sent = true;
     }
 

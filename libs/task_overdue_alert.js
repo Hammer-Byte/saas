@@ -74,7 +74,11 @@ export async function checkTaskOverdueAlerts() {
         }
 
         const reasonLabel = overdueReason(task, today);
-        const sent = notifyTaskOverdue({ task, recipientUser: recipient, reasonLabel });
+        const sent = await notifyTaskOverdue({
+            task,
+            recipientUser: recipient,
+            reasonLabel,
+        });
         if (!sent) {
             continue;
         }

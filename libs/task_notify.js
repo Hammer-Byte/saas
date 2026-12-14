@@ -1,5 +1,9 @@
 import { filer, logger } from "@hammerbyte/utils";
 import { TASK_PRIORITY_LABELS, TASK_STATE_LABELS, TASK_STATES } from "../constants.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 function publicBaseUrl() {
@@ -18,11 +22,16 @@ function priorityLabel(priority) {
     return TASK_PRIORITY_LABELS[priority] || priority || "—";
 }
 
-export function notifyTaskAssigned({ task, assigneeUser, assignedByUser }) {
+export async function notifyTaskAssigned({ task, assigneeUser, assignedByUser }) {
     try {
-        const recipient = String(assigneeUser?.email || "").trim();
-        if (!recipient) {
-            logger.error("notifyTaskAssigned: assignee has no email");
+        const recipients = await resolveNotificationEmailsForUser(
+            assigneeUser,
+            NOTIFICATION_EVENT_KEYS.TASK_ASSIGNED,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyTaskAssigned: skipped for user #${assigneeUser?.id} (prefs/no email)`,
+            );
             return;
         }
 
@@ -42,28 +51,34 @@ export function notifyTaskAssigned({ task, assigneeUser, assignedByUser }) {
             app_name: "HammerByte",
         });
 
-        transporter.transport({
-            recipient,
-            subject: `Task assigned — ${task.title || `#${task.id}`}`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(
-            `task assignment email queued for ${recipient} (task #${task.id})`,
-        );
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `Task assigned — ${task.title || `#${task.id}`}`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(
+                `task assignment email queued for ${recipient} (task #${task.id})`,
+            );
+        }
     } catch (error) {
         logger.error(`notifyTaskAssigned: ${error}`);
     }
 }
 
-export function notifyTaskOverdue({ task, recipientUser, reasonLabel }) {
+export async function notifyTaskOverdue({ task, recipientUser, reasonLabel }) {
     try {
-        const recipient = String(
-            recipientUser?.personal_email || recipientUser?.email || "",
-        ).trim();
-        if (!recipient) {
-            logger.error("notifyTaskOverdue: recipient has no email");
-            return false;
+        const recipients = await resolveNotificationEmailsForUser(
+            recipientUser,
+            NOTIFICATION_EVENT_KEYS.TASK_OVERDUE,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyTaskOverdue: skipped for user #${recipientUser?.id} (prefs/no email)`,
+            );
+            // Treat as handled so the overdue watcher stamps and does not retry every tick.
+            return true;
         }
 
         const recipientName =
@@ -81,13 +96,15 @@ export function notifyTaskOverdue({ task, recipientUser, reasonLabel }) {
             app_name: "HammerByte",
         });
 
-        transporter.transport({
-            recipient,
-            subject: `Overdue task — ${task.title || `#${task.id}`}`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(`task overdue alert queued for ${recipient} (task #${task.id})`);
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `Overdue task — ${task.title || `#${task.id}`}`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(`task overdue alert queued for ${recipient} (task #${task.id})`);
+        }
         return true;
     } catch (error) {
         logger.error(`notifyTaskOverdue: ${error}`);
@@ -95,11 +112,16 @@ export function notifyTaskOverdue({ task, recipientUser, reasonLabel }) {
     }
 }
 
-export function notifyTaskReviewRequested({ task, reviewerUser, requestedByUser }) {
+export async function notifyTaskReviewRequested({ task, reviewerUser, requestedByUser }) {
     try {
-        const recipient = String(reviewerUser?.email || "").trim();
-        if (!recipient) {
-            logger.error("notifyTaskReviewRequested: reviewer has no email");
+        const recipients = await resolveNotificationEmailsForUser(
+            reviewerUser,
+            NOTIFICATION_EVENT_KEYS.TASK_REVIEW_REQUESTED,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyTaskReviewRequested: skipped for user #${reviewerUser?.id} (prefs/no email)`,
+            );
             return;
         }
 
@@ -120,15 +142,17 @@ export function notifyTaskReviewRequested({ task, reviewerUser, requestedByUser 
             app_name: "HammerByte",
         });
 
-        transporter.transport({
-            recipient,
-            subject: `Review requested — ${task.title || `#${task.id}`}`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(
-            `task review email queued for ${recipient} (task #${task.id})`,
-        );
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `Review requested — ${task.title || `#${task.id}`}`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(
+                `task review email queued for ${recipient} (task #${task.id})`,
+            );
+        }
     } catch (error) {
         logger.error(`notifyTaskReviewRequested: ${error}`);
     }

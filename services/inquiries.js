@@ -405,7 +405,7 @@ export async function updateInquiry({ params, body, cookie, set }) {
     const updatedInquiry = await getInquiryById({ id: inquiry.id });
 
     if (assigneeChanging && nextAssigneeUserId != null && nextAssignee) {
-        notifyInquiryAssigned({
+        await notifyInquiryAssigned({
             inquiry: updatedInquiry,
             assigneeUser: nextAssignee,
             assignedByUser: currentUser,

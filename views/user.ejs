@@ -87,6 +87,20 @@
                             Contracts
                         </button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link"
+                            id="user-notifications-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-notifications-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-notifications-pane"
+                            aria-selected="false"
+                        >
+                            Notifications
+                        </button>
+                    </li>
                 </ul>
             </div>
             <div class="card-body p-4">
@@ -423,6 +437,44 @@
                                     </table>
                                 </div>
                             <% } %>
+                        </div>
+
+                        <div
+                            class="tab-pane fade"
+                            id="user-notifications-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-notifications-tab"
+                            tabindex="0"
+                            data-professional-email="<%= user.email || '' %>"
+                            data-personal-email="<%= user.personal_email || '' %>"
+                        >
+                            <p class="text-secondary small mb-3">
+                                Choose which staff emails this user receives, and which of their addresses to use.
+                            </p>
+                            <div id="user-notification-prefs-alert" class="alert d-none" role="alert"></div>
+                            <div id="user-notification-prefs-loading" class="text-secondary small py-3">
+                                Loading notification settings…
+                            </div>
+                            <div id="user-notification-prefs-body" class="d-none">
+                                <ul
+                                    class="nav nav-pills flex-wrap gap-1 mb-3"
+                                    id="user-notification-category-tabs"
+                                    role="tablist"
+                                ></ul>
+                                <div
+                                    class="tab-content"
+                                    id="user-notification-category-panes"
+                                ></div>
+                                <div class="mt-3">
+                                    <button
+                                        type="button"
+                                        class="btn btn-primary"
+                                        id="save-notification-prefs-btn"
+                                    >
+                                        Save notifications
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

@@ -2,21 +2,32 @@ import { filer, logger } from "@hammerbyte/utils";
 import { GEM_TENDER_STAGE_LABELS } from "../constants.js";
 import { getAllSuperAdminUsers } from "../db/users.js";
 import { getReadableDate } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    loadNotificationPrefsMap,
+    resolveNotificationEmailsForUser,
+    resolveNotificationEmailsFromMap,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 function stageLabel(stage) {
     return GEM_TENDER_STAGE_LABELS[stage] || "No stage";
 }
 
-export function notifyGemTenderAssigned({
+export async function notifyGemTenderAssigned({
     tender,
     assigneeUser,
     assignedByUser,
 }) {
     try {
-        const recipient = String(assigneeUser?.email || "").trim();
-        if (!recipient) {
-            logger.error("notifyGemTenderAssigned: assignee has no email");
+        const recipients = await resolveNotificationEmailsForUser(
+            assigneeUser,
+            NOTIFICATION_EVENT_KEYS.GEM_ASSIGNMENT,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyGemTenderAssigned: skipped for user #${assigneeUser?.id} (prefs/no email)`,
+            );
             return;
         }
 
@@ -36,21 +47,23 @@ export function notifyGemTenderAssigned({
             app_name: "HammerByte",
         });
 
-        transporter.transport({
-            recipient,
-            subject: `GEM tender assigned — ${tender.tender_id || `#${tender.id}`}`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(
-            `gem tender assignment email queued for ${recipient} (tender #${tender.id})`,
-        );
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `GEM tender assigned — ${tender.tender_id || `#${tender.id}`}`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(
+                `gem tender assignment email queued for ${recipient} (tender #${tender.id})`,
+            );
+        }
     } catch (error) {
         logger.error(`notifyGemTenderAssigned: ${error}`);
     }
 }
 
-export function notifyGemTendersBulkAssigned({
+export async function notifyGemTendersBulkAssigned({
     tenders,
     assigneeUser,
     assignedByUser,
@@ -59,9 +72,14 @@ export function notifyGemTendersBulkAssigned({
         const list = Array.isArray(tenders) ? tenders.filter(Boolean) : [];
         if (!list.length) return;
 
-        const recipient = String(assigneeUser?.email || "").trim();
-        if (!recipient) {
-            logger.error("notifyGemTendersBulkAssigned: assignee has no email");
+        const recipients = await resolveNotificationEmailsForUser(
+            assigneeUser,
+            NOTIFICATION_EVENT_KEYS.GEM_ASSIGNMENT,
+        );
+        if (!recipients.length) {
+            logger.info(
+                `notifyGemTendersBulkAssigned: skipped for user #${assigneeUser?.id} (prefs/no email)`,
+            );
             return;
         }
 
@@ -90,15 +108,17 @@ export function notifyGemTendersBulkAssigned({
             app_name: "HammerByte",
         });
 
-        transporter.transport({
-            recipient,
-            subject: `GEM tenders assigned — ${list.length} tender(s)`,
-            body: html,
-            html_enabled: true,
-        });
-        logger.info(
-            `gem tender bulk assignment email queued for ${recipient} (${list.length} tender(s))`,
-        );
+        for (const recipient of recipients) {
+            transporter.transport({
+                recipient,
+                subject: `GEM tenders assigned — ${list.length} tender(s)`,
+                body: html,
+                html_enabled: true,
+            });
+            logger.info(
+                `gem tender bulk assignment email queued for ${recipient} (${list.length} tender(s))`,
+            );
+        }
     } catch (error) {
         logger.error(`notifyGemTendersBulkAssigned: ${error}`);
     }
@@ -111,27 +131,43 @@ export async function notifyGemTenderQuoteRequested({
 }) {
     try {
         const superAdmins = await getAllSuperAdminUsers();
-        const recipientUsers = [];
+        const deliveries = [];
         const seenEmails = new Set();
 
-        const pushRecipient = (user) => {
-            const email = String(user?.email || "").trim();
-            if (!email || seenEmails.has(email.toLowerCase())) return;
-            seenEmails.add(email.toLowerCase());
-            recipientUsers.push({
-                email,
-                name: user?.full_name || user?.email || "there",
-            });
+        const pushUser = async (user) => {
+            if (!user?.id && !user?.email) return;
+            const prefsMap = user?.id
+                ? await loadNotificationPrefsMap(user.id)
+                : null;
+            const emails = prefsMap
+                ? resolveNotificationEmailsFromMap(
+                      user,
+                      NOTIFICATION_EVENT_KEYS.GEM_QUOTE_REQUESTED,
+                      prefsMap,
+                  )
+                : await resolveNotificationEmailsForUser(
+                      user,
+                      NOTIFICATION_EVENT_KEYS.GEM_QUOTE_REQUESTED,
+                  );
+            const name = user?.full_name || user?.email || "there";
+            for (const email of emails) {
+                const key = email.toLowerCase();
+                if (seenEmails.has(key)) continue;
+                seenEmails.add(key);
+                deliveries.push({ email, name });
+            }
         };
 
         for (const admin of superAdmins || []) {
-            pushRecipient(admin);
+            await pushUser(admin);
         }
-        pushRecipient(assigneeUser);
+        if (assigneeUser) {
+            await pushUser(assigneeUser);
+        }
 
-        if (!recipientUsers.length) {
-            logger.error(
-                "notifyGemTenderQuoteRequested: no assignee or super admin emails",
+        if (!deliveries.length) {
+            logger.info(
+                "notifyGemTenderQuoteRequested: no recipients after prefs",
             );
             return;
         }
@@ -142,7 +178,7 @@ export async function notifyGemTenderQuoteRequested({
             ? assigneeUser.full_name || assigneeUser.email || `User #${assigneeUser.id}`
             : "Unassigned";
 
-        for (const recipient of recipientUsers) {
+        for (const recipient of deliveries) {
             const html = filer.prepareTemplated("templates/gem_tender_quote_request.html", {
                 recipient_name: recipient.name,
                 requested_by_name: requestedByName,
@@ -165,7 +201,7 @@ export async function notifyGemTenderQuoteRequested({
         }
 
         logger.info(
-            `gem tender quote request emailed to ${recipientUsers.length} recipient(s) (tender #${tender.id})`,
+            `gem tender quote request emailed to ${deliveries.length} recipient(s) (tender #${tender.id})`,
         );
     } catch (error) {
         logger.error(`notifyGemTenderQuoteRequested: ${error}`);

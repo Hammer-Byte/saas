@@ -352,7 +352,7 @@ export async function verifyConsultationOtpAndBook({ body, set }) {
 
     const booking = await getConsultationBookingById({ id: bookingId });
     const settings = await getConsultationSettings();
-    sendConsultationBookedEmails({
+    await sendConsultationBookedEmails({
         booking,
         meeting_link: settings?.meeting_link || "",
     });

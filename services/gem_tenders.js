@@ -825,7 +825,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
     const updatedGemTender = await getGemTenderById({ id: gemTender.id });
 
     if (assigneeChanging && nextAssignee) {
-        notifyGemTenderAssigned({
+        await notifyGemTenderAssigned({
             tender: updatedGemTender,
             assigneeUser: nextAssignee,
             assignedByUser: currentUser,
@@ -1169,7 +1169,7 @@ export async function bulkAssignGemTenders({ body, cookie, set }) {
     });
 
     if (assignedTenders.length) {
-        notifyGemTendersBulkAssigned({
+        await notifyGemTendersBulkAssigned({
             tenders: assignedTenders,
             assigneeUser,
             assignedByUser: currentUser,

@@ -5,6 +5,10 @@ import {
 } from "../db/task_reminders.js";
 import { TASK_STATE_LABELS, TASK_STATES } from "../constants.js";
 import { getIstDateTime } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
@@ -21,15 +25,22 @@ function stateLabel(state) {
     return TASK_STATE_LABELS[state] || state || TASK_STATE_LABELS[TASK_STATES.BACKLOG];
 }
 
-function sendTaskReminderEmail({ reminder }) {
-    const recipient = String(
-        reminder.recipient_personal_email || reminder.recipient_email || "",
-    ).trim();
-    if (!recipient) {
+async function sendTaskReminderEmail({ reminder }) {
+    const user = {
+        id: reminder.recipient_user_id,
+        email: reminder.recipient_email,
+        personal_email: reminder.recipient_personal_email,
+        full_name: reminder.recipient_full_name,
+    };
+    const recipients = await resolveNotificationEmailsForUser(
+        user,
+        NOTIFICATION_EVENT_KEYS.TASK_REMINDER,
+    );
+    if (!recipients.length) {
         logger.info(
-            `task reminder skipped — no email for user #${reminder.recipient_user_id}`,
+            `task reminder skipped — prefs/no email for user #${reminder.recipient_user_id}`,
         );
-        return false;
+        return { sent: false, disabled: true };
     }
 
     const recipientName =
@@ -46,16 +57,18 @@ function sendTaskReminderEmail({ reminder }) {
         app_name: "HammerByte",
     });
 
-    transporter.transport({
-        recipient,
-        subject: `Task reminder — ${reminder.task_title || `Task #${reminder.task_id}`}`,
-        body: html,
-        html_enabled: true,
-    });
-    logger.info(
-        `task reminder queued for ${recipient} (reminder #${reminder.id}, task #${reminder.task_id})`,
-    );
-    return true;
+    for (const recipient of recipients) {
+        transporter.transport({
+            recipient,
+            subject: `Task reminder — ${reminder.task_title || `Task #${reminder.task_id}`}`,
+            body: html,
+            html_enabled: true,
+        });
+        logger.info(
+            `task reminder queued for ${recipient} (reminder #${reminder.id}, task #${reminder.task_id})`,
+        );
+    }
+    return { sent: true, disabled: false };
 }
 
 export async function checkTaskReminders() {
@@ -67,8 +80,8 @@ export async function checkTaskReminders() {
         }
 
         for (const reminder of pending) {
-            const sent = sendTaskReminderEmail({ reminder });
-            if (!sent) {
+            const result = await sendTaskReminderEmail({ reminder });
+            if (!result.sent && !result.disabled) {
                 continue;
             }
             await stampTaskReminderSentOn({ id: reminder.id, sent_on: now });

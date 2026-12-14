@@ -12,6 +12,13 @@
     const roleCheckboxes = Array.from(document.querySelectorAll(".user-role-checkbox"));
     const detailActions = document.getElementById("user-detail-actions");
     const contractsPane = document.getElementById("user-contracts-pane");
+    const notificationsPane = document.getElementById("user-notifications-pane");
+    const notificationPrefsAlert = document.getElementById("user-notification-prefs-alert");
+    const notificationPrefsLoading = document.getElementById("user-notification-prefs-loading");
+    const notificationPrefsBody = document.getElementById("user-notification-prefs-body");
+    const notificationCategoryTabs = document.getElementById("user-notification-category-tabs");
+    const notificationCategoryPanes = document.getElementById("user-notification-category-panes");
+    const saveNotificationPrefsBtn = document.getElementById("save-notification-prefs-btn");
     const projectRateProject = document.getElementById("user-project-rate-project");
     const projectRateValue = document.getElementById("user-project-rate-value");
     const projectRateSaveBtn = document.getElementById("user-project-rate-save-btn");
@@ -22,6 +29,8 @@
     }
 
     const userId = Number(form.dataset.userId || 0);
+    let notificationPrefsLoaded = false;
+    let isLoadingNotificationPrefs = false;
     const editableNames = [
         "full_name",
         "email",
@@ -438,17 +447,267 @@
         }
     });
 
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+    }
+
+    function showNotificationAlert(message, type) {
+        if (!notificationPrefsAlert) return;
+        notificationPrefsAlert.textContent = message;
+        notificationPrefsAlert.className = `alert alert-${type}`;
+        notificationPrefsAlert.classList.remove("d-none");
+    }
+
+    function hideNotificationAlert() {
+        notificationPrefsAlert?.classList.add("d-none");
+        if (notificationPrefsAlert) notificationPrefsAlert.textContent = "";
+    }
+
+    function syncEmailDropdownLabel(dropdown) {
+        if (!dropdown) return;
+        const label = dropdown.querySelector(".notification-email-label");
+        const pro = dropdown.querySelector(".notification-use-professional");
+        const personal = dropdown.querySelector(".notification-use-personal");
+        const parts = [];
+        if (pro?.checked) parts.push("Professional");
+        if (personal?.checked) parts.push("Personal");
+        if (label) label.textContent = parts.length ? parts.join(", ") : "None";
+    }
+
+    function renderNotificationPrefs(payload) {
+        if (!notificationCategoryTabs || !notificationCategoryPanes) return;
+
+        const categories = payload.categories || [];
+        const preferences = payload.preferences || [];
+        const emails = payload.emails || {
+            professional: notificationsPane?.dataset.professionalEmail || "",
+            personal: notificationsPane?.dataset.personalEmail || "",
+        };
+        const professionalEmail = String(emails.professional || "").trim();
+        const personalEmail = String(emails.personal || "").trim();
+
+        notificationCategoryTabs.innerHTML = "";
+        notificationCategoryPanes.innerHTML = "";
+
+        categories.forEach((category, index) => {
+            const categoryId = category.id;
+            const tabId = `user-notification-cat-${categoryId}-tab`;
+            const paneId = `user-notification-cat-${categoryId}-pane`;
+            const isActive = index === 0;
+
+            const tabItem = document.createElement("li");
+            tabItem.className = "nav-item";
+            tabItem.setAttribute("role", "presentation");
+            tabItem.innerHTML = `
+                <button
+                    class="nav-link${isActive ? " active" : ""}"
+                    id="${tabId}"
+                    data-bs-toggle="tab"
+                    data-bs-target="#${paneId}"
+                    type="button"
+                    role="tab"
+                    aria-controls="${paneId}"
+                    aria-selected="${isActive ? "true" : "false"}"
+                >${escapeHtml(category.label)}</button>
+            `;
+            notificationCategoryTabs.appendChild(tabItem);
+
+            const events = preferences.filter((pref) => pref.category === categoryId);
+            const rowsHtml = events
+                .map((pref) => {
+                    const enabledChecked = pref.enabled ? "checked" : "";
+                    const proChecked = pref.use_professional ? "checked" : "";
+                    const personalChecked = pref.use_personal ? "checked" : "";
+                    const proDisabled = professionalEmail ? "" : "disabled";
+                    const personalDisabled = personalEmail ? "" : "disabled";
+                    const proLabel = professionalEmail
+                        ? `Professional (${professionalEmail})`
+                        : "Professional (not set)";
+                    const personalLabel = personalEmail
+                        ? `Personal (${personalEmail})`
+                        : "Personal (not set)";
+                    return `
+                        <div
+                            class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom notification-pref-row"
+                            data-event-key="${escapeHtml(pref.event_key)}"
+                        >
+                            <div class="flex-grow-1">
+                                <div class="fw-medium">${escapeHtml(pref.label)}</div>
+                                <div class="text-secondary small">${escapeHtml(pref.event_key)}</div>
+                            </div>
+                            <div class="form-check mb-0">
+                                <input
+                                    class="form-check-input notification-enabled"
+                                    type="checkbox"
+                                    id="notif-enabled-${escapeHtml(pref.event_key)}"
+                                    ${enabledChecked}
+                                />
+                                <label class="form-check-label" for="notif-enabled-${escapeHtml(pref.event_key)}">
+                                    Enabled
+                                </label>
+                            </div>
+                            <div class="dropdown notification-email-dropdown">
+                                <button
+                                    class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    data-bs-auto-close="outside"
+                                    aria-expanded="false"
+                                >
+                                    Emails: <span class="notification-email-label">…</span>
+                                </button>
+                                <div class="dropdown-menu p-2" style="min-width: 16rem;">
+                                    <div class="form-check">
+                                        <input
+                                            class="form-check-input notification-use-professional"
+                                            type="checkbox"
+                                            ${proChecked}
+                                            ${proDisabled}
+                                        />
+                                        <label class="form-check-label small">${escapeHtml(proLabel)}</label>
+                                    </div>
+                                    <div class="form-check mt-1">
+                                        <input
+                                            class="form-check-input notification-use-personal"
+                                            type="checkbox"
+                                            ${personalChecked}
+                                            ${personalDisabled}
+                                        />
+                                        <label class="form-check-label small">${escapeHtml(personalLabel)}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                })
+                .join("");
+
+            const pane = document.createElement("div");
+            pane.className = `tab-pane fade${isActive ? " show active" : ""}`;
+            pane.id = paneId;
+            pane.setAttribute("role", "tabpanel");
+            pane.setAttribute("aria-labelledby", tabId);
+            pane.innerHTML =
+                rowsHtml ||
+                `<div class="text-secondary small py-2">No notifications in this category.</div>`;
+            notificationCategoryPanes.appendChild(pane);
+        });
+
+        notificationCategoryPanes
+            .querySelectorAll(".notification-email-dropdown")
+            .forEach((dropdown) => {
+                syncEmailDropdownLabel(dropdown);
+                dropdown
+                    .querySelectorAll(
+                        ".notification-use-professional, .notification-use-personal",
+                    )
+                    .forEach((input) => {
+                        input.addEventListener("change", () => syncEmailDropdownLabel(dropdown));
+                    });
+            });
+    }
+
+    async function loadNotificationPrefs() {
+        if (!userId || isLoadingNotificationPrefs) return;
+        isLoadingNotificationPrefs = true;
+        hideNotificationAlert();
+        notificationPrefsLoading?.classList.remove("d-none");
+        notificationPrefsBody?.classList.add("d-none");
+
+        try {
+            const response = await fetch(`/api/users/${userId}/notification-preferences`, {
+                credentials: "same-origin",
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showNotificationAlert(
+                    data.error || "Failed to load notification preferences.",
+                    "danger",
+                );
+                return;
+            }
+            renderNotificationPrefs(data);
+            notificationPrefsLoaded = true;
+            notificationPrefsLoading?.classList.add("d-none");
+            notificationPrefsBody?.classList.remove("d-none");
+        } catch (error) {
+            console.error(error);
+            showNotificationAlert("Failed to load notification preferences.", "danger");
+        } finally {
+            isLoadingNotificationPrefs = false;
+        }
+    }
+
+    function collectNotificationPrefs() {
+        const rows = [
+            ...(notificationCategoryPanes?.querySelectorAll(".notification-pref-row") || []),
+        ];
+        return rows.map((row) => ({
+            event_key: row.dataset.eventKey,
+            enabled: !!row.querySelector(".notification-enabled")?.checked,
+            use_professional: !!row.querySelector(".notification-use-professional")?.checked,
+            use_personal: !!row.querySelector(".notification-use-personal")?.checked,
+        }));
+    }
+
+    saveNotificationPrefsBtn?.addEventListener("click", async () => {
+        if (!userId) return;
+        hideNotificationAlert();
+        const preferences = collectNotificationPrefs();
+        for (const pref of preferences) {
+            if (pref.enabled && !pref.use_professional && !pref.use_personal) {
+                showNotificationAlert(
+                    `Select at least one email for ${pref.event_key}, or turn it off.`,
+                    "danger",
+                );
+                return;
+            }
+        }
+
+        saveNotificationPrefsBtn.disabled = true;
+        try {
+            const response = await fetch(`/api/users/${userId}/notification-preferences`, {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ preferences }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showNotificationAlert(
+                    data.error || "Failed to save notification preferences.",
+                    "danger",
+                );
+                return;
+            }
+            showNotificationAlert("Notification preferences saved.", "success");
+        } catch (error) {
+            console.error(error);
+            showNotificationAlert("Failed to save notification preferences.", "danger");
+        } finally {
+            saveNotificationPrefsBtn.disabled = false;
+        }
+    });
+
     function syncActionsForTab(paneId) {
-        const onContracts = paneId === "user-contracts-pane";
-        if (onContracts && editing) {
+        const hideUserEdit =
+            paneId === "user-contracts-pane" || paneId === "user-notifications-pane";
+        if (hideUserEdit && editing) {
             applySnapshot(snapshot);
             setEditing(false);
         }
-        editButton?.classList.toggle("d-none", onContracts || editing);
-        saveButton?.classList.toggle("d-none", onContracts || !editing);
-        cancelButton?.classList.toggle("d-none", onContracts || !editing);
-        // Keep Back visible on every tab.
-        detailActions?.classList.toggle("user-detail-actions-contracts", onContracts);
+        editButton?.classList.toggle("d-none", hideUserEdit || editing);
+        saveButton?.classList.toggle("d-none", hideUserEdit || !editing);
+        cancelButton?.classList.toggle("d-none", hideUserEdit || !editing);
+        detailActions?.classList.toggle("user-detail-actions-contracts", hideUserEdit);
+
+        if (paneId === "user-notifications-pane" && !notificationPrefsLoaded) {
+            loadNotificationPrefs();
+        }
     }
 
     document
@@ -465,5 +724,7 @@
     setEditing(false);
     if (contractsPane?.classList.contains("active")) {
         syncActionsForTab("user-contracts-pane");
+    } else if (notificationsPane?.classList.contains("active")) {
+        syncActionsForTab("user-notifications-pane");
     }
 })();

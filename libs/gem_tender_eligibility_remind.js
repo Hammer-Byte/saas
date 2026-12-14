@@ -4,6 +4,10 @@ import {
     stampGemTenderEligibilityReminders,
 } from "../db/gem_tenders.js";
 import { getIstDateTime, getReadableDate } from "./date.js";
+import {
+    NOTIFICATION_EVENT_KEYS,
+    resolveNotificationEmailsForUser,
+} from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
@@ -63,13 +67,22 @@ function groupByAssignee(tenders) {
     return [...groups.values()];
 }
 
-function sendEligibilityReminder({ group }) {
-    const recipient = String(group.assignee_personal_email || "").trim();
-    if (!recipient) {
+async function sendEligibilityReminder({ group }) {
+    const user = {
+        id: group.assignee_user_id,
+        email: group.assignee_email,
+        personal_email: group.assignee_personal_email,
+        full_name: group.assignee_full_name,
+    };
+    const recipients = await resolveNotificationEmailsForUser(
+        user,
+        NOTIFICATION_EVENT_KEYS.GEM_ELIGIBILITY_REMINDER,
+    );
+    if (!recipients.length) {
         logger.info(
-            `gem eligibility reminder skipped — no personal_email for user #${group.assignee_user_id}`,
+            `gem eligibility reminder skipped — prefs/no email for user #${group.assignee_user_id}`,
         );
-        return false;
+        return { sent: false, disabled: true };
     }
 
     const assigneeName =
@@ -89,16 +102,18 @@ function sendEligibilityReminder({ group }) {
     const more =
         tenderCount > 3 ? ` (+${tenderCount - 3} more)` : "";
 
-    transporter.transport({
-        recipient,
-        subject: `${tenderCount} GEM tender(s) pending eligibility — ${subjectIds}${more}`,
-        body: html,
-        html_enabled: true,
-    });
-    logger.info(
-        `gem eligibility reminder queued for ${recipient} (${tenderCount} tender(s), user #${group.assignee_user_id})`,
-    );
-    return true;
+    for (const recipient of recipients) {
+        transporter.transport({
+            recipient,
+            subject: `${tenderCount} GEM tender(s) pending eligibility — ${subjectIds}${more}`,
+            body: html,
+            html_enabled: true,
+        });
+        logger.info(
+            `gem eligibility reminder queued for ${recipient} (${tenderCount} tender(s), user #${group.assignee_user_id})`,
+        );
+    }
+    return { sent: true, disabled: false };
 }
 
 async function checkGemTenderEligibilityReminders() {
@@ -115,8 +130,9 @@ async function checkGemTenderEligibilityReminders() {
         const stampedOn = getIstDateTime();
 
         for (const group of groups) {
-            const sent = sendEligibilityReminder({ group });
-            if (!sent) continue;
+            const result = await sendEligibilityReminder({ group });
+            // Stamp when sent or intentionally skipped via prefs so the watcher does not retry every tick.
+            if (!result.sent && !result.disabled) continue;
             await stampGemTenderEligibilityReminders({
                 ids: group.tenders.map((tender) => tender.id),
                 sent_on: stampedOn,
