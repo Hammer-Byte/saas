@@ -162,24 +162,26 @@
                     ? `${names.length} vendor${names.length === 1 ? "" : "s"}`
                     : "No vendors";
                 const vendorChecks = state.vendors.length
-                    ? state.vendors
+                    ? `<div class="row row-cols-1 row-cols-md-3 g-2">${state.vendors
                           .map((vendor) => {
                               const checked = assignedIds.has(Number(vendor.id)) ? "checked" : "";
                               return `
-                                <div class="form-check">
-                                    <input
-                                        class="form-check-input gem-category-vendor-option"
-                                        type="checkbox"
-                                        value="${vendor.id}"
-                                        id="gem-cat-${tenderCategory.id}-vendor-${vendor.id}"
-                                        ${checked}
-                                    />
-                                    <label class="form-check-label" for="gem-cat-${tenderCategory.id}-vendor-${vendor.id}">
-                                        ${escapeHtml(vendor.name || "")}
-                                    </label>
+                                <div class="col">
+                                    <div class="form-check">
+                                        <input
+                                            class="form-check-input gem-category-vendor-option"
+                                            type="checkbox"
+                                            value="${vendor.id}"
+                                            id="gem-cat-${tenderCategory.id}-vendor-${vendor.id}"
+                                            ${checked}
+                                        />
+                                        <label class="form-check-label" for="gem-cat-${tenderCategory.id}-vendor-${vendor.id}">
+                                            ${escapeHtml(vendor.name || "")}
+                                        </label>
+                                    </div>
                                 </div>`;
                           })
-                          .join("")
+                          .join("")}</div>`
                     : `<p class="text-secondary small mb-0">No vendors yet. Add them on the Vendors page.</p>`;
                 return `
                 <div class="accordion-item" data-id="${tenderCategory.id}">

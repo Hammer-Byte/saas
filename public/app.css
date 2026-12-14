@@ -278,11 +278,14 @@
     -webkit-overflow-scrolling: touch;
 }
 
-/* Floating Popper menus (strategy: fixed on toggles) — avoid clipping inside the scroll region. */
-.hb-filter-offcanvas .hb-multi-filter .dropdown-menu {
-    max-height: 240px;
+/* Floating Popper menus (strategy: fixed on toggles) — avoid clipping / viewport overflow. */
+.hb-multi-filter .dropdown-menu {
+    max-height: min(240px, 50vh);
     overflow-x: hidden;
     overflow-y: auto;
+}
+
+.hb-filter-offcanvas .hb-multi-filter .dropdown-menu {
     min-width: 12rem;
 }
 
