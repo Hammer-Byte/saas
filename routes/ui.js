@@ -105,7 +105,10 @@ import {
     getGemTenderVendorsByTenderId,
     getGemTenderVendorsByTenderIds,
 } from "../db/gem_vendors.js";
-import { getGemVendorDocumentsByVendorId } from "../db/gem_vendor_documents.js";
+import {
+    countGemVendorDocumentsByVendorIds,
+    getGemVendorDocumentsByVendorId,
+} from "../db/gem_vendor_documents.js";
 import { canManageGemVendorDocuments } from "../services/gem_vendor_documents.js";
 import { getAllAiRuleTabs } from "../db/ai_rule_tabs.js";
 import { getAiRulesByTabId } from "../db/ai_rules.js";
@@ -1647,11 +1650,18 @@ export const uiRoutes = new Elysia()
                 if (!canManageGemVendorDocuments(currentUser)) {
                     return redirect("/app");
                 }
+                const vendors = await attachCategoriesToVendors(await getAllGemVendors());
+                const documentCounts = await countGemVendorDocumentsByVendorIds({
+                    vendor_ids: vendors.map((vendor) => vendor.id),
+                });
                 return render(
                     "gem-vendors",
                     appPage(session, {
                         title: "Vendors — GEM Tenders — HammerByte",
-                        vendors: await attachCategoriesToVendors(await getAllGemVendors()),
+                        vendors: vendors.map((vendor) => ({
+                            ...vendor,
+                            document_count: documentCounts.get(Number(vendor.id)) || 0,
+                        })),
                         tenderCategories: await getAllGemTenderCategories(),
                     }),
                 );

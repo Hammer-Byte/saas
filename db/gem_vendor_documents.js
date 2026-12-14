@@ -113,3 +113,30 @@ export async function countGemVendorDocumentsByMediaId({ media_id }) {
             return 0;
         });
 }
+
+/** Map of vendor_id → document count for the given vendors. */
+export async function countGemVendorDocumentsByVendorIds({ vendor_ids }) {
+    const ids = [...new Set((vendor_ids || []).map(Number).filter((id) => id >= 1))];
+    if (!ids.length) {
+        return new Map();
+    }
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT vendor_id, COUNT(*) AS count
+            FROM GEM_VENDOR_DOCUMENTS
+            WHERE vendor_id IN ${sql(ids)}
+            GROUP BY vendor_id
+        `,
+    )
+        .then((result) => {
+            const map = new Map();
+            for (const row of result ?? []) {
+                map.set(Number(row.vendor_id), Number(row.count || 0));
+            }
+            return map;
+        })
+        .catch((error) => {
+            logger.error(`countGemVendorDocumentsByVendorIds: ${error}`);
+            return new Map();
+        });
+}
