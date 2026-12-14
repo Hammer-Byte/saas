@@ -107,7 +107,12 @@ import {
 } from "../db/gem_vendors.js";
 import { getGemVendorDocumentsByVendorId } from "../db/gem_vendor_documents.js";
 import { canManageGemVendorDocuments } from "../services/gem_vendor_documents.js";
-import { getAllGemAiRules } from "../db/gem_ai_rules.js";
+import { getAllAiRuleTabs } from "../db/ai_rule_tabs.js";
+import { getAiRulesByTabId } from "../db/ai_rules.js";
+import {
+    canUseAiRuleEngine,
+    ensureGemAiRuleTab,
+} from "../services/ai_rule_engine.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -1695,7 +1700,38 @@ export const uiRoutes = new Elysia()
                         vendors: loadVendors
                             ? await attachCategoriesToVendors(await getAllGemVendors())
                             : [],
-                        aiRules: scannerAccess.aiRules ? await getAllGemAiRules() : [],
+                    }),
+                );
+            })
+            .get("/app/ai-rule-engine", async ({ render, session, redirect, query }) => {
+                const currentUser = {
+                    id: session?.id,
+                    super_admin: !!session?.super_admin,
+                    authorities: session?.authorities ?? [],
+                };
+                if (!canUseAiRuleEngine(currentUser)) {
+                    return redirect("/app");
+                }
+
+                const gemTab = await ensureGemAiRuleTab();
+                const tabs = await getAllAiRuleTabs();
+                const requestedTabId = Number(query?.tab);
+                const activeTab =
+                    tabs.find((tab) => Number(tab.id) === requestedTabId) ||
+                    tabs.find((tab) => tab.slug === "gem") ||
+                    tabs[0] ||
+                    gemTab;
+                const rules = activeTab
+                    ? await getAiRulesByTabId({ tab_id: activeTab.id })
+                    : [];
+
+                return render(
+                    "ai-rule-engine",
+                    appPage(session, {
+                        title: "AI Rule Engine — HammerByte",
+                        tabs,
+                        activeTab,
+                        rules,
                     }),
                 );
             })

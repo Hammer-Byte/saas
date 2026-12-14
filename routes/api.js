@@ -55,7 +55,7 @@ import gemTenderDocuments from "./apps/gem_tender_documents.js";
 import gemDocuments from "./apps/gem_documents.js";
 import gemVendors from "./apps/gem_vendors.js";
 import gemVendorDocuments from "./apps/gem_vendor_documents.js";
-import gemAiRules from "./apps/gem_ai_rules.js";
+import aiRuleEngine from "./apps/ai_rule_engine.js";
 import tasks from "./apps/tasks.js";
 import taskComments from "./apps/task_comments.js";
 import entityComments from "./apps/entity_comments.js";
@@ -74,7 +74,7 @@ import {
     getPublicAiRuleText,
     getPublicRulesText,
     getPublicScopeText,
-} from "../services/gem_ai_rules.js";
+} from "../services/ai_rule_engine.js";
 
 export const apiRoutes = new Elysia({ prefix: "/api" })
     .get("/status", () => ({
@@ -144,7 +144,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-documents", gemDocuments)
             .group("/gem-vendors", gemVendors)
             .group("/gem-vendor-documents", gemVendorDocuments)
-            .group("/gem-ai-rules", gemAiRules)
+            .group("/ai-rule-engine", aiRuleEngine)
             .group("/inquiries", inquiryAdmin)
             .group("/inquiry-notes", inquiryNotes)
             .group("/inquiry-followups", inquiryFollowups)

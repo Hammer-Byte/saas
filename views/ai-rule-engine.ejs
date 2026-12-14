@@ -1,0 +1,212 @@
+<%- include('common/header') %>
+
+<%
+    const tabRows = tabs || [];
+    const currentTab = activeTab || tabRows[0] || null;
+    const ruleRows = rules || [];
+%>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page" id="ai-rule-engine-page" data-active-tab-id="<%= currentTab?.id || '' %>">
+        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <p class="text-secondary small mb-1">
+                    <a href="/app" class="text-decoration-none">App</a> /
+                    AI Rule Engine
+                </p>
+                <h1 class="h3 mb-1">AI Rule Engine</h1>
+                <p class="text-secondary mb-0">
+                    Organize public AI rules into tabs. Bodies are readable at <code>/api/ai-rules/:id</code>
+                    (GEM Scope = <code>/api/scope</code>, Eligibility = <code>/api/rules</code>).
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="btn btn-outline-primary"
+                    id="open-add-tab-btn"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ai-rule-tab-modal"
+                >
+                    Add tab
+                </button>
+            </div>
+        </div>
+
+        <div id="ai-rule-engine-alert" class="alert d-none" role="alert"></div>
+
+        <% if (!tabRows.length) { %>
+            <div class="alert alert-warning">No tabs yet. Add a tab to start creating rules.</div>
+        <% } else { %>
+            <ul class="nav nav-tabs mb-3" id="ai-rule-engine-tabs" role="tablist">
+                <% tabRows.forEach(function (tab) { %>
+                    <li class="nav-item" role="presentation">
+                        <a
+                            class="nav-link <%= currentTab && Number(currentTab.id) === Number(tab.id) ? 'active' : '' %>"
+                            href="/app/ai-rule-engine?tab=<%= tab.id %>"
+                        >
+                            <%= tab.name %>
+                        </a>
+                    </li>
+                <% }) %>
+            </ul>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pt-4 px-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h2 class="h5 mb-1"><%= currentTab?.name || "Rules" %></h2>
+                            <p class="text-secondary small mb-0">
+                                Slug <code><%= currentTab?.slug || "—" %></code>
+                                <% if (currentTab?.slug === "gem") { %>
+                                    · built-in GEM tab (cannot delete)
+                                <% } %>
+                            </p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <% if (currentTab && currentTab.slug !== "gem") { %>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                id="edit-tab-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#ai-rule-tab-modal"
+                            >
+                                Edit tab
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" id="delete-tab-btn">
+                                Delete tab
+                            </button>
+                            <% } %>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-primary"
+                                id="open-add-ai-rule-btn"
+                                data-bs-toggle="modal"
+                                data-bs-target="#ai-rule-modal"
+                            >
+                                Add rule
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <% if (!ruleRows.length) { %>
+                        <div class="p-4 text-center text-secondary">No rules in this tab yet.</div>
+                    <% } else { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th scope="col" style="width: 4rem;">ID</th>
+                                        <th scope="col">Title</th>
+                                        <th scope="col">Public URL</th>
+                                        <th scope="col">Updated</th>
+                                        <th scope="col" class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ai-rules-tbody">
+                                    <% ruleRows.forEach(function (rule) { %>
+                                        <tr
+                                            data-id="<%= rule.id %>"
+                                            data-title="<%= rule.title || '' %>"
+                                            data-body="<%= encodeURIComponent(rule.body || '') %>"
+                                        >
+                                            <td><%= rule.id %></td>
+                                            <td><%= rule.title || "—" %></td>
+                                            <td><code>/api/ai-rules/<%= rule.id %></code></td>
+                                            <td
+                                                data-readable-date="<%= rule.updated_at || rule.created_on || '' %>"
+                                                data-date-format="DD/MM/YYYY HH:mm"
+                                            ></td>
+                                            <td class="text-end">
+                                                <div class="d-inline-flex gap-1 justify-content-end">
+                                                    <%- include('common/icon-actions', {
+                                                        editClass: 'ai-rule-edit-btn',
+                                                        deleteClass: 'ai-rule-delete-btn',
+                                                        deleteAction: Number(rule.id) !== 1 && Number(rule.id) !== 2,
+                                                    }) %>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        <% } %>
+    </div>
+</main>
+
+<div class="modal fade" id="ai-rule-tab-modal" tabindex="-1" aria-labelledby="ai-rule-tab-modal-label" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="ai-rule-tab-form" novalidate>
+                <input type="hidden" id="ai-rule-tab-id" value="" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="ai-rule-tab-modal-label">Add tab</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="ai-rule-tab-form-alert" class="alert d-none" role="alert"></div>
+                    <div class="mb-3">
+                        <label for="ai-rule-tab-name" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="ai-rule-tab-name" maxlength="128" required />
+                    </div>
+                    <div class="mb-0">
+                        <label for="ai-rule-tab-slug" class="form-label">Slug <span class="text-secondary fw-normal">(optional)</span></label>
+                        <input type="text" class="form-control" id="ai-rule-tab-slug" maxlength="64" placeholder="auto from name" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="ai-rule-tab-submit-btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="ai-rule-modal" tabindex="-1" aria-labelledby="ai-rule-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="ai-rule-form" novalidate>
+                <input type="hidden" id="ai-rule-id" value="" />
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="ai-rule-modal-label">Add AI rule</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="ai-rule-form-alert" class="alert d-none" role="alert"></div>
+                    <div class="mb-3">
+                        <label for="ai-rule-title" class="form-label">Title</label>
+                        <input type="text" class="form-control" id="ai-rule-title" maxlength="255" required />
+                    </div>
+                    <div class="mb-0">
+                        <label for="ai-rule-body" class="form-label">Body</label>
+                        <textarea class="form-control font-monospace" id="ai-rule-body" rows="14" maxlength="100000"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="ai-rule-submit-btn">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.__AI_RULE_ENGINE_PAGE__ = <%- JSON.stringify({
+        activeTab: currentTab,
+        tabs: tabRows,
+    }).replace(/</g, "\\u003c") %>;
+</script>
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/ai-rule-engine.js" defer></script>
+<%- include('common/footer') %>

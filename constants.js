@@ -99,7 +99,7 @@ export const AUTHORITIES = {
     USE_GEM_SCANNER_SCOPE: "USE_GEM_SCANNER_SCOPE",
     USE_GEM_SCANNER_ELIGIBILITY_RULES: "USE_GEM_SCANNER_ELIGIBILITY_RULES",
     USE_GEM_SCANNER_VENDORS: "USE_GEM_SCANNER_VENDORS",
-    USE_GEM_SCANNER_AI_RULES: "USE_GEM_SCANNER_AI_RULES",
+    USE_PAGE_AI_RULE_ENGINE: "USE_PAGE_AI_RULE_ENGINE",
     ASSIGN_GEM_TENDER_ASSIGNEE: "ASSIGN_GEM_TENDER_ASSIGNEE",
     ASSIGN_GEM_TENDER_VENDOR: "ASSIGN_GEM_TENDER_VENDOR",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "MARK_GEM_TENDER_MASS_STAGE_CHANGE",
@@ -387,7 +387,8 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_GEM_SCANNER_SCOPE: "Scanner: use the Scope tab (view and edit the public scope text)",
     USE_GEM_SCANNER_ELIGIBILITY_RULES: "Scanner: use the Eligibility rules tab (view and edit the public rules text)",
     USE_GEM_SCANNER_VENDORS: "Scanner: use the Vendors tab (view and manage the vendor catalog)",
-    USE_GEM_SCANNER_AI_RULES: "Scanner: use the AI Rules tab (view and manage public AI rules)",
+    USE_PAGE_AI_RULE_ENGINE:
+        "Open AI Rule Engine on the dashboard (manage tabs and public AI rules)",
     ASSIGN_GEM_TENDER_ASSIGNEE: "Assign any user as GEM tender assignee",
     ASSIGN_GEM_TENDER_VENDOR: "Assign vendors on eligible GEM tenders",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "Bulk change GEM tender stage (comment required)",

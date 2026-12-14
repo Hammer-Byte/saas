@@ -889,35 +889,61 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         `INSERT IGNORE INTO GEM_PUBLIC_TEXTS (id, scope_text, rules_text) VALUES (1, '', '')`,
-        `CREATE TABLE IF NOT EXISTS GEM_AI_RULES (
+        `CREATE TABLE IF NOT EXISTS AI_RULE_TABS (
             id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(128) NOT NULL,
+            slug VARCHAR(64) NOT NULL,
+            sort_order INT NOT NULL DEFAULT 0,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_ai_rule_tabs_slug (slug)
+        )`,
+        `INSERT IGNORE INTO AI_RULE_TABS (id, name, slug, sort_order) VALUES (1, 'GEM', 'gem', 0)`,
+        // Existing installs used GEM_AI_RULES; rename into AI_RULES when present.
+        `RENAME TABLE GEM_AI_RULES TO AI_RULES`,
+        `CREATE TABLE IF NOT EXISTS AI_RULES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tab_id INT NOT NULL,
             title VARCHAR(255) NOT NULL,
             body TEXT NOT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             updated_by INT NULL,
-            CONSTRAINT fk_gem_ai_rules_updated_by
+            CONSTRAINT fk_ai_rules_tab
+                FOREIGN KEY (tab_id)
+                REFERENCES AI_RULE_TABS(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_ai_rules_updated_by
                 FOREIGN KEY (updated_by)
                 REFERENCES USERS(id)
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `ALTER TABLE AI_RULES ADD COLUMN tab_id INT NULL AFTER id`,
+        `UPDATE AI_RULES SET tab_id = 1 WHERE tab_id IS NULL`,
         // Migrate Scope / Eligibility from GEM_PUBLIC_TEXTS into fixed AI rule ids 1 and 2.
-        `INSERT INTO GEM_AI_RULES (id, title, body, updated_by)
-            SELECT 1, 'Scope', COALESCE(scope_text, ''), updated_by
+        `INSERT INTO AI_RULES (id, tab_id, title, body, updated_by)
+            SELECT 1, 1, 'Scope', COALESCE(scope_text, ''), updated_by
             FROM GEM_PUBLIC_TEXTS WHERE id = 1
             ON DUPLICATE KEY UPDATE
                 title = VALUES(title),
-                body = IF(GEM_AI_RULES.body = '' OR GEM_AI_RULES.body IS NULL, VALUES(body), GEM_AI_RULES.body),
-                updated_by = COALESCE(VALUES(updated_by), GEM_AI_RULES.updated_by)`,
-        `INSERT INTO GEM_AI_RULES (id, title, body, updated_by)
-            SELECT 2, 'Eligibility rules', COALESCE(rules_text, ''), updated_by
+                body = IF(AI_RULES.body = '' OR AI_RULES.body IS NULL, VALUES(body), AI_RULES.body),
+                tab_id = COALESCE(AI_RULES.tab_id, 1),
+                updated_by = COALESCE(VALUES(updated_by), AI_RULES.updated_by)`,
+        `INSERT INTO AI_RULES (id, tab_id, title, body, updated_by)
+            SELECT 2, 1, 'Eligibility rules', COALESCE(rules_text, ''), updated_by
             FROM GEM_PUBLIC_TEXTS WHERE id = 1
             ON DUPLICATE KEY UPDATE
                 title = VALUES(title),
-                body = IF(GEM_AI_RULES.body = '' OR GEM_AI_RULES.body IS NULL, VALUES(body), GEM_AI_RULES.body),
-                updated_by = COALESCE(VALUES(updated_by), GEM_AI_RULES.updated_by)`,
-        `INSERT IGNORE INTO GEM_AI_RULES (id, title, body) VALUES (1, 'Scope', ''), (2, 'Eligibility rules', '')`,
+                body = IF(AI_RULES.body = '' OR AI_RULES.body IS NULL, VALUES(body), AI_RULES.body),
+                tab_id = COALESCE(AI_RULES.tab_id, 1),
+                updated_by = COALESCE(VALUES(updated_by), AI_RULES.updated_by)`,
+        `INSERT IGNORE INTO AI_RULES (id, tab_id, title, body) VALUES (1, 1, 'Scope', ''), (2, 1, 'Eligibility rules', '')`,
+        `UPDATE AUTHORITIES
+            SET title = 'USE_PAGE_AI_RULE_ENGINE',
+                description = 'Open AI Rule Engine on the dashboard (manage tabs and public AI rules)'
+            WHERE title = 'USE_GEM_SCANNER_AI_RULES'`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             status VARCHAR(32) NOT NULL DEFAULT 'queued',
@@ -1651,7 +1677,7 @@ export async function generateDBTables() {
                 'USE_GEM_SCANNER_SCOPE',
                 'USE_GEM_SCANNER_ELIGIBILITY_RULES',
                 'USE_GEM_SCANNER_VENDORS',
-                'USE_GEM_SCANNER_AI_RULES'
+                'USE_PAGE_AI_RULE_ENGINE'
             )
             AND NOT EXISTS (
                 SELECT 1 FROM ROLE_AUTHORITIES AS EXISTING
@@ -1703,8 +1729,16 @@ export async function generateDBTables() {
             CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
             WHERE NEW_AUTHORITIES.title IN (
                 'USE_GEM_SCANNER_VENDORS',
-                'USE_GEM_SCANNER_AI_RULES'
+                'USE_PAGE_AI_RULE_ENGINE'
             )`,
+        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
+            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
+            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
+            INNER JOIN AUTHORITIES AS OLD_AUTH
+                ON OLD_AUTH.id = PAGE_GRANTS.authority_id
+                AND OLD_AUTH.title = 'USE_GEM_SCANNER_AI_RULES'
+            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
+            WHERE NEW_AUTHORITIES.title = 'USE_PAGE_AI_RULE_ENGINE'`,
     ];
 
     for (const table of requiredTables) {

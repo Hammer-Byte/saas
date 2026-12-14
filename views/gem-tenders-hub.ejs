@@ -18,12 +18,10 @@
                 // Scanner tile: needs the Scanner page authority and at least one of its tab authorities.
                 const scanner = scannerAccess || {};
                 const showScannerTile = !!(
-                    scanner.direct ||
-                    scanner.advance ||
                     scanner.categories ||
                     scanner.inScope ||
                     scanner.vendors ||
-                    scanner.aiRules
+                    scanner.canStartScan
                 );
             %>
             <% if (showScannerTile) { %>
@@ -33,7 +31,7 @@
                         <div class="card-body p-4">
                             <div class="app-section-icon mb-3">S</div>
                             <h2 class="h5 text-dark mb-2">Scanner</h2>
-                            <p class="text-secondary small mb-0">Daily Bid Start/End date-range scans on GeM, plus categories, phrases, vendors, and AI rules.</p>
+                            <p class="text-secondary small mb-0">Daily Bid Start/End date-range scans on GeM, plus categories, phrases, and vendors.</p>
                         </div>
                     </div>
                 </a>
