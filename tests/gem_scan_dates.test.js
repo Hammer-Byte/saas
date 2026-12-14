@@ -17,8 +17,8 @@ describe("gem_scan_dates", () => {
         expect(start).toBe("2026-12-24");
     });
 
-    test("toGemDisplayDate converts to DD-MM-YYYY", () => {
-        expect(toGemDisplayDate("2026-12-24")).toBe("24-12-2026");
+    test("toGemDisplayDate keeps YYYY-MM-DD for GeM datepicker", () => {
+        expect(toGemDisplayDate("2026-12-24")).toBe("2026-12-24");
         expect(toGemDisplayDate("bad")).toBeNull();
     });
 

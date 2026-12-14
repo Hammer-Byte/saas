@@ -44,18 +44,18 @@ describe("simulated GeM date-range form", () => {
         const prepared = simulatePrepareDateRangeSearch({ startDisplay, endDisplay });
         expect(prepared.start.ok).toBe(true);
         expect(prepared.end.ok).toBe(true);
-        expect(prepared.fields["#from_date_bid"]).toBe("24-12-2026");
-        expect(prepared.fields["#to_date_bid"]).toBe("24-12-2026");
+        expect(prepared.fields["#from_date_bid"]).toBe("2026-12-24");
+        expect(prepared.fields["#to_date_bid"]).toBe("2026-12-24");
         expect(prepared.fields["#bno"]).toBe("");
         expect(prepared.fields["#categorybid"]).toBe("");
     });
 
     test("custom range keeps distinct from and to", () => {
         const prepared = simulatePrepareDateRangeSearch({
-            startDisplay: "20-12-2026",
-            endDisplay: "30-12-2026",
+            startDisplay: "2026-12-20",
+            endDisplay: "2026-12-30",
         });
-        expect(prepared.fields["#from_date_bid"]).toBe("20-12-2026");
-        expect(prepared.fields["#to_date_bid"]).toBe("30-12-2026");
+        expect(prepared.fields["#from_date_bid"]).toBe("2026-12-20");
+        expect(prepared.fields["#to_date_bid"]).toBe("2026-12-30");
     });
 });

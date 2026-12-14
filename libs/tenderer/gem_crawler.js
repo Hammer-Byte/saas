@@ -1863,13 +1863,18 @@ export const searchTendersByDateRange = async (
             endDisplay,
         });
         if (!prepared?.start?.ok || !prepared?.end?.ok) {
-            const reason = [
-                !prepared?.start?.ok ? `start:${prepared?.start?.reason || "failed"}` : null,
-                !prepared?.end?.ok ? `end:${prepared?.end?.reason || "failed"}` : null,
-            ]
+            const describe = (side, result) => {
+                if (result?.ok) return null;
+                const parts = [`${side}:${result?.reason || "failed"}`];
+                if (result?.selector) parts.push(`selector=${result.selector}`);
+                if (result?.wanted) parts.push(`wanted=${result.wanted}`);
+                if (result?.got !== undefined) parts.push(`got=${JSON.stringify(result.got)}`);
+                return parts.join(" ");
+            };
+            const reason = [describe("from", prepared?.start), describe("to", prepared?.end)]
                 .filter(Boolean)
                 .join(", ");
-            throw new Error(`Could not set GeM bid dates (${reason})`);
+            throw new Error(`Could not set GeM bid end dates (${reason})`);
         }
         logger.info(
             `Advance-search date range: start=${startDisplay} end=${endDisplay}`,

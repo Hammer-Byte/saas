@@ -9,11 +9,13 @@ export function defaultGemScanDateRange(now = new Date()) {
     return { start: target, end: target };
 }
 
-/** YYYY-MM-DD → DD-MM-YYYY for GeM datepickers. */
+/**
+ * Format for GeM Advance Search datepickers.
+ * Live GeM uses jQuery UI dateFormat "yy-mm-dd" on #from_date_bid / #to_date_bid.
+ */
 export function toGemDisplayDate(dateKey) {
     if (!DATE_RE.test(String(dateKey || ""))) return null;
-    const [year, month, day] = String(dateKey).split("-");
-    return `${day}-${month}-${year}`;
+    return String(dateKey);
 }
 
 /**

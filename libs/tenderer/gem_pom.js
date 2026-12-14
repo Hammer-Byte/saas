@@ -245,9 +245,10 @@ export class GemPage extends GemListingPage {
     }
 
     /**
-     * Set a GeM datepicker field to DD-MM-YYYY.
-     * Advance Search "Search by Bid / RA Details" uses Bid End Date (From)/(To):
-     * #from_date_bid / #to_date_bid (not bid-start fields).
+     * Set a GeM Bid End Date (From)/(To) field.
+     * Live fields: #from_date_bid / #to_date_bid, jQuery UI dateFormat "yy-mm-dd".
+     * @param {"start"|"end"} role start=From, end=To
+     * @param {string} displayDate YYYY-MM-DD (preferred) or DD-MM-YYYY
      */
     async setDateField(role, displayDate) {
         const value = String(displayDate || "").trim();
@@ -255,70 +256,76 @@ export class GemPage extends GemListingPage {
         const result = await this.driver.executeScript(
             `
             const role = String(arguments[0] || "");
-            const value = String(arguments[1] || "").trim();
+            const raw = String(arguments[1] || "").trim();
+
+            const parseDate = (text) => {
+                let m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);
+                if (m) return { date: new Date(+m[1], +m[2] - 1, +m[3]), iso: text };
+                m = /^(\\d{2})-(\\d{2})-(\\d{4})$/.exec(text);
+                if (m) {
+                    const iso = m[3] + "-" + m[2] + "-" + m[1];
+                    return { date: new Date(+m[3], +m[2] - 1, +m[1]), iso };
+                }
+                return null;
+            };
+
+            const parsed = parseDate(raw);
+            if (!parsed || Number.isNaN(parsed.date.getTime())) {
+                return { ok: false, reason: "invalid_date" };
+            }
+            const iso = parsed.iso;
+
             // role "start" = Bid End Date (From); "end" = Bid End Date (To)
             const selectors =
                 role === "start"
-                    ? [
-                          "#from_date_bid",
-                          "#bidendFromMinistrySearch",
-                          "#bidEndFromCon",
-                          "#bidEndFromBoq",
-                          "input#from_date_bid",
-                          "input[name='from_date'].datepicker",
-                          "#fromDate",
-                          "#bid_start_date",
-                          "#bidStartDate",
-                          "#start_date",
-                          "input[name='bid_start_date']",
-                      ]
-                    : [
-                          "#to_date_bid",
-                          "#bidendToMinistrySearch",
-                          "#bidEndToCon",
-                          "#bidEndToBoq",
-                          "input#to_date_bid",
-                          "input[name='to_date'].datepicker",
-                          "#toDate",
-                          "#bid_end_date",
-                          "#bidEndDate",
-                          "#end_date",
-                          "input[name='bid_end_date']",
-                      ];
+                    ? ["#from_date_bid", "input#from_date_bid"]
+                    : ["#to_date_bid", "input#to_date_bid"];
 
             const setValue = (input) => {
                 input.removeAttribute("readonly");
                 input.focus();
                 if (window.jQuery) {
                     const $input = window.jQuery(input);
-                    $input.val(value);
                     if ($input.datepicker) {
-                        try { $input.datepicker("setDate", value); } catch (e) {}
+                        try { $input.datepicker("setDate", parsed.date); } catch (e) {}
                         try { $input.datepicker("hide"); } catch (e) {}
+                    }
+                    // Ensure displayed/posted value matches GeM's yy-mm-dd format.
+                    if (String(input.value || "").trim() !== iso) {
+                        $input.val(iso);
                     }
                     $input.trigger("input").trigger("change").trigger("blur");
                 } else {
-                    input.value = value;
+                    input.value = iso;
+                    input.setAttribute("value", iso);
                     input.dispatchEvent(new Event("input", { bubbles: true }));
                     input.dispatchEvent(new Event("change", { bubbles: true }));
                     input.dispatchEvent(new Event("blur", { bubbles: true }));
                 }
-                return String(input.value || "").trim() === value;
+                const current = String(input.value || "").trim();
+                return current === iso || current === raw;
             };
 
-            // Prefer the Bid/RA Details tab fields (first matching visible pair).
+            let found = false;
             for (const selector of selectors) {
                 let input = null;
                 try { input = document.querySelector(selector); } catch (e) { continue; }
                 if (!input) continue;
-                // Skip inputs on inactive tabs when possible.
+                found = true;
                 const tabPane = input.closest(".tab-pane");
-                if (tabPane && tabPane.classList.contains("fade") && !tabPane.classList.contains("active") && !tabPane.classList.contains("show")) {
-                    continue;
+                if (tabPane && !tabPane.classList.contains("active") && !tabPane.classList.contains("show")) {
+                    // Still try — Bid/RA Details pane is usually active on open.
                 }
                 if (setValue(input)) {
                     return { ok: true, selector, value: input.value };
                 }
+                return {
+                    ok: false,
+                    reason: "date_value_rejected",
+                    selector,
+                    got: String(input.value || ""),
+                    wanted: iso,
+                };
             }
 
             // Fallback: label text near Bid End Date (From)/(To).
@@ -330,13 +337,18 @@ export class GemPage extends GemListingPage {
             for (const node of labels) {
                 const text = String(node.textContent || "").replace(/\\s+/g, " ").trim();
                 if (!needle.test(text) || text.length > 48) continue;
-                const root = node.closest("tr, .form-group, .row, .col, div") || node.parentElement;
-                const input = root && root.querySelector("input.datepicker, input.hasDatepicker, input");
-                if (input && setValue(input)) {
+                const root = node.closest("tr, .form-group, .row, .col, .input-group, div") || node.parentElement;
+                const input = root && root.querySelector("input.datepicker, input.hasDatepicker, input[type='text']");
+                if (!input) continue;
+                found = true;
+                if (setValue(input)) {
                     return { ok: true, selector: "label-near", value: input.value };
                 }
             }
-            return { ok: false, reason: "date_field_not_found" };
+            return {
+                ok: false,
+                reason: found ? "date_value_rejected" : "date_field_not_found",
+            };
             `,
             role,
             value,
