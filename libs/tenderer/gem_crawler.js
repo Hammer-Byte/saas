@@ -1810,7 +1810,7 @@ export const searchTendersByKeyword = async (
 };
 
 /**
- * Advance-search by Bid Start / Bid End dates; insert every new tender in the results.
+ * Advance-search by Bid End Date (From)/(To); insert every new tender in the results.
  */
 export const searchTendersByDateRange = async (
     driver,

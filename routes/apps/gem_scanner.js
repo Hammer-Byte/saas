@@ -10,7 +10,7 @@ export default function (app) {
         detail: {
             tags: ["GEM Scanner"],
             summary:
-                "Start a queued GeM advance-search scan for Bid Start/End date range (default today+10 IST)",
+                "Start a queued GeM advance-search scan for Bid End Date From/To range (default today+10 IST)",
         },
     });
 }

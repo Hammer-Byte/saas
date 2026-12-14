@@ -200,7 +200,7 @@ class GemListingPage {
     }
 }
 
-/** GeM /advance-search — category dropdown, Bid number, or bid start/end dates. */
+/** GeM /advance-search — category dropdown, Bid number, or Bid End Date From/To. */
 export class GemPage extends GemListingPage {
     static path = "/advance-search";
 
@@ -246,7 +246,8 @@ export class GemPage extends GemListingPage {
 
     /**
      * Set a GeM datepicker field to DD-MM-YYYY.
-     * Tries common Advance Search ids/names for bid start or bid end.
+     * Advance Search "Search by Bid / RA Details" uses Bid End Date (From)/(To):
+     * #from_date_bid / #to_date_bid (not bid-start fields).
      */
     async setDateField(role, displayDate) {
         const value = String(displayDate || "").trim();
@@ -255,29 +256,34 @@ export class GemPage extends GemListingPage {
             `
             const role = String(arguments[0] || "");
             const value = String(arguments[1] || "").trim();
+            // role "start" = Bid End Date (From); "end" = Bid End Date (To)
             const selectors =
                 role === "start"
                     ? [
+                          "#from_date_bid",
+                          "#bidendFromMinistrySearch",
+                          "#bidEndFromCon",
+                          "#bidEndFromBoq",
+                          "input#from_date_bid",
+                          "input[name='from_date'].datepicker",
+                          "#fromDate",
                           "#bid_start_date",
                           "#bidStartDate",
                           "#start_date",
-                          "#fromDate",
                           "input[name='bid_start_date']",
-                          "input[name='bidStartDate']",
-                          "input[name='start_date']",
-                          "input[id*='bid'][id*='start' i]",
-                          "input[name*='bid'][name*='start' i]",
                       ]
                     : [
+                          "#to_date_bid",
+                          "#bidendToMinistrySearch",
+                          "#bidEndToCon",
+                          "#bidEndToBoq",
+                          "input#to_date_bid",
+                          "input[name='to_date'].datepicker",
+                          "#toDate",
                           "#bid_end_date",
                           "#bidEndDate",
                           "#end_date",
-                          "#toDate",
                           "input[name='bid_end_date']",
-                          "input[name='bidEndDate']",
-                          "input[name='end_date']",
-                          "input[id*='bid'][id*='end' i]",
-                          "input[name*='bid'][name*='end' i]",
                       ];
 
             const setValue = (input) => {
@@ -300,23 +306,32 @@ export class GemPage extends GemListingPage {
                 return String(input.value || "").trim() === value;
             };
 
+            // Prefer the Bid/RA Details tab fields (first matching visible pair).
             for (const selector of selectors) {
                 let input = null;
                 try { input = document.querySelector(selector); } catch (e) { continue; }
                 if (!input) continue;
+                // Skip inputs on inactive tabs when possible.
+                const tabPane = input.closest(".tab-pane");
+                if (tabPane && tabPane.classList.contains("fade") && !tabPane.classList.contains("active") && !tabPane.classList.contains("show")) {
+                    continue;
+                }
                 if (setValue(input)) {
                     return { ok: true, selector, value: input.value };
                 }
             }
 
-            // Fallback: label text near "Bid Start" / "Bid End".
-            const needle = role === "start" ? /bid\\s*start/i : /bid\\s*end/i;
+            // Fallback: label text near Bid End Date (From)/(To).
+            const needle =
+                role === "start"
+                    ? /bid\\s*end\\s*date\\s*\\(?\\s*from\\s*\\)?/i
+                    : /bid\\s*end\\s*date\\s*\\(?\\s*to\\s*\\)?/i;
             const labels = Array.from(document.querySelectorAll("label, span, td, th, div"));
             for (const node of labels) {
                 const text = String(node.textContent || "").replace(/\\s+/g, " ").trim();
-                if (!needle.test(text) || text.length > 40) continue;
+                if (!needle.test(text) || text.length > 48) continue;
                 const root = node.closest("tr, .form-group, .row, .col, div") || node.parentElement;
-                const input = root && root.querySelector("input");
+                const input = root && root.querySelector("input.datepicker, input.hasDatepicker, input");
                 if (input && setValue(input)) {
                     return { ok: true, selector: "label-near", value: input.value };
                 }
@@ -329,20 +344,20 @@ export class GemPage extends GemListingPage {
         return result || { ok: false, reason: "script_failed" };
     }
 
-    async setBidStartDate(displayDate) {
+    async setBidEndDateFrom(displayDate) {
         return await this.setDateField("start", displayDate);
     }
 
-    async setBidEndDate(displayDate) {
+    async setBidEndDateTo(displayDate) {
         return await this.setDateField("end", displayDate);
     }
 
-    /** Clear category + bid number, set start/end dates for a date-range scan. */
+    /** Clear category + bid number, set Bid End Date (From)/(To) for a date-range scan. */
     async prepareDateRangeSearch({ startDisplay, endDisplay }) {
         await this.clearCategory();
         await this.clearBidNumber();
-        const start = await this.setBidStartDate(startDisplay);
-        const end = await this.setBidEndDate(endDisplay);
+        const start = await this.setBidEndDateFrom(startDisplay);
+        const end = await this.setBidEndDateTo(endDisplay);
         return { start, end };
     }
 
