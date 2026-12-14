@@ -1652,6 +1652,7 @@ export const uiRoutes = new Elysia()
                     appPage(session, {
                         title: "Vendors — GEM Tenders — HammerByte",
                         vendors: await attachCategoriesToVendors(await getAllGemVendors()),
+                        tenderCategories: await getAllGemTenderCategories(),
                     }),
                 );
             })

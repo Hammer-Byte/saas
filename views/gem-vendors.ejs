@@ -31,31 +31,51 @@
 
         <div id="gem-vendors-alert" class="alert d-none" role="alert"></div>
 
+        <% if (vendors && vendors.length) { %>
+            <div class="mb-3" style="max-width: 18rem;">
+                <label for="gem-vendors-category-filter" class="form-label small mb-1">Filter by category</label>
+                <select class="form-select form-select-sm" id="gem-vendors-category-filter" autocomplete="off">
+                    <option value="">All categories</option>
+                    <% (tenderCategories || []).forEach(function (category) { %>
+                        <option value="<%= category.id %>"><%= category.name %></option>
+                    <% }) %>
+                </select>
+            </div>
+        <% } %>
+
         <div class="card border-0 shadow-sm">
             <div class="card-body p-0">
                 <% if (!vendors || vendors.length === 0) { %>
                     <div class="p-4 text-center text-secondary">No vendors yet.</div>
                 <% } else { %>
-                    <div class="table-responsive">
+                    <div
+                        id="gem-vendors-filter-empty"
+                        class="p-4 text-center text-secondary d-none"
+                    >
+                        No vendors for this category.
+                    </div>
+                    <div class="table-responsive" id="gem-vendors-table-wrap">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th scope="col">Name</th>
-                                    <th scope="col">Active</th>
-                                    <th scope="col">Pending action</th>
+                                    <th scope="col" style="width: 10rem;">Name</th>
+                                    <th scope="col" style="width: 5.5rem;">Active</th>
+                                    <th scope="col" style="width: 10rem;">Categories</th>
                                     <th scope="col">Description</th>
-                                    <th scope="col">Website</th>
-                                    <th scope="col">Emails</th>
-                                    <th scope="col">Phones</th>
+                                    <th scope="col" style="width: 8rem;">Website</th>
+                                    <th scope="col">Pending action</th>
                                 </tr>
                             </thead>
                             <tbody id="vendors-tbody">
                                 <% vendors.forEach(function (vendor) { %>
                                     <% const vendorActive = vendor.active === undefined || vendor.active === null ? true : !!vendor.active; %>
+                                    <% const categoryIds = (vendor.category_ids || []).map(Number).filter(function (id) { return id >= 1; }); %>
+                                    <% const categoryNames = vendor.category_names || []; %>
                                     <tr
                                         class="hb-row-link"
                                         data-href="/app/gem-vendors/<%= vendor.id %>"
                                         data-id="<%= vendor.id %>"
+                                        data-category-ids="<%= categoryIds.join(',') %>"
                                     >
                                         <td><%= vendor.name || "—" %></td>
                                         <td>
@@ -65,46 +85,22 @@
                                                 <span class="badge text-bg-secondary">Inactive</span>
                                             <% } %>
                                         </td>
-                                        <td class="text-secondary small">
-                                            <%= vendor.pending_action
-                                                ? (vendor.pending_action.length > 80
-                                                    ? vendor.pending_action.slice(0, 80) + "…"
-                                                    : vendor.pending_action)
-                                                : "—" %>
+                                        <td class="small text-secondary">
+                                            <%= categoryNames.length ? categoryNames.join(", ") : "—" %>
                                         </td>
                                         <td class="text-secondary small">
-                                            <%= vendor.description
-                                                ? (vendor.description.length > 120
-                                                    ? vendor.description.slice(0, 120) + "…"
-                                                    : vendor.description)
-                                                : "—" %>
+                                            <%= vendor.description || "—" %>
                                         </td>
                                         <td>
                                             <% if (vendor.website) { %>
-                                                <a href="<%= vendor.website %>" target="_blank" rel="noopener noreferrer"><%= vendor.website %></a>
+                                                <a href="<%= vendor.website %>" target="_blank" rel="noopener noreferrer">partner portal</a>
                                             <% } else { %>
                                                 —
                                             <% } %>
                                         </td>
-                                        <td>
-                                            <% const emails = vendor.emails || []; %>
-                                            <%= emails.length ? emails.join(", ") : "—" %>
-                                        </td>
-                                        <td>
-                                            <% const phones = vendor.phones || []; %>
-                                            <% if (!phones.length) { %>
-                                                —
-                                            <% } else { %>
-                                                <ul class="list-unstyled mb-0">
-                                                    <% phones.forEach(function (phone) { %>
-                                                        <li>
-                                                            <%= phone.number %>
-                                                            <% if (phone.whatsapp) { %>
-                                                                <span class="badge text-bg-success">WhatsApp</span>
-                                                            <% } %>
-                                                        </li>
-                                                    <% }) %>
-                                                </ul>
+                                        <td class="small<%= !vendorActive && vendor.pending_action ? ' text-danger' : ' text-secondary' %>" style="<%= !vendorActive && vendor.pending_action ? 'opacity: 0.75;' : '' %>">
+                                            <% if (!vendorActive && vendor.pending_action) { %>
+                                                <%= vendor.pending_action %>
                                             <% } %>
                                         </td>
                                     </tr>

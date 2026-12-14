@@ -265,11 +265,11 @@
                 </div>
                 <% } %>
 
-                <div class="row g-3 mb-2 align-items-end">
-                    <div class="col-md-4">
-                        <label for="gem-tender-assignee" class="form-label">Assignee</label>
+                <div class="row row-cols-2 row-cols-lg-5 g-2 mb-2 align-items-end">
+                    <div class="col">
+                        <label for="gem-tender-assignee" class="form-label small mb-1">Assignee</label>
                         <% if (canAssignOthers && !isLocked) { %>
-                            <select class="form-select" id="gem-tender-assignee" autocomplete="off">
+                            <select class="form-select form-select-sm" id="gem-tender-assignee" autocomplete="off">
                                 <option value="">Unassigned</option>
                                 <% (users || []).forEach(function (user) { %>
                                     <option
@@ -283,23 +283,77 @@
                         <% } else { %>
                             <input
                                 type="text"
-                                class="form-control"
+                                class="form-control form-control-sm"
                                 id="gem-tender-assignee"
                                 value="<%= tender.assignee_full_name || 'Unassigned' %>"
                                 disabled
                             />
                         <% } %>
-                    </div>
-                    <% if (!assigneeUserId && !isLocked) { %>
-                        <div class="col-md-4">
-                            <button type="button" class="btn btn-outline-primary w-100" id="gem-tender-assign-me-btn">
+                        <% if (!assigneeUserId && !isLocked) { %>
+                            <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-1" id="gem-tender-assign-me-btn">
                                 Assign to me
                             </button>
+                        <% } %>
+                    </div>
+                    <% if (assigneeUserId && isEligible) { %>
+                        <div class="col">
+                            <label for="gem-tender-stage" class="form-label small mb-1">Stage</label>
+                            <select
+                                class="form-select form-select-sm"
+                                id="gem-tender-stage"
+                                autocomplete="off"
+                                <%= !canChangeStage ? "disabled" : "" %>
+                            >
+                                <% if (!currentStage) { %>
+                                    <option value="" selected disabled>Select stage</option>
+                                <% } %>
+                                <% pipelineStages.forEach(function (stage) { %>
+                                    <option value="<%= stage %>" <%= currentStage === stage ? 'selected' : '' %>>
+                                        <%= stageLabels[stage] %><%= stage === 'filed' ? ' (upload documents)' : '' %>
+                                    </option>
+                                <% }) %>
+                            </select>
+                        </div>
+                    <% } %>
+                    <% if (assigneeUserId) { %>
+                        <div class="col">
+                            <label for="gem-tender-priority" class="form-label small mb-1">Priority</label>
+                            <select
+                                class="form-select form-select-sm<%= isP1 ? ' gem-tender-priority-p1' : '' %>"
+                                id="gem-tender-priority"
+                                autocomplete="off"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            >
+                                <% priorityKeys.forEach(function (key) { %>
+                                    <option value="<%= key %>" <%= currentPriority === key ? "selected" : "" %>>
+                                        <%= priorityLabels[key] || key.toUpperCase() %>
+                                    </option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label for="gem-tender-category" class="form-label small mb-1">Category</label>
+                            <select
+                                class="form-select form-select-sm"
+                                id="gem-tender-category"
+                                autocomplete="off"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            >
+                                <option value="">No category</option>
+                                <% (tenderCategories || []).forEach(function (category) { %>
+                                    <option
+                                        value="<%= category.id %>"
+                                        <%= Number(tender.tender_category_id) === Number(category.id) ? 'selected' : '' %>
+                                    >
+                                        <%= category.name %>
+                                    </option>
+                                <% }) %>
+                            </select>
                         </div>
                     <% } %>
                     <% if (canManageVendorsFlag && isEligible) { %>
-                        <div class="col-md-4" id="gem-tender-vendors-wrap">
-                            <span class="form-label d-block">Vendors</span>
+                        <div class="col" id="gem-tender-vendors-wrap">
+                            <span class="form-label small d-block mb-1">Vendors</span>
                             <div
                                 class="dropdown hb-multi-filter"
                                 id="gem-tender-vendors"
@@ -307,7 +361,7 @@
                                 data-chip-label="Vendor"
                             >
                                 <button
-                                    class="btn btn-outline-secondary dropdown-toggle w-100 text-start hb-multi-filter-toggle"
+                                    class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start hb-multi-filter-toggle"
                                     type="button"
                                     data-bs-toggle="dropdown"
                                     data-bs-auto-close="outside"
@@ -353,74 +407,16 @@
                             </div>
                         </div>
                     <% } else if ((tenderVendors || []).length) { %>
-                        <div class="col-md-4">
-                            <span class="form-label d-block">Vendors</span>
-                            <div class="form-control-plaintext">
+                        <div class="col">
+                            <span class="form-label small d-block mb-1">Vendors</span>
+                            <div class="form-control-plaintext form-control-sm py-1">
                                 <%= (tenderVendors || []).map(function (row) { return row.vendor_name; }).join(", ") %>
                             </div>
                         </div>
                     <% } %>
-                    <% if (assigneeUserId) { %>
-                        <div class="col-md-4">
-                            <label for="gem-tender-category" class="form-label">Category</label>
-                            <select
-                                class="form-select"
-                                id="gem-tender-category"
-                                autocomplete="off"
-                                <%= !canOperateAssigned ? "disabled" : "" %>
-                            >
-                                <option value="">No category</option>
-                                <% (tenderCategories || []).forEach(function (category) { %>
-                                    <option
-                                        value="<%= category.id %>"
-                                        <%= Number(tender.tender_category_id) === Number(category.id) ? 'selected' : '' %>
-                                    >
-                                        <%= category.name %>
-                                    </option>
-                                <% }) %>
-                            </select>
-                        </div>
-                        <% if (isEligible) { %>
-                            <div class="col-md-4">
-                                <label for="gem-tender-stage" class="form-label">Stage</label>
-                                <select
-                                    class="form-select"
-                                    id="gem-tender-stage"
-                                    autocomplete="off"
-                                    <%= !canChangeStage ? "disabled" : "" %>
-                                >
-                                    <% if (!currentStage) { %>
-                                        <option value="" selected disabled>Select stage</option>
-                                    <% } %>
-                                    <% pipelineStages.forEach(function (stage) { %>
-                                        <option value="<%= stage %>" <%= currentStage === stage ? 'selected' : '' %>>
-                                            <%= stageLabels[stage] %><%= stage === 'filed' ? ' (upload documents)' : '' %>
-                                        </option>
-                                    <% }) %>
-                                </select>
-                            </div>
-                        <% } %>
-                    <% } %>
                 </div>
 
                 <% if (assigneeUserId) { %>
-                    <div class="row g-3 mb-3 align-items-end">
-                        <div class="col-md-3">
-                            <label for="gem-tender-priority" class="form-label">Priority</label>
-                            <select
-                                class="form-select<%= isP1 ? ' gem-tender-priority-p1' : '' %>"
-                                id="gem-tender-priority"
-                                autocomplete="off"
-                                <%= !canOperateAssigned ? "disabled" : "" %>
-                            >
-                                <% priorityKeys.forEach(function (key) { %>
-                                    <option value="<%= key %>" <%= currentPriority === key ? "selected" : "" %>>
-                                        <%= priorityLabels[key] || key.toUpperCase() %>
-                                    </option>
-                                <% }) %>
-                            </select>
-                        </div>
-                    </div>
                     <fieldset class="mb-2" id="gem-tender-eligibility" <%= !canChooseEligibility ? "disabled" : "" %>>
                         <legend class="form-label fs-6 mb-1">Eligibility</legend>
                         <div class="d-flex flex-wrap gap-2">

@@ -113,6 +113,30 @@
         row.remove();
     });
 
+    const categoryFilter = document.getElementById("gem-vendors-category-filter");
+    const vendorsTbody = document.getElementById("vendors-tbody");
+    const vendorsTableWrap = document.getElementById("gem-vendors-table-wrap");
+    const vendorsFilterEmpty = document.getElementById("gem-vendors-filter-empty");
+
+    function applyCategoryFilter() {
+        if (!vendorsTbody) return;
+        const selected = String(categoryFilter?.value || "").trim();
+        let visible = 0;
+        for (const row of vendorsTbody.querySelectorAll("tr[data-id]")) {
+            const ids = String(row.dataset.categoryIds || "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean);
+            const show = !selected || ids.includes(selected);
+            row.classList.toggle("d-none", !show);
+            if (show) visible += 1;
+        }
+        vendorsTableWrap?.classList.toggle("d-none", visible === 0);
+        vendorsFilterEmpty?.classList.toggle("d-none", visible > 0);
+    }
+
+    categoryFilter?.addEventListener("change", applyCategoryFilter);
+
     vendorForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
         hideAlert(vendorFormAlert);
