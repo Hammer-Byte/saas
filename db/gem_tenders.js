@@ -726,6 +726,8 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET filed = ${value} WHERE id = ${id}`;
                     case "quote":
                         return sql`UPDATE GEM_TENDERS SET quote = ${value} WHERE id = ${id}`;
+                    case "buyer_phone":
+                        return sql`UPDATE GEM_TENDERS SET buyer_phone = ${value} WHERE id = ${id}`;
                     case "priority":
                         return sql`UPDATE GEM_TENDERS SET priority = ${value} WHERE id = ${id}`;
                     case "stage":
