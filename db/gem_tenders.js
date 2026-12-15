@@ -626,6 +626,13 @@ export async function updateGemTenderById(patch = {}) {
     if (has("quote")) {
         pushAssignment("quote", patch.quote == null ? null : String(patch.quote));
     }
+    if (has("buyer_phone")) {
+        const phone =
+            patch.buyer_phone == null || !String(patch.buyer_phone).trim()
+                ? null
+                : String(patch.buyer_phone).trim().slice(0, 64);
+        pushAssignment("buyer_phone", phone);
+    }
     if (has("priority")) {
         pushAssignment("priority", String(patch.priority || "p3").toLowerCase());
     }

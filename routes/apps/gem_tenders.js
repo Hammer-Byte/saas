@@ -157,6 +157,7 @@ export default function (app) {
             }),
             body: t.Object({
                 quote: t.Optional(t.String()),
+                buyer_phone: t.Optional(t.String({ maxLength: 64 })),
                 stage: t.Optional(gemTenderManualStageLiteral),
                 eligibility: t.Optional(gemTenderEligibilityLiteral),
                 comment: t.Optional(t.String({ maxLength: 10000 })),

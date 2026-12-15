@@ -19,6 +19,8 @@
     const vendorsFilter = document.getElementById("gem-tender-vendors");
     const vendorsMenu = document.getElementById("gem-tender-vendors-menu");
     const quoteInput = document.getElementById("gem-tender-quote");
+    const buyerPhoneInput = document.getElementById("gem-tender-buyer-phone");
+    const buyerPhoneSaveButton = document.getElementById("gem-tender-buyer-phone-save-btn");
     let vendorsCatalog = [];
     try {
         const catalogEl = document.getElementById("gem-vendors-catalog");
@@ -611,6 +613,12 @@
         quoteSaveButton.disabled = true;
         const quote = quoteInput?.value || "";
         if (!(await applyPatch({ quote }))) quoteSaveButton.disabled = false;
+    });
+
+    buyerPhoneSaveButton?.addEventListener("click", async () => {
+        buyerPhoneSaveButton.disabled = true;
+        const buyer_phone = String(buyerPhoneInput?.value || "").trim();
+        if (!(await applyPatch({ buyer_phone }))) buyerPhoneSaveButton.disabled = false;
     });
 
     function decodeComment(value) {

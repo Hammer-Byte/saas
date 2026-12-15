@@ -432,6 +432,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
         bodyHasField(body, "requires_review") ||
         bodyHasField(body, "stage") ||
         bodyHasField(body, "quote") ||
+        bodyHasField(body, "buyer_phone") ||
         bodyHasField(body, "priority");
 
     if (previousLocked && (assigneeProvided || touchingWork || vendorsProvided)) {
@@ -644,6 +645,25 @@ export async function updateGemTender({ params, body, cookie, set }) {
             activities.push(`Cleared quote (was: "${previousPreview}")`);
         } else {
             activities.push(`Updated quote to: "${nextPreview}"`);
+        }
+    }
+
+    // ---- Buyer phone ----
+    const previousBuyerPhone = asText(gemTender.buyer_phone).trim();
+    const buyerPhoneProvided = bodyHasField(body, "buyer_phone");
+    const nextBuyerPhone = buyerPhoneProvided
+        ? asText(body.buyer_phone).trim().slice(0, 64)
+        : previousBuyerPhone;
+    if (buyerPhoneProvided && nextBuyerPhone !== previousBuyerPhone) {
+        patch.buyer_phone = nextBuyerPhone || null;
+        if (!previousBuyerPhone && nextBuyerPhone) {
+            activities.push(`Set buyer phone: "${nextBuyerPhone}"`);
+        } else if (previousBuyerPhone && !nextBuyerPhone) {
+            activities.push(`Cleared buyer phone (was: "${previousBuyerPhone}")`);
+        } else {
+            activities.push(
+                `Updated buyer phone from "${previousBuyerPhone}" to "${nextBuyerPhone}"`,
+            );
         }
     }
 

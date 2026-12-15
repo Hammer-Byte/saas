@@ -481,7 +481,29 @@
                     <div class="col-md-4"><strong>Asked documents</strong><br /><%= tender.asked_documents || "-" %></div>
                     <div class="col-md-4"><strong>HOD email</strong><br /><%= tender.hod_email || "-" %></div>
                     <div class="col-md-4"><strong>Buyer email</strong><br /><%= tender.buyer_email || "-" %></div>
-                    <div class="col-md-4"><strong>Buyer phone</strong><br /><%= tender.buyer_phone || "-" %></div>
+                    <div class="col-md-4">
+                        <label for="gem-tender-buyer-phone" class="form-label fw-semibold mb-1">Buyer phone</label>
+                        <div class="input-group input-group-sm">
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="gem-tender-buyer-phone"
+                                maxlength="64"
+                                value="<%= tender.buyer_phone || '' %>"
+                                placeholder="Phone number"
+                                autocomplete="off"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            />
+                            <button
+                                type="button"
+                                class="btn btn-outline-primary"
+                                id="gem-tender-buyer-phone-save-btn"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
                     <div class="col-md-4"><strong>Buyer name</strong><br /><%= tender.buyer_name || "-" %></div>
                     <div class="col-md-4">
                         <strong>Bid document</strong><br />
