@@ -30,6 +30,7 @@
     const assigneeFilterWrap = document.getElementById("gem-filter-assignee-wrap");
     const lockedFilter = document.getElementById("gem-filter-locked");
     const lockedFilterWrap = document.getElementById("gem-filter-locked-wrap");
+    const buyerPhoneFilter = document.getElementById("gem-filter-buyer-phone");
     const assignmentModeRadios = Array.from(
         document.querySelectorAll('input[name="gem-assignment-mode"]'),
     );
@@ -92,6 +93,10 @@
 
     function normalizeLockedFilter(raw) {
         return ["locked", "unlocked"].includes(raw) ? raw : "";
+    }
+
+    function normalizeBuyerPhoneFilter(raw) {
+        return ["has", "none"].includes(raw) ? raw : "";
     }
 
     function normalizeAssignmentMode(raw) {
@@ -333,6 +338,7 @@
             search: "",
             quantityUpto: "",
             locked: "",
+            buyerPhone: "",
             view: "all",
             columns: {},
         };
@@ -482,6 +488,7 @@
                 assignmentMode === "touched"
                     ? normalizeLockedFilter(String(lockedFilter?.value || ""))
                     : "",
+            buyerPhone: normalizeBuyerPhoneFilter(String(buyerPhoneFilter?.value || "")),
             view: QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all",
             columns,
         };
@@ -520,6 +527,9 @@
         if (lockedFilter) {
             lockedFilter.value =
                 assignmentMode === "touched" ? normalizeLockedFilter(filters.locked) : "";
+        }
+        if (buyerPhoneFilter) {
+            buyerPhoneFilter.value = normalizeBuyerPhoneFilter(filters.buyerPhone);
         }
         const columns =
             filters.columns && typeof filters.columns === "object" ? filters.columns : {};
@@ -899,6 +909,8 @@
                     data-emd="${escapeHtml(emdAmount > 0 ? emdAmount : 0)}"
                     data-end-at="${escapeHtml(endAt)}"
                     data-buyer="${escapeHtml(buyerParts.concat(tender.buyer_name || []).join(" "))}"
+                    data-buyer-phone="${escapeHtml(String(tender.buyer_phone || "").trim())}"
+                    data-has-phone="${String(tender.buyer_phone || "").trim() ? "1" : "0"}"
                     data-assignee-name="${escapeHtml(tender.assignee_full_name || "")}"
                 >
                     <td data-col="select">
@@ -1596,6 +1608,17 @@
                 },
             });
         }
+        if (appliedFilters.buyerPhone) {
+            chips.push({
+                label:
+                    appliedFilters.buyerPhone === "has"
+                        ? "Has buyer phone"
+                        : "No buyer phone",
+                clear: () => {
+                    if (buyerPhoneFilter) buyerPhoneFilter.value = "";
+                },
+            });
+        }
         if (appliedFilters.view && appliedFilters.view !== "all") {
             chips.push({
                 label: `View: ${quickViewLabel(appliedFilters.view)}`,
@@ -1759,6 +1782,7 @@
                 row.querySelector("a")?.textContent,
                 row.dataset.tenderCategoryName,
                 row.dataset.buyer,
+                row.dataset.buyerPhone,
                 row.dataset.assigneeName,
             ]
                 .map((value) => String(value || "").trim().toLowerCase())
@@ -1778,6 +1802,13 @@
             const matchesLocked =
                 !lockedMode || (lockedMode === "locked") === (row.dataset.locked === "1");
 
+            const buyerPhoneMode = normalizeBuyerPhoneFilter(
+                String(appliedFilters.buyerPhone || ""),
+            );
+            const matchesBuyerPhone =
+                !buyerPhoneMode ||
+                (buyerPhoneMode === "has") === (row.dataset.hasPhone === "1");
+
             const matchesBase =
                 matchesAssignment &&
                 matchesCategory &&
@@ -1787,7 +1818,8 @@
                 matchesSearch &&
                 matchesColumns &&
                 matchesQuantity &&
-                matchesLocked;
+                matchesLocked &&
+                matchesBuyerPhone;
 
             // Hidden closed tenders appear when their status category is selected (or search mode).
             const isHiddenRow = row.dataset.hidden === "1";
@@ -1914,6 +1946,7 @@
             quantityUpto: normalizePositiveNumber(filters.quantityUpto),
             locked:
                 assignmentMode === "touched" ? normalizeLockedFilter(filters.locked) : "",
+            buyerPhone: normalizeBuyerPhoneFilter(filters.buyerPhone),
             view: QUICK_VIEWS.has(filters.view) ? filters.view : "all",
             columns: normalizedColumns,
         };
@@ -2127,7 +2160,7 @@
         if (searchMode ? search && search !== searchMode : !lastVisibleCount) enterSearchMode();
     });
 
-    for (const input of [fromInput, toInput, lockedFilter, ...columnFilters]) {
+    for (const input of [fromInput, toInput, lockedFilter, buyerPhoneFilter, ...columnFilters]) {
         input?.addEventListener("change", () => void commitFilters());
     }
     quantityUptoFilter?.addEventListener("input", () => void commitFilters());
