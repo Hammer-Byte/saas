@@ -4,24 +4,17 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                    <a href="/app/gem-categories" class="text-decoration-none">Scanner</a> /
-                    History
-                </p>
-                <h1 class="h3 mb-1">Scan History</h1>
-                <p class="text-secondary mb-0">
-                    GEM tender scan runs (today by default; pick a date range to see older ones).
-                    A summary is emailed to whoever started the scan when it finishes.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="/app/gem-categories?tab=history" class="btn btn-outline-primary">Open in Scanner</a>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { href: '/app/gem-categories', label: 'Scanner' },
+                { label: 'History' },
+            ],
+            heading: 'Scan History',
+            subtitle: 'GEM tender scan runs (today by default; pick a date range to see older ones). A summary is emailed to whoever started the scan when it finishes.',
+            actions: '<a href="/app/gem-categories?tab=history" class="btn btn-outline-primary">Open in Scanner</a>',
+        }) %>
 
         <%- include('common/gem-scan-history-panel') %>
     </div>

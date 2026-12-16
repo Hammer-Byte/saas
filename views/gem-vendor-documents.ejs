@@ -8,17 +8,17 @@
         id="gem-vendor-documents-page"
         data-vendor-id="<%= vendor.id %>"
     >
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                <a href="/app/gem-categories" class="text-decoration-none">Scanner</a> /
-                <%= vendor.name || "Vendor" %> /
-                Documents
-            </p>
-            <h1 class="h3 mb-1">Documents — <%= vendor.name || "Vendor" %></h1>
-            <p class="text-secondary mb-0">Registration certificates and other files for this vendor.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { href: '/app/gem-categories', label: 'Scanner' },
+                { label: vendor.name || 'Vendor' },
+                { label: 'Documents' },
+            ],
+            heading: `Documents — ${vendor.name || 'Vendor'}`,
+            subtitle: 'Registration certificates and other files for this vendor.',
+        }) %>
 
         <div id="gem-vendor-documents-alert" class="alert d-none" role="alert"></div>
 

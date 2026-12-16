@@ -4,13 +4,11 @@
 
 <main class="hb-main">
     <div class="container hb-page" id="internal-documents-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> / Internal Documents
-            </p>
-            <h1 class="h3 mb-1">Internal Documents</h1>
-            <p class="text-secondary mb-0">Store and manage internal files.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Internal Documents' }],
+            heading: 'Internal Documents',
+            subtitle: 'Store and manage internal files.',
+        }) %>
 
         <div id="internal-documents-alert" class="alert d-none" role="alert"></div>
 

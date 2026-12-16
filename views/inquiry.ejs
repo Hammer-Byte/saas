@@ -37,21 +37,15 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/inquiries" class="text-decoration-none">Inquiries</a> /
-                #<%= inquiry.id %>
-            </p>
-            <h1 class="h3 mb-1">Inquiry #<%= inquiry.id %></h1>
-            <p class="text-secondary mb-0">
-                Source: <%= sourceLabel %> · Created
-                <span
-                    data-readable-date="<%= inquiry.created_on || '' %>"
-                    data-date-format="DD/MM/YYYY HH:mm:ss"
-                ></span>
-            </p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/inquiries', label: 'Inquiries' },
+                { label: `#${inquiry.id}` },
+            ],
+            heading: `Inquiry #${inquiry.id}`,
+            subtitle: `Source: ${sourceLabel}`,
+        }) %>
 
         <div id="inquiry-alert" class="alert d-none" role="alert"></div>
 

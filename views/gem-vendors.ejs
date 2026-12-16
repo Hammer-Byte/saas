@@ -4,41 +4,20 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                    Vendors
-                </p>
-                <h1 class="h3 mb-1">Vendors</h1>
-                <p class="text-secondary mb-0">
-                    Expand a vendor to assign categories. Open a row to manage details and documents.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <% if (vendors && vendors.length) { %>
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#gem-vendors-filters-panel"
-                    aria-controls="gem-vendors-filters-panel"
-                >
-                    Filters
-                </button>
-                <% } %>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    id="open-add-vendor-btn"
-                    data-bs-toggle="modal"
-                    data-bs-target="#vendor-modal"
-                >
-                    Add vendor
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { label: 'Vendors' },
+            ],
+            heading: 'Vendors',
+            subtitle: 'Expand a vendor to assign categories. Open a row to manage details and documents.',
+            actions:
+                (vendors && vendors.length
+                    ? '<button type="button" class="btn btn-outline-secondary" data-bs-toggle="offcanvas" data-bs-target="#gem-vendors-filters-panel" aria-controls="gem-vendors-filters-panel">Filters</button>'
+                    : '') +
+                '<button type="button" class="btn btn-primary" id="open-add-vendor-btn" data-bs-toggle="modal" data-bs-target="#vendor-modal">Add vendor</button>',
+        }) %>
 
         <div id="gem-vendors-alert" class="alert d-none" role="alert"></div>
         <p class="text-secondary small mb-3 d-none" id="gem-vendors-filter-status" role="status"></p>

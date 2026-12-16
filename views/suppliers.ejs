@@ -23,36 +23,18 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/suppliers" class="text-decoration-none">Suppliers</a> /
-                    List
-                </p>
-                <h1 class="h3 mb-1">Suppliers</h1>
-                <p class="text-secondary mb-0">Filter, edit, and email suppliers.</p>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    id="suppliers-email-btn"
-                    disabled
-                >
-                    Send email
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#supplier-modal"
-                    id="open-add-supplier-btn"
-                >
-                    Add supplier
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/suppliers', label: 'Suppliers' },
+                { label: 'List' },
+            ],
+            heading: 'Suppliers',
+            subtitle: 'Filter, edit, and email suppliers.',
+            actions:
+                '<button type="button" class="btn btn-outline-secondary" id="suppliers-email-btn" disabled>Send email</button>' +
+                '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#supplier-modal" id="open-add-supplier-btn">Add supplier</button>',
+        }) %>
 
         <div id="suppliers-alert" class="alert d-none" role="alert"></div>
 

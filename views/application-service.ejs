@@ -4,21 +4,16 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/applications" class="text-decoration-none">Applications</a> /
-                <a href="/app/applications/<%= application.id %>" class="text-decoration-none"><%= application.title %></a> /
-                Usage
-            </p>
-            <h1 class="h3 mb-1">
-                Usage — <%= applicationService.title %>
-            </h1>
-            <p class="text-secondary mb-0">
-                Application: <strong><%= application.title %></strong>
-                · Application Service ID: <code><%= applicationService.id %></code>
-            </p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/applications', label: 'Applications' },
+                { href: `/app/applications/${application.id}`, label: application.title },
+                { label: 'Usage' },
+            ],
+            heading: `Usage — ${applicationService.title}`,
+            subtitle: `Application: ${application.title} · Application Service ID: ${applicationService.id}`,
+        }) %>
 
         <form class="row g-2 align-items-end mb-3" method="get">
             <div class="col-auto">

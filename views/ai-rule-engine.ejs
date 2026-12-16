@@ -10,30 +10,12 @@
 
 <main class="hb-main">
     <div class="container hb-page" id="ai-rule-engine-page" data-active-tab-id="<%= currentTab?.id || '' %>">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    AI Rule Engine
-                </p>
-                <h1 class="h3 mb-1">AI Rule Engine</h1>
-                <p class="text-secondary mb-0">
-                    Organize public AI rules into tabs. Bodies are readable at <code>/api/ai-rules/:id</code>
-                    (GEM Scope = <code>/api/scope</code>, Eligibility = <code>/api/rules</code>).
-                </p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-primary"
-                    id="open-add-tab-btn"
-                    data-bs-toggle="modal"
-                    data-bs-target="#ai-rule-tab-modal"
-                >
-                    Add tab
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'AI Rule Engine' }],
+            heading: 'AI Rule Engine',
+            subtitle: 'Organize public AI rules into tabs. Bodies are readable at /api/ai-rules/:id (GEM Scope = /api/scope, Eligibility = /api/rules).',
+            actions: '<button type="button" class="btn btn-outline-primary" id="open-add-tab-btn" data-bs-toggle="modal" data-bs-target="#ai-rule-tab-modal">Add tab</button>',
+        }) %>
 
         <div id="ai-rule-engine-alert" class="alert d-none" role="alert"></div>
 
@@ -65,20 +47,17 @@
                                 <% } %>
                             </p>
                         </div>
-                        <div class="d-flex flex-wrap gap-2">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
                             <% if (currentTab && currentTab.slug !== "gem") { %>
-                            <button
-                                type="button"
-                                class="btn btn-sm btn-outline-secondary"
-                                id="edit-tab-btn"
-                                data-bs-toggle="modal"
-                                data-bs-target="#ai-rule-tab-modal"
-                            >
-                                Edit tab
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" id="delete-tab-btn">
-                                Delete tab
-                            </button>
+                            <%- include('common/icon-actions', {
+                                editId: 'edit-tab-btn',
+                                editClass: '',
+                                editTitle: 'Edit tab',
+                                editAttrs: 'data-bs-toggle="modal" data-bs-target="#ai-rule-tab-modal"',
+                                deleteId: 'delete-tab-btn',
+                                deleteClass: '',
+                                deleteTitle: 'Delete tab',
+                            }) %>
                             <% } %>
                             <button
                                 type="button"

@@ -18,7 +18,9 @@
             </p>
         <% } %>
         <h1 class="h3 mb-1"><%= heading %></h1>
-        <% if (typeof subtitle !== "undefined" && subtitle) { %>
+        <% if (typeof subtitleHtml !== "undefined" && subtitleHtml) { %>
+            <p class="text-secondary mb-0"><%- subtitleHtml %></p>
+        <% } else if (typeof subtitle !== "undefined" && subtitle) { %>
             <p class="text-secondary mb-0"><%= subtitle %></p>
         <% } %>
     </div>

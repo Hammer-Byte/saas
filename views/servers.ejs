@@ -4,26 +4,14 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> / Servers
-                </p>
-                <h1 class="h3 mb-1">Servers</h1>
-                <p class="text-secondary mb-0">Create server records, share OTP for tag claim, and manage details.</p>
-            </div>
-            <% if (canAdvanceServers) { %>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#server-modal"
-                    id="open-add-server-btn"
-                >
-                    Add Server
-                </button>
-            <% } %>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Servers' }],
+            heading: 'Servers',
+            subtitle: 'Create server records, share OTP for tag claim, and manage details.',
+            actions: canAdvanceServers
+                ? '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#server-modal" id="open-add-server-btn">Add Server</button>'
+                : '',
+        }) %>
 
         <div id="servers-alert" class="alert d-none" role="alert"></div>
 

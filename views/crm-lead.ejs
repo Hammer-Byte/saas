@@ -14,21 +14,18 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/crm" class="text-decoration-none">CRM</a> /
-                    <a href="/app/crm/leads" class="text-decoration-none">Leads</a> /
-                    <%= lead.full_name %>
-                </p>
-                <h1 class="h3 mb-1"><%= lead.full_name %></h1>
-                <p class="text-secondary mb-0">
-                    <%= lead.organization || "No organization" %>
-                    <% if (lead.designation) { %> · <%= lead.designation %><% } %>
-                </p>
-            </div>
-            <%- include('common/icon-actions', {
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/crm', label: 'CRM' },
+                { href: '/app/crm/leads', label: 'Leads' },
+                { label: lead.full_name },
+            ],
+            heading: lead.full_name,
+            subtitle: lead.designation
+                ? `${lead.organization || 'No organization'} · ${lead.designation}`
+                : (lead.organization || 'No organization'),
+            actions: include('common/icon-actions', {
                 editId: 'open-edit-lead-btn',
                 editClass: '',
                 editTitle: 'Edit lead',
@@ -36,8 +33,8 @@
                 deleteId: 'delete-lead-btn',
                 deleteClass: '',
                 deleteTitle: 'Delete lead',
-            }) %>
-        </div>
+            }),
+        }) %>
 
         <div id="lead-alert" class="alert d-none" role="alert"></div>
 

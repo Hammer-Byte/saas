@@ -3,13 +3,11 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> / Configuration
-            </p>
-            <h1 class="h3 mb-1">Configuration</h1>
-            <p class="text-secondary mb-0">Roles and authorities for access control.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Configuration' }],
+            heading: 'Configuration',
+            subtitle: 'Roles and authorities for access control.',
+        }) %>
 
         <div class="row g-4">
             <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_ROLES)) { %>

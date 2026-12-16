@@ -4,13 +4,11 @@
 
 <main class="hb-main">
     <div class="container hb-page" id="jobs-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> / Jobs
-            </p>
-            <h1 class="h3 mb-1">Jobs</h1>
-            <p class="text-secondary mb-0">Publish openings shown on the public careers page.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Jobs' }],
+            heading: 'Jobs',
+            subtitle: 'Publish openings shown on the public careers page.',
+        }) %>
 
         <div id="jobs-alert" class="alert d-none" role="alert"></div>
 

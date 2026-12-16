@@ -61,19 +61,17 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/suppliers" class="text-decoration-none">Suppliers</a> /
-                    <a href="/app/suppliers/list" class="text-decoration-none">List</a> /
-                    <%= displayName %>
-                </p>
-                <h1 class="h3 mb-1"><%= displayName %></h1>
-                <p class="text-secondary mb-0">Supplier details and contacts.</p>
-            </div>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
-                <%- include('common/icon-actions', {
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/suppliers', label: 'Suppliers' },
+                { href: '/app/suppliers/list', label: 'List' },
+                { label: displayName },
+            ],
+            heading: displayName,
+            subtitle: 'Supplier details and contacts.',
+            actions:
+                include('common/icon-actions', {
                     editId: 'open-edit-supplier-btn',
                     editClass: '',
                     editTitle: 'Edit supplier',
@@ -81,10 +79,9 @@
                     deleteId: 'delete-supplier-btn',
                     deleteClass: '',
                     deleteTitle: 'Delete supplier',
-                }) %>
-                <a href="/app/suppliers/list" class="btn btn-outline-secondary">Back</a>
-            </div>
-        </div>
+                }) +
+                '<a href="/app/suppliers/list" class="btn btn-outline-secondary">Back</a>',
+        }) %>
 
         <div id="supplier-alert" class="alert d-none" role="alert"></div>
 

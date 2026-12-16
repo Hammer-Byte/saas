@@ -4,14 +4,11 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                Suppliers
-            </p>
-            <h1 class="h3 mb-1">Suppliers</h1>
-            <p class="text-secondary mb-0">Manage suppliers, categories, and outreach.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Suppliers' }],
+            heading: 'Suppliers',
+            subtitle: 'Manage suppliers, categories, and outreach.',
+        }) %>
 
         <div class="row g-4">
             <div class="col-12 col-sm-6 col-lg-4">

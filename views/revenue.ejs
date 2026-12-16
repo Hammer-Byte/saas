@@ -4,13 +4,11 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> / Revenue
-            </p>
-            <h1 class="h3 mb-1">Revenue</h1>
-            <p class="text-secondary mb-0">Invoice payments vs expenses by created date.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Revenue' }],
+            heading: 'Revenue',
+            subtitle: 'Invoice payments vs expenses by created date.',
+        }) %>
 
         <form class="card border-0 shadow-sm mb-4" method="get" action="/app/revenue">
             <div class="card-body p-4">

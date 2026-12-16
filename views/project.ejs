@@ -4,19 +4,16 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/customers" class="text-decoration-none">Customers</a> /
-                <a href="/app/customers/<%= customer.id %>" class="text-decoration-none"><%= customer.full_name %></a> /
-                <%= customerProject.title %>
-            </p>
-            <h1 class="h3 mb-1"><%= customerProject.title %></h1>
-            <p class="text-secondary mb-0">
-                Customer:
-                <a href="/app/customers/<%= customer.id %>" class="text-decoration-none"><%= customer.full_name %></a>
-            </p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/customers', label: 'Customers' },
+                { href: `/app/customers/${customer.id}`, label: customer.full_name },
+                { label: customerProject.title },
+            ],
+            heading: customerProject.title,
+            subtitle: `Customer: ${customer.full_name}`,
+        }) %>
 
         <div id="customer-project-alert" class="alert d-none" role="alert"></div>
 

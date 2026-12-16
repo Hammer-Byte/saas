@@ -4,15 +4,15 @@
 
 <main class="hb-main">
     <div class="container hb-page" id="gem-documents-page" data-can-manage="<%= canManage ? '1' : '0' %>">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                Documents
-            </p>
-            <h1 class="h3 mb-1">Documents</h1>
-            <p class="text-secondary mb-0">Shared GEM section document library.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { label: 'Documents' },
+            ],
+            heading: 'Documents',
+            subtitle: 'Shared GEM section document library.',
+        }) %>
 
         <div id="gem-documents-alert" class="alert d-none" role="alert"></div>
 

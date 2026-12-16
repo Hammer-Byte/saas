@@ -4,24 +4,12 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> / Expenses
-                </p>
-                <h1 class="h3 mb-1">Expenses</h1>
-                <p class="text-secondary mb-0">Track expenses within a date range.</p>
-            </div>
-            <button
-                type="button"
-                class="btn btn-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#expense-modal"
-                id="open-add-expense-btn"
-            >
-                Add expense
-            </button>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Expenses' }],
+            heading: 'Expenses',
+            subtitle: 'Track expenses within a date range.',
+            actions: '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#expense-modal" id="open-add-expense-btn">Add expense</button>',
+        }) %>
 
         <div id="expenses-alert" class="alert d-none" role="alert"></div>
 

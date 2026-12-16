@@ -4,13 +4,11 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> / Projects
-            </p>
-            <h1 class="h3 mb-1">Projects</h1>
-            <p class="text-secondary mb-0">All customer projects.</p>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Projects' }],
+            heading: 'Projects',
+            subtitle: 'All customer projects.',
+        }) %>
 
         <% if (!projects || projects.length === 0) { %>
             <div class="card border-0 shadow-sm">
