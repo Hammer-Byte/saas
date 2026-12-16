@@ -167,19 +167,23 @@
     function renderVendorOptions(categoryId, keepSelectedIds) {
         if (!vendorsMenu) return;
         const categoryNum = Number(categoryId || 0);
-        const options = vendorsCatalog.filter(
-            (vendor) =>
-                categoryNum >= 1 &&
-                (vendor.category_ids || []).map(Number).includes(categoryNum),
-        );
         const keep = new Set((keepSelectedIds || []).map(String));
+        const options = vendorsCatalog.filter((vendor) => {
+            if (!(categoryNum >= 1)) return false;
+            if (!(vendor.category_ids || []).map(Number).includes(categoryNum)) return false;
+            const isActive = vendor.active === undefined || vendor.active === null
+                ? true
+                : !!vendor.active;
+            // Keep already-selected inactive vendors visible so they can be cleared.
+            return isActive || keep.has(String(vendor.id));
+        });
         vendorsMenu.innerHTML = "";
         if (!options.length) {
             const empty = document.createElement("div");
             empty.className = "small text-secondary px-1";
             empty.id = "gem-tender-vendors-empty";
             empty.textContent = categoryNum >= 1
-                ? "No vendors for this category."
+                ? "No active vendors for this category."
                 : "Set a category before choosing vendors.";
             vendorsMenu.appendChild(empty);
             updateVendorsLabel();

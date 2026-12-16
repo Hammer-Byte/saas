@@ -378,9 +378,12 @@
                                                 return Number(row.vendor_id);
                                             })
                                         );
-                                        const vendorOptions = (categoryVendors || []).length
-                                            ? categoryVendors
-                                            : [];
+                                        const vendorOptions = (categoryVendors || []).filter(function (vendor) {
+                                            const isActive = vendor.active === undefined || vendor.active === null
+                                                ? true
+                                                : !!vendor.active;
+                                            return isActive || selectedVendorIds.has(Number(vendor.id));
+                                        });
                                     %>
                                     <% if (!vendorOptions.length) { %>
                                         <div class="small text-secondary px-1" id="gem-tender-vendors-empty">
@@ -1244,6 +1247,7 @@
     return {
         id: Number(vendor.id),
         name: vendor.name || "",
+        active: vendor.active === undefined || vendor.active === null ? true : !!vendor.active,
         category_ids: (vendor.category_ids || []).map(Number),
     };
 })) %>

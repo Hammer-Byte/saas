@@ -161,10 +161,21 @@
                 const summary = names.length
                     ? `${names.length} vendor${names.length === 1 ? "" : "s"}`
                     : "No vendors";
-                const vendorChecks = state.vendors.length
-                    ? `<div class="row row-cols-1 row-cols-md-3 g-2">${state.vendors
+                const selectableVendors = state.vendors.filter((vendor) => {
+                    const isActive =
+                        vendor.active === undefined || vendor.active === null
+                            ? true
+                            : !!vendor.active;
+                    return isActive || assignedIds.has(Number(vendor.id));
+                });
+                const vendorChecks = selectableVendors.length
+                    ? `<div class="row row-cols-1 row-cols-md-3 g-2">${selectableVendors
                           .map((vendor) => {
                               const checked = assignedIds.has(Number(vendor.id)) ? "checked" : "";
+                              const isActive =
+                                  vendor.active === undefined || vendor.active === null
+                                      ? true
+                                      : !!vendor.active;
                               return `
                                 <div class="col">
                                     <div class="form-check">
@@ -176,13 +187,13 @@
                                             ${checked}
                                         />
                                         <label class="form-check-label" for="gem-cat-${tenderCategory.id}-vendor-${vendor.id}">
-                                            ${escapeHtml(vendor.name || "")}
+                                            ${escapeHtml(vendor.name || "")}${isActive ? "" : " (inactive)"}
                                         </label>
                                     </div>
                                 </div>`;
                           })
                           .join("")}</div>`
-                    : `<p class="text-secondary small mb-0">No vendors yet. Add them on the Vendors page.</p>`;
+                    : `<p class="text-secondary small mb-0">No active vendors yet. Add them on the Vendors page.</p>`;
                 return `
                 <div class="accordion-item" data-id="${tenderCategory.id}">
                     <h2 class="accordion-header d-flex align-items-stretch">
