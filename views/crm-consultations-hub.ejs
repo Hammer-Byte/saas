@@ -1,0 +1,46 @@
+<%- include('common/header') %>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/crm', label: 'CRM' },
+                { label: 'Consultations' },
+            ],
+            heading: 'Consultations',
+            subtitle: 'Bookings and consultation setup.',
+        }) %>
+
+        <div class="row g-4">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a href="/app/crm/consultations" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">B</div>
+                            <h2 class="h5 text-dark mb-2">Bookings</h2>
+                            <p class="text-secondary small mb-0">Track status, cancel, or reschedule consultations.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a href="/app/crm/consultation-settings" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">S</div>
+                            <h2 class="h5 text-dark mb-2">Settings</h2>
+                            <p class="text-secondary small mb-0">Meeting link, topics, and availability slots.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<%- include('common/footer') %>

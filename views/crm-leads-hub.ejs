@@ -1,0 +1,46 @@
+<%- include('common/header') %>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/crm', label: 'CRM' },
+                { label: 'Leads' },
+            ],
+            heading: 'Leads',
+            subtitle: 'Leads list and form configs.',
+        }) %>
+
+        <div class="row g-4">
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a href="/app/crm/leads" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">L</div>
+                            <h2 class="h5 text-dark mb-2">Leads</h2>
+                            <p class="text-secondary small mb-0">Manage leads and outreach history.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-4">
+                <a href="/app/crm/configs" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">C</div>
+                            <h2 class="h5 text-dark mb-2">Configs</h2>
+                            <p class="text-secondary small mb-0">Countries, states, domains, and products for lead forms.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<%- include('common/footer') %>

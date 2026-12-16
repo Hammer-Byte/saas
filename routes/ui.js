@@ -1111,6 +1111,40 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
+            .get("/app/crm/leads-hub", async ({ render, session, redirect }) => {
+                if (
+                    !canUseCrm({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+                return render(
+                    "crm-leads-hub",
+                    appPage(session, {
+                        title: "Leads — CRM — HammerByte",
+                    }),
+                );
+            })
+            .get("/app/crm/consultations-hub", async ({ render, session, redirect }) => {
+                if (
+                    !canUseCrm({
+                        id: session?.id,
+                        super_admin: !!session?.super_admin,
+                        authorities: session?.authorities ?? [],
+                    })
+                ) {
+                    return redirect("/app");
+                }
+                return render(
+                    "crm-consultations-hub",
+                    appPage(session, {
+                        title: "Consultations — CRM — HammerByte",
+                    }),
+                );
+            })
             .get("/app/crm/configs", async ({ render, session, redirect }) => {
                 if (
                     !canUseCrm({
@@ -1230,7 +1264,7 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
-            .get("/app/crm/consultation-topics", async ({ render, session, redirect }) => {
+            .get("/app/crm/consultation-topics", async ({ session, redirect }) => {
                 if (
                     !canUseCrm({
                         id: session?.id,
@@ -1240,15 +1274,9 @@ export const uiRoutes = new Elysia()
                 ) {
                     return redirect("/app");
                 }
-                return render(
-                    "crm-consultation-topics",
-                    appPage(session, {
-                        title: "Consultation topics — CRM — HammerByte",
-                        topics: await getAllConsultationTopics(),
-                    }),
-                );
+                return redirect("/app/crm/consultation-settings?tab=topics");
             })
-            .get("/app/crm/consultation-slots", async ({ render, session, redirect, query }) => {
+            .get("/app/crm/consultation-slots", async ({ session, redirect, query }) => {
                 if (
                     !canUseCrm({
                         id: session?.id,
@@ -1258,24 +1286,10 @@ export const uiRoutes = new Elysia()
                 ) {
                     return redirect("/app");
                 }
-                const defaults = defaultDateRangeDays({ daysAhead: 14 });
-                const from = parseQueryDate(query.from) || defaults.from;
-                const to = parseQueryDate(query.to) || defaults.to;
-                const rangeFrom = from <= to ? from : to;
-                const rangeTo = from <= to ? to : from;
-                return render(
-                    "crm-consultation-slots",
-                    appPage(session, {
-                        title: "Consultation slots — CRM — HammerByte",
-                        from: rangeFrom,
-                        to: rangeTo,
-                        slots: await getAllConsultationSlots({
-                            from: rangeFrom,
-                            to: rangeTo,
-                        }),
-                        userId: session?.id,
-                    }),
-                );
+                const params = new URLSearchParams({ tab: "slots" });
+                if (query?.from) params.set("from", String(query.from));
+                if (query?.to) params.set("to", String(query.to));
+                return redirect(`/app/crm/consultation-settings?${params.toString()}`);
             })
             .get("/app/crm/consultations", async ({ render, session, redirect, query }) => {
                 if (
@@ -1309,7 +1323,7 @@ export const uiRoutes = new Elysia()
                     }),
                 );
             })
-            .get("/app/crm/consultation-settings", async ({ render, session, redirect }) => {
+            .get("/app/crm/consultation-settings", async ({ render, session, redirect, query }) => {
                 if (
                     !canUseCrm({
                         id: session?.id,
@@ -1319,11 +1333,27 @@ export const uiRoutes = new Elysia()
                 ) {
                     return redirect("/app");
                 }
+                const tabRaw = String(query?.tab || "meeting").toLowerCase();
+                const tab = ["meeting", "topics", "slots"].includes(tabRaw) ? tabRaw : "meeting";
+                const defaults = defaultDateRangeDays({ daysAhead: 14 });
+                const from = parseQueryDate(query.from) || defaults.from;
+                const to = parseQueryDate(query.to) || defaults.to;
+                const rangeFrom = from <= to ? from : to;
+                const rangeTo = from <= to ? to : from;
                 return render(
                     "crm-consultation-settings",
                     appPage(session, {
                         title: "Consultation settings — CRM — HammerByte",
                         settings: await getConsultationSettings(),
+                        topics: await getAllConsultationTopics(),
+                        from: rangeFrom,
+                        to: rangeTo,
+                        slots: await getAllConsultationSlots({
+                            from: rangeFrom,
+                            to: rangeTo,
+                        }),
+                        userId: session?.id,
+                        tab,
                     }),
                 );
             })
