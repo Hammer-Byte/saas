@@ -45,7 +45,11 @@ import {
     getCustomerInvoiceById,
     getCustomerInvoicesByProjectId,
 } from "../db/customer_invoices.js";
-import { buildCustomerInvoiceReminderEmail } from "../services/customer_invoices.js";
+import {
+    buildCustomerInvoiceReminderEmail,
+    canManageInvoices,
+    canUseInvoices,
+} from "../services/customer_invoices.js";
 import { getInvoiceItemsByCustomerInvoiceId } from "../db/invoice_items.js";
 import {
     getInvoicePaymentsByCreatedOnRange,
@@ -576,6 +580,7 @@ export const uiRoutes = new Elysia()
                     }),
                     start: rangeStart,
                     end: rangeEnd,
+                    canManageInvoices: canManageInvoices(session),
                     TASK_STATE_LABELS,
                     entityComments: await listEntityComments({
                         entity_type: "project",
@@ -704,6 +709,7 @@ export const uiRoutes = new Elysia()
                     task,
                     userId: session?.id,
                     isTaskAdmin,
+                    canManageInvoices: canManageInvoices(session),
                     canMoveTask,
                     users: await getAllUsers(),
                     projects: await getAllCustomerProjects(),
@@ -1014,15 +1020,23 @@ export const uiRoutes = new Elysia()
                     }),
                 }));
             })
-            .get("/app/invoices", async ({ render, session }) =>
-                render("invoices", appPage(session, {
+            .get("/app/invoices", async ({ render, session, redirect }) => {
+                if (!canUseInvoices(session)) {
+                    return redirect("/app");
+                }
+                return render("invoices", appPage(session, {
                     title: "Invoices — HammerByte",
                     invoices: await getAllCustomerInvoices(),
                     customers: await getAllCustomers(),
                     customerProjects: await getAllCustomerProjects(),
-                })),
-            )
+                    canManageInvoices: canManageInvoices(session),
+                }));
+            })
             .get("/app/invoices/:id", async ({ render, session, params, redirect }) => {
+                if (!canUseInvoices(session)) {
+                    return redirect("/app");
+                }
+
                 const invoice = await getCustomerInvoiceById({ id: params.id });
                 if (!invoice) {
                     return redirect("/not-found");
@@ -1058,6 +1072,7 @@ export const uiRoutes = new Elysia()
                         bodyHtml: reminderEmail.bodyHtml,
                         pdfFileName: reminderEmail.pdfFileName,
                     },
+                    canManageInvoices: canManageInvoices(session),
                 });
 
                 return render("invoice", {

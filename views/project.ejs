@@ -234,14 +234,16 @@
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-4 px-4">
                 <h2 class="h5 mb-0">Invoices</h2>
-                <button
-                    type="button"
-                    class="btn btn-sm btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#invoice-modal"
-                >
-                    Add Invoice
-                </button>
+                <% if (canManageInvoices) { %>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#invoice-modal"
+                    >
+                        Add Invoice
+                    </button>
+                <% } %>
             </div>
             <div class="card-body p-0">
                 <% if (!invoices || invoices.length === 0) { %>

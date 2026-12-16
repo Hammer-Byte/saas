@@ -4,11 +4,14 @@
 
 <main class="hb-main">
     <div class="container hb-page">
+        <% const manageInvoices = !!canManageInvoices; %>
         <%- include('common/page-header', {
             breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Invoices' }],
             heading: 'Invoices',
             subtitle: 'Customer project invoices.',
-            actions: '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invoice-modal">Add invoice</button>',
+            actions: manageInvoices
+                ? '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invoice-modal">Add invoice</button>'
+                : '',
         }) %>
 
         <div id="invoices-alert" class="alert d-none" role="alert"></div>
@@ -34,7 +37,9 @@
                                     <th scope="col" class="hb-sortable" data-sort-key="total">Total</th>
                                     <th scope="col" class="hb-sortable" data-sort-key="pending">Pending</th>
                                     <th scope="col" class="hb-sortable" data-sort-key="status">Status</th>
-                                    <th scope="col" class="text-end">Actions</th>
+                                    <% if (manageInvoices) { %>
+                                        <th scope="col" class="text-end">Actions</th>
+                                    <% } %>
                                 </tr>
                             </thead>
                             <tbody>
@@ -73,13 +78,15 @@
                                         <td><%= grandTotal.toFixed(2) %></td>
                                         <td><%= pendingTotal.toFixed(2) %></td>
                                         <td><%= billStatus %></td>
-                                        <td class="text-end">
-                                            <%- include('common/icon-actions', {
-                                                edit: false,
-                                                deleteClass: 'invoice-delete-btn',
-                                                deleteAttrs: `data-id="${invoice.id}"`,
-                                            }) %>
-                                        </td>
+                                        <% if (manageInvoices) { %>
+                                            <td class="text-end">
+                                                <%- include('common/icon-actions', {
+                                                    edit: false,
+                                                    deleteClass: 'invoice-delete-btn',
+                                                    deleteAttrs: `data-id="${invoice.id}"`,
+                                                }) %>
+                                            </td>
+                                        <% } %>
                                     </tr>
                                 <% }) %>
                             </tbody>

@@ -28,7 +28,7 @@
             ? Math.round(burntHours * assigneeHourlyRate * 100) / 100
             : 0;
     const canAddToInvoice =
-        taskAdmin &&
+        !!canManageInvoices &&
         !invoiced &&
         !!projectId &&
         (task.state || "") === TASK_STATES.DONE &&

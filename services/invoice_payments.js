@@ -13,6 +13,7 @@ import {
     getHbtLegacyMaxInvoiceId,
     isLegacyInvoice,
 } from "../libs/invoicer.js";
+import { requireInvoiceManager } from "./customer_invoices.js";
 
 function rejectIfInvoiceFullyPaid({ invoice, set }) {
     if (invoice?.hbt_sequence != null) {
@@ -45,7 +46,12 @@ async function maybeAssignHbtSequence({ invoiceId }) {
     }
 }
 
-export async function addInvoicePayment({ body, set }) {
+export async function addInvoicePayment({ body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const invoice = await getCustomerInvoiceById({ id: body.customer_invoice_id });
     if (!invoice) {
         set.status = 404;
@@ -72,7 +78,12 @@ export async function addInvoicePayment({ body, set }) {
     return { message: "Invoice payment created", payment };
 }
 
-export async function updateInvoicePayment({ params, body, set }) {
+export async function updateInvoicePayment({ params, body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingPayment = await getInvoicePaymentById({ id: params.id });
     if (!existingPayment) {
         set.status = 404;
@@ -107,7 +118,12 @@ export async function updateInvoicePayment({ params, body, set }) {
     return { message: "Invoice payment updated", payment };
 }
 
-export async function deleteInvoicePayment({ params, set }) {
+export async function deleteInvoicePayment({ params, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingPayment = await getInvoicePaymentById({ id: params.id });
     if (!existingPayment) {
         set.status = 404;

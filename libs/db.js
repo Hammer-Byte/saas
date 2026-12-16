@@ -802,16 +802,6 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
-        // Assistants → Vendors (idempotent renames; ignore when already renamed / missing).
-        `RENAME TABLE GEM_ASSISTANTS TO GEM_VENDORS`,
-        `RENAME TABLE GEM_ASSISTANT_CATEGORIES TO GEM_VENDOR_CATEGORIES`,
-        `RENAME TABLE GEM_TENDER_ASSISTANTS TO GEM_TENDER_VENDORS`,
-        `ALTER TABLE GEM_VENDOR_CATEGORIES DROP FOREIGN KEY fk_gem_assistant_categories_assistant`,
-        `ALTER TABLE GEM_VENDOR_CATEGORIES DROP FOREIGN KEY fk_gem_assistant_categories_category`,
-        `ALTER TABLE GEM_TENDER_VENDORS DROP FOREIGN KEY fk_gem_tender_assistants_tender`,
-        `ALTER TABLE GEM_TENDER_VENDORS DROP FOREIGN KEY fk_gem_tender_assistants_assistant`,
-        `ALTER TABLE GEM_VENDOR_CATEGORIES CHANGE COLUMN assistant_id vendor_id INT NOT NULL`,
-        `ALTER TABLE GEM_TENDER_VENDORS CHANGE COLUMN assistant_id vendor_id INT NOT NULL`,
         `CREATE TABLE IF NOT EXISTS GEM_VENDORS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
@@ -871,27 +861,6 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
-        // Re-attach FKs after rename path dropped the old assistant_* constraint names.
-        `ALTER TABLE GEM_VENDOR_CATEGORIES
-            ADD CONSTRAINT fk_gem_vendor_categories_vendor
-            FOREIGN KEY (vendor_id) REFERENCES GEM_VENDORS(id)
-            ON DELETE CASCADE ON UPDATE CASCADE`,
-        `ALTER TABLE GEM_VENDOR_CATEGORIES
-            ADD CONSTRAINT fk_gem_vendor_categories_category
-            FOREIGN KEY (tender_category_id) REFERENCES GEM_TENDER_CATEGORIES(id)
-            ON DELETE CASCADE ON UPDATE CASCADE`,
-        `ALTER TABLE GEM_TENDER_VENDORS
-            ADD CONSTRAINT fk_gem_tender_vendors_tender
-            FOREIGN KEY (gem_tender_id) REFERENCES GEM_TENDERS(id)
-            ON DELETE CASCADE ON UPDATE CASCADE`,
-        `ALTER TABLE GEM_TENDER_VENDORS
-            ADD CONSTRAINT fk_gem_tender_vendors_vendor
-            FOREIGN KEY (vendor_id) REFERENCES GEM_VENDORS(id)
-            ON DELETE CASCADE ON UPDATE CASCADE`,
-        `UPDATE AUTHORITIES
-            SET title = 'MANAGE_GEM_VENDORS',
-                description = 'Manage GEM vendors catalog and AI rules on Scanner'
-            WHERE title = 'MANAGE_GEM_ASSISTANTS'`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,
             scope_text TEXT NOT NULL,
@@ -915,8 +884,6 @@ export async function generateDBTables() {
             UNIQUE KEY uq_ai_rule_tabs_slug (slug)
         )`,
         `INSERT IGNORE INTO AI_RULE_TABS (id, name, slug, sort_order) VALUES (1, 'GEM', 'gem', 0)`,
-        // Existing installs used GEM_AI_RULES; rename into AI_RULES when present.
-        `RENAME TABLE GEM_AI_RULES TO AI_RULES`,
         `CREATE TABLE IF NOT EXISTS AI_RULES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             tab_id INT NOT NULL,
@@ -936,30 +903,7 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
-        `ALTER TABLE AI_RULES ADD COLUMN tab_id INT NULL AFTER id`,
-        `UPDATE AI_RULES SET tab_id = 1 WHERE tab_id IS NULL`,
-        // Migrate Scope / Eligibility from GEM_PUBLIC_TEXTS into fixed AI rule ids 1 and 2.
-        `INSERT INTO AI_RULES (id, tab_id, title, body, updated_by)
-            SELECT 1, 1, 'Scope', COALESCE(scope_text, ''), updated_by
-            FROM GEM_PUBLIC_TEXTS WHERE id = 1
-            ON DUPLICATE KEY UPDATE
-                title = VALUES(title),
-                body = IF(AI_RULES.body = '' OR AI_RULES.body IS NULL, VALUES(body), AI_RULES.body),
-                tab_id = COALESCE(AI_RULES.tab_id, 1),
-                updated_by = COALESCE(VALUES(updated_by), AI_RULES.updated_by)`,
-        `INSERT INTO AI_RULES (id, tab_id, title, body, updated_by)
-            SELECT 2, 1, 'Eligibility rules', COALESCE(rules_text, ''), updated_by
-            FROM GEM_PUBLIC_TEXTS WHERE id = 1
-            ON DUPLICATE KEY UPDATE
-                title = VALUES(title),
-                body = IF(AI_RULES.body = '' OR AI_RULES.body IS NULL, VALUES(body), AI_RULES.body),
-                tab_id = COALESCE(AI_RULES.tab_id, 1),
-                updated_by = COALESCE(VALUES(updated_by), AI_RULES.updated_by)`,
         `INSERT IGNORE INTO AI_RULES (id, tab_id, title, body) VALUES (1, 1, 'Scope', ''), (2, 1, 'Eligibility rules', '')`,
-        `UPDATE AUTHORITIES
-            SET title = 'USE_PAGE_AI_RULE_ENGINE',
-                description = 'Open AI Rule Engine on the dashboard (manage tabs and public AI rules)'
-            WHERE title = 'USE_GEM_SCANNER_AI_RULES'`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             status VARCHAR(32) NOT NULL DEFAULT 'queued',
@@ -1673,32 +1617,6 @@ export async function generateDBTables() {
                 return `('${title}', '${description}')`;
             })
             .join(", ")};`,
-        // One-time carry-over: the Scanner used to sit behind USE_PAGE_GEM_CATEGORIES alone. A new
-        // scanner authority that no role holds yet (first deploy only) is granted to every role that
-        // already has the page authority, so nobody loses access. Once any role holds it (ADMIN gets
-        // all authorities right below), this does nothing, so later removals are never undone.
-        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
-            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
-            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
-            INNER JOIN AUTHORITIES AS PAGE_AUTHORITY
-                ON PAGE_AUTHORITY.id = PAGE_GRANTS.authority_id
-                AND PAGE_AUTHORITY.title = 'USE_PAGE_GEM_CATEGORIES'
-            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
-            WHERE NEW_AUTHORITIES.title IN (
-                'START_GEM_SCAN',
-                'USE_GEM_SCANNER_DIRECT_SEARCH',
-                'USE_GEM_SCANNER_ADVANCE_SEARCH',
-                'USE_GEM_SCANNER_CATEGORIES',
-                'USE_GEM_SCANNER_IN_SCOPE_PHRASES',
-                'USE_GEM_SCANNER_SCOPE',
-                'USE_GEM_SCANNER_ELIGIBILITY_RULES',
-                'USE_GEM_SCANNER_VENDORS',
-                'USE_PAGE_AI_RULE_ENGINE'
-            )
-            AND NOT EXISTS (
-                SELECT 1 FROM ROLE_AUTHORITIES AS EXISTING
-                WHERE EXISTING.authority_id = NEW_AUTHORITIES.id
-            );`,
         `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
             SELECT ROLES.id, AUTHORITIES.id
             FROM ROLES
@@ -1724,52 +1642,9 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
-        // Existing DBs: CREATE TABLE IF NOT EXISTS will not add new columns.
-        `ALTER TABLE TASKS ADD COLUMN assignee_paid BOOLEAN NOT NULL DEFAULT FALSE AFTER invoice_item_id`,
-        `ALTER TABLE TASKS ADD COLUMN assignee_paid_expense_id INT NULL AFTER assignee_paid`,
-        `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope BOOLEAN NOT NULL DEFAULT FALSE AFTER eligible`,
-        `ALTER TABLE GEM_TENDERS ADD COLUMN in_scope_phrases_json TEXT NULL AFTER in_scope_phrase`,
-        `ALTER TABLE GEM_TENDERS ADD COLUMN extracted_text MEDIUMTEXT NULL AFTER in_scope_phrases_json`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN website VARCHAR(512) NULL AFTER name`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN description TEXT NULL AFTER website`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE AFTER description`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN pending_action TEXT NULL AFTER active`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN emails_json TEXT NULL AFTER website`,
-        `ALTER TABLE GEM_VENDORS ADD COLUMN phones_json TEXT NULL AFTER emails_json`,
-        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
-            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
-            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
-            INNER JOIN AUTHORITIES AS MANAGE_VENDORS
-                ON MANAGE_VENDORS.id = PAGE_GRANTS.authority_id
-                AND MANAGE_VENDORS.title = 'MANAGE_GEM_VENDORS'
-            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
-            WHERE NEW_AUTHORITIES.title IN (
-                'USE_GEM_SCANNER_VENDORS',
-                'USE_PAGE_AI_RULE_ENGINE'
-            )`,
-        `INSERT IGNORE INTO ROLE_AUTHORITIES (role_id, authority_id)
-            SELECT PAGE_GRANTS.role_id, NEW_AUTHORITIES.id
-            FROM ROLE_AUTHORITIES AS PAGE_GRANTS
-            INNER JOIN AUTHORITIES AS OLD_AUTH
-                ON OLD_AUTH.id = PAGE_GRANTS.authority_id
-                AND OLD_AUTH.title = 'USE_GEM_SCANNER_AI_RULES'
-            CROSS JOIN AUTHORITIES AS NEW_AUTHORITIES
-            WHERE NEW_AUTHORITIES.title = 'USE_PAGE_AI_RULE_ENGINE'`,
     ];
 
     for (const table of requiredTables) {
-        try {
-            await dbConnection.unsafe(table);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            // Ignore idempotent noise (duplicate keys/columns, or DROP of missing column/table).
-            if (
-                !/duplicate (foreign )?key|already exists|duplicate column|check that (column|table)|unknown (column|table)|doesn't exist|does not exist/i.test(
-                    message,
-                )
-            ) {
-                throw error;
-            }
-        }
+        await dbConnection.unsafe(table);
     }
 }

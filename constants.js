@@ -78,6 +78,7 @@ export const AUTHORITIES = {
     USE_PAGE_REVENUE: "USE_PAGE_REVENUE",
     USE_PAGE_CUSTOMERS: "USE_PAGE_CUSTOMERS",
     USE_PAGE_INVOICES: "USE_PAGE_INVOICES",
+    MANAGE_INVOICES: "MANAGE_INVOICES",
     USE_PAGE_INQUIRIES: "USE_PAGE_INQUIRIES",
     USE_PAGE_CRM: "USE_PAGE_CRM",
     USE_PAGE_SUPPLIERS: "USE_PAGE_SUPPLIERS",
@@ -366,6 +367,8 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_PAGE_REVENUE: "View Revenue page",
     USE_PAGE_CUSTOMERS: "View Customers page",
     USE_PAGE_INVOICES: "View Invoices page",
+    MANAGE_INVOICES:
+        "Create, update, and delete invoices, items, payments, and send reminders",
     USE_PAGE_INQUIRIES: "View Inquiries page",
     USE_PAGE_CRM: "View CRM (leads and free consultations)",
     USE_PAGE_SUPPLIERS: "View Suppliers page (list and categorization)",

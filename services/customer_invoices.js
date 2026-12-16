@@ -1,5 +1,7 @@
 import { CONSTANTS, filer } from "@hammerbyte/utils";
+import { AUTHORITIES } from "../constants.js";
 import { getReadableDate, getWritableDate } from "../libs/date.js";
+import { hasAuthority } from "../libs/app_page.js";
 import transporter from "../libs/transporter.js";
 import {
     buildInvoiceBillStatusHtml,
@@ -37,8 +39,49 @@ import {
 import { getTotalFileSizeByApplicationServiceId } from "../db/files.js";
 import { updateFileSizesByApplicationServiceId } from "./bucketizer.js";
 import { getServiceById } from "../db/services.js";
+import { getCurrentUser } from "./authentication.js";
 
 const { SERVICES } = CONSTANTS.SAAS;
+
+export function canUseInvoices(currentUser) {
+    if (!currentUser?.id) {
+        return false;
+    }
+    return hasAuthority(currentUser.authorities, AUTHORITIES.USE_PAGE_INVOICES);
+}
+
+export function canManageInvoices(currentUser) {
+    if (!currentUser?.id) {
+        return false;
+    }
+    return hasAuthority(currentUser.authorities, AUTHORITIES.MANAGE_INVOICES);
+}
+
+export async function requireInvoiceReader({ cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized", currentUser: null };
+    }
+    if (!canUseInvoices(currentUser)) {
+        set.status = 403;
+        return { error: "You do not have access to invoices", currentUser };
+    }
+    return { currentUser };
+}
+
+export async function requireInvoiceManager({ cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized", currentUser: null };
+    }
+    if (!canManageInvoices(currentUser)) {
+        set.status = 403;
+        return { error: "You do not have permission to manage invoices", currentUser };
+    }
+    return { currentUser };
+}
 
 export async function updateCustomerInvoiceTotal({ id }) {
     const total = await getInvoiceItemsTotalByCustomerInvoiceId({ customer_invoice_id: id });
@@ -105,7 +148,12 @@ export async function getCustomerInvoiceHtml({ id }) {
     return resolveInvoiceTemplateAssets(html);
 }
 
-export async function getCustomerInvoicePdf({ params, set }) {
+export async function getCustomerInvoicePdf({ params, cookie, set }) {
+    const gate = await requireInvoiceReader({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const invoice = await getCustomerInvoiceById({ id: params.id });
     if (!invoice) {
         set.status = 404;
@@ -160,7 +208,12 @@ export async function buildCustomerInvoiceReminderEmail({ invoice }) {
     };
 }
 
-export async function createCustomerInvoiceReminder({ params, body, set }) {
+export async function createCustomerInvoiceReminder({ params, body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const invoice = await getCustomerInvoiceById({ id: params.id });
     if (!invoice) {
         set.status = 404;
@@ -213,7 +266,12 @@ export async function createCustomerInvoiceReminder({ params, body, set }) {
     return { message: "Reminder sent" };
 }
 
-export async function addCustomerInvoice({ body, set }) {
+export async function addCustomerInvoice({ body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const customer = await getCustomerById({ id: body.customer_id });
     if (!customer) {
         set.status = 400;
@@ -271,7 +329,12 @@ export async function addCustomerInvoice({ body, set }) {
     };
 }
 
-export async function updateCustomerInvoice({ body, set }) {
+export async function updateCustomerInvoice({ body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingInvoice = await getCustomerInvoiceById({ id: body.id });
     if (!existingInvoice) {
         set.status = 404;
@@ -302,7 +365,12 @@ export async function updateCustomerInvoice({ body, set }) {
     return { message: "Customer invoice updated", invoice };
 }
 
-export async function deleteCustomerInvoice({ params, set }) {
+export async function deleteCustomerInvoice({ params, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingInvoice = await getCustomerInvoiceById({ id: params.id });
     if (!existingInvoice) {
         set.status = 404;
@@ -313,7 +381,12 @@ export async function deleteCustomerInvoice({ params, set }) {
     set.status = 204;
 }
 
-export async function addCustomerInvoiceServiceUsage({ params, set }) {
+export async function addCustomerInvoiceServiceUsage({ params, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingInvoice = await getCustomerInvoiceById({ id: params.id });
     if (!existingInvoice) {
         set.status = 404;

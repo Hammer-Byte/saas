@@ -1,6 +1,9 @@
 import { getCustomerInvoiceById } from "../db/customer_invoices.js";
 import { clearTaskInvoiceLinkByInvoiceItemId } from "../db/tasks.js";
-import { updateCustomerInvoiceTotal } from "./customer_invoices.js";
+import {
+    requireInvoiceManager,
+    updateCustomerInvoiceTotal,
+} from "./customer_invoices.js";
 import {
     createInvoiceItem,
     deleteInvoiceItemById,
@@ -8,7 +11,12 @@ import {
     updateInvoiceItemById,
 } from "../db/invoice_items.js";
 
-export async function addInvoiceItem({ body, set }) {
+export async function addInvoiceItem({ body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const invoice = await getCustomerInvoiceById({ id: body.customer_invoice_id });
     if (!invoice) {
         set.status = 404;
@@ -30,7 +38,12 @@ export async function addInvoiceItem({ body, set }) {
     return { message: "Invoice item created", item, invoice: updatedInvoice };
 }
 
-export async function updateInvoiceItem({ params, body, set }) {
+export async function updateInvoiceItem({ params, body, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingItem = await getInvoiceItemById({ id: params.id });
     if (!existingItem) {
         set.status = 404;
@@ -52,7 +65,12 @@ export async function updateInvoiceItem({ params, body, set }) {
     return { message: "Invoice item updated", item, invoice: updatedInvoice };
 }
 
-export async function deleteInvoiceItem({ params, set }) {
+export async function deleteInvoiceItem({ params, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
     const existingItem = await getInvoiceItemById({ id: params.id });
     if (!existingItem) {
         set.status = 404;

@@ -37,7 +37,7 @@ import {
     resolveTaskStateTransition,
 } from "../libs/task_workflow.js";
 import { createTaskComment } from "../db/task_comments.js";
-import { updateCustomerInvoiceTotal } from "./customer_invoices.js";
+import { canManageInvoices, updateCustomerInvoiceTotal } from "./customer_invoices.js";
 import { getCurrentUser } from "./authentication.js";
 import { resolveAssigneeHourlyRate } from "./users.js";
 
@@ -1100,9 +1100,9 @@ export async function moveTaskToInvoice({ params, body, cookie, set }) {
         set.status = 401;
         return { error: "Unauthorized" };
     }
-    if (!isTaskAdminUser(currentUser)) {
+    if (!canManageInvoices(currentUser)) {
         set.status = 403;
-        return { error: "Only admins can add a task to an invoice" };
+        return { error: "You do not have permission to manage invoices" };
     }
 
     const existingTask = await getTaskById({ id: params.id });
