@@ -55,7 +55,12 @@ import {
     getInvoicePaymentsByCreatedOnRange,
     getInvoicePaymentsByCustomerInvoiceId,
 } from "../db/invoice_payments.js";
-import { getAllUsers, getUserByEmail, getUserById } from "../db/users.js";
+import {
+    getAllUsers,
+    getLoginActiveUsers,
+    getUserByEmail,
+    getUserById,
+} from "../db/users.js";
 import { getUserRolesByUserId } from "../db/user_roles.js";
 import { getUserProjectHourlyRatesByUserId } from "../db/user_project_hourly_rates.js";
 import {
@@ -1942,7 +1947,7 @@ export const uiRoutes = new Elysia()
                     to: rangeTo,
                     userId: session?.id,
                     tenderCategories: await getAllGemTenderCategories(),
-                    users: await getAllUsers(),
+                    users: await getLoginActiveUsers(),
                     vendors: await getAllGemVendors(),
                     tenders,
                     GEM_TENDER_STAGE_LABELS,
@@ -2024,11 +2029,23 @@ export const uiRoutes = new Elysia()
                         await getAllGemVendors(),
                     );
 
+                    let assigneeUsers = await getLoginActiveUsers();
+                    const assigneeId = Number(tender.assignee_user_id);
+                    if (
+                        assigneeId >= 1 &&
+                        !assigneeUsers.some((user) => Number(user.id) === assigneeId)
+                    ) {
+                        const currentAssignee = await getUserById({ id: assigneeId });
+                        if (currentAssignee) {
+                            assigneeUsers = [...assigneeUsers, currentAssignee];
+                        }
+                    }
+
                     return render("gem-tender", appPage(session, {
                         title: `Tender ${tender.tender_id} — HammerByte`,
                         tender,
                         userId: session?.id,
-                        users: await getAllUsers(),
+                        users: assigneeUsers,
                         tenderCategories: await getAllGemTenderCategories(),
                         activities: await getAllGemTenderActivitiesByTenderId({
                             gem_tender_id: tender.id,

@@ -224,6 +224,39 @@ export async function getAllUsers() {
         });
 }
 
+/** Users with Allow login enabled — for assignee / picker dropdowns. */
+export async function getLoginActiveUsers() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                id,
+                full_name,
+                email,
+                personal_email,
+                phone,
+                login_method,
+                login_email,
+                hourly_rate,
+                login_active,
+                last_login,
+                super_admin,
+                created_on,
+                updated_at
+            FROM USERS
+            WHERE login_active = TRUE
+            ORDER BY
+                hourly_rate DESC,
+                last_login DESC,
+                id ASC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getLoginActiveUsers: ${error}`);
+            return [];
+        });
+}
+
 export async function getAllSuperAdminUsers() {
     return await executeSQLQuery(
         (sql) => sql`
