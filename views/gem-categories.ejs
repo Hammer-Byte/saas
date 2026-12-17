@@ -8,7 +8,7 @@
     const requestedTab = String(typeof initialTab !== "undefined" ? initialTab : "").toLowerCase();
     const allowedTabs = [];
     if (access.categories) allowedTabs.push("categories");
-    if (access.inScope) allowedTabs.push("in-scope");
+    if (access.vendors) allowedTabs.push("vendors");
     allowedTabs.push("history");
     const firstTab = allowedTabs.includes(requestedTab) ? requestedTab : (allowedTabs[0] || null);
     const paneClass = function (key, allowed) {
@@ -29,7 +29,7 @@
                 { label: 'Scanner' },
             ],
             heading: 'Scanner',
-            subtitle: 'Daily Advance Search by Bid End Date From/To (default today + 10 days IST). Manage categories, in-scope phrases, and scan history here.',
+            subtitle: 'Daily Advance Search by Bid End Date From/To (default today + 10 days IST). Manage categories, vendors, and scan history here.',
             actions: access.canStartScan
                 ? '<button type="button" class="btn btn-success" id="gem-scanner-scan-btn">Scan</button>'
                 : '',
@@ -60,19 +60,19 @@
                 </button>
             </li>
             <% } %>
-            <% if (access.inScope) { %>
+            <% if (access.vendors) { %>
             <li class="nav-item" role="presentation">
                 <button
-                    class="<%= tabClass('in-scope') %>"
-                    id="gem-in-scope-tab"
+                    class="<%= tabClass('vendors') %>"
+                    id="gem-vendors-tab"
                     data-bs-toggle="tab"
-                    data-bs-target="#gem-in-scope-pane"
+                    data-bs-target="#gem-vendors-pane"
                     type="button"
                     role="tab"
-                    aria-controls="gem-in-scope-pane"
-                    aria-selected="<%= firstTab === 'in-scope' %>"
+                    aria-controls="gem-vendors-pane"
+                    aria-selected="<%= firstTab === 'vendors' %>"
                 >
-                    In scope phrases
+                    Vendors
                 </button>
             </li>
             <% } %>
@@ -146,54 +146,12 @@
                 </div>
             </div>
 
-            <%# In scope phrases %>
-            <div class="<%= paneClass('in-scope', access.inScope) %>" id="gem-in-scope-pane" role="tabpanel" aria-labelledby="gem-in-scope-tab" tabindex="0">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body p-4">
-                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                            <div>
-                                <h2 class="h5 mb-1">In scope phrases</h2>
-                                <p class="text-secondary small mb-0">
-                                    Global unique phrases. Link them to one or more categories on each category’s detail page.
-                                    During a scan, only phrases linked to <strong>active</strong> categories are matched against
-                                    combined bid + scope-of-work text (whole phrase, case-insensitive). The category with the most
-                                    hits wins (ties: longer phrases, then older category). Existing tenders are not affected.
-                                </p>
-                            </div>
-                            <button type="button" class="btn btn-outline-primary" id="gem-phrase-add-btn">
-                                + Add phrase
-                            </button>
-                        </div>
-                        <div id="gem-phrases-warning" class="alert alert-warning d-none" role="alert">
-                            No in scope phrases are saved, so every newly added tender will be marked out of scope.
-                            Add at least one phrase before scanning.
-                        </div>
-                        <div id="gem-phrases-empty" class="text-secondary d-none">
-                            No phrases yet. Add one, for example "Website Development".
-                        </div>
-                        <div id="gem-phrases-table-wrap">
-                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                <div class="input-group" style="max-width: 360px;">
-                                    <input
-                                        type="search"
-                                        class="form-control"
-                                        id="gem-phrases-search"
-                                        placeholder="Search phrases"
-                                        aria-label="Search phrases"
-                                        autocomplete="off"
-                                    />
-                                    <button type="button" class="btn btn-outline-secondary" id="gem-phrases-search-clear" aria-label="Clear search">Clear</button>
-                                </div>
-                                <span class="text-secondary small" id="gem-phrases-count"></span>
-                            </div>
-                            <div id="gem-phrases-no-match" class="text-secondary d-none">No phrases match your search.</div>
-                            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-2" id="gem-phrases-grid"></div>
-                            <div class="text-center mt-3 d-none" id="gem-phrases-more-wrap">
-                                <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-phrases-more-btn">Show more</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <%# Vendors %>
+            <div class="<%= paneClass('vendors', access.vendors) %>" id="gem-vendors-pane" role="tabpanel" aria-labelledby="gem-vendors-tab" tabindex="0">
+                <%- include('common/gem-vendors-panel', {
+                    vendors: typeof scannerVendors !== "undefined" ? scannerVendors : [],
+                    tenderCategories: tenderCategories || [],
+                }) %>
             </div>
 
             <%# History %>
@@ -205,13 +163,12 @@
                         A summary is emailed to whoever started the scan when it finishes.
                     </p>
                     <div class="alert alert-light border small mt-3 mb-0">
-                        <strong>How category matching works</strong>
+                        <strong>How scanning analysis works</strong>
                         <ol class="mb-0 ps-3">
-                            <li>Bid document and scope-of-work / specification PDFs are converted to text (pdftotext, OCR if needed) and combined.</li>
-                            <li>Each <em>active</em> category’s linked in-scope phrases are matched as whole phrases in that combined text.</li>
-                            <li>If a category has quantity applicable, it only competes when the tender quantity is within its min–max.</li>
-                            <li>The category with the highest phrase hit count is assigned to the tender; ties prefer longer matched phrases, then the older category.</li>
-                            <li>If no category scores at least one hit, the new tender is marked out of scope.</li>
+                            <li>Bid document and scope-of-work / specification PDFs are converted to text and combined.</li>
+                            <li>Each <em>active</em> category’s linked phrases are matched as whole phrases in that text. Quantity-gated categories only compete when quantity is in range.</li>
+                            <li>The category with the highest phrase hit count is assigned; ties prefer longer matched phrases, then the older category. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
+                            <li>When a category wins, vendors mapped to that category are considered: one vendor is assigned immediately; multiple vendors compete on their product phrases (highest wins). No product-phrase hits among many vendors leaves the tender without a vendor.</li>
                         </ol>
                     </div>
                 </div>
@@ -221,36 +178,6 @@
         </div>
     </div>
 </main>
-
-<div class="modal fade" id="gem-phrase-modal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form class="modal-content" id="gem-phrase-form" novalidate>
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="gem-phrase-modal-title">Add phrase</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div id="gem-phrase-form-alert" class="alert alert-danger d-none" role="alert"></div>
-                <input type="hidden" id="gem-phrase-id" value="" />
-                <div class="mb-0">
-                    <label for="gem-phrase-input" class="form-label">Phrase</label>
-                    <input
-                        type="text"
-                        class="form-control"
-                        id="gem-phrase-input"
-                        maxlength="255"
-                        placeholder="e.g. Operating Table (V2)"
-                        required
-                    />
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary" id="gem-phrase-submit-btn">Save</button>
-            </div>
-        </form>
-    </div>
-</div>
 
 <div class="modal fade" id="gem-scan-date-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -313,8 +240,8 @@
 <script>
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
-        inScopePhrases: inScopePhrases || [],
-        vendors: vendors || [],
+        inScopePhrases: [],
+        vendors: [],
         kindLabels: typeof GEM_TENDER_CATEGORY_KIND_LABELS !== "undefined" ? GEM_TENDER_CATEGORY_KIND_LABELS || {} : {},
         initialTab: firstTab,
         canStartScan: !!access.canStartScan,
@@ -335,5 +262,8 @@
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>
+<% if (access.vendors) { %>
+<script src="/public/gem-vendors.js" defer></script>
+<% } %>
 <script src="/public/gem-tender-scan-history.js" defer></script>
 <%- include('common/footer') %>

@@ -10,6 +10,11 @@ import {
     replaceGemCategoryVendors,
     updateGemVendorById,
 } from "../db/gem_vendors.js";
+import {
+    createVendorProductPhrase,
+    deleteVendorProductPhrase,
+    getProductPhrasesForVendor,
+} from "../db/gem_vendor_product_phrases.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
@@ -408,4 +413,93 @@ export async function setVendorCategories({ params, body, cookie, set }) {
     ]);
     set.status = 200;
     return { message: "Vendor categories updated", vendor };
+}
+
+export async function listGemVendorProductPhrases({ params, cookie, set }) {
+    if (!(await requireVendorCatalog({ cookie, set }))) return scannerAuthError(set);
+
+    const vendorId = Number(params.id || 0);
+    if (!(vendorId >= 1)) {
+        set.status = 400;
+        return { error: "Invalid vendor" };
+    }
+    const vendor = await getGemVendorById({ id: vendorId });
+    if (!vendor) {
+        set.status = 404;
+        return { error: "Vendor not found" };
+    }
+
+    set.status = 200;
+    return {
+        phrases: await getProductPhrasesForVendor({ vendor_id: vendorId }),
+    };
+}
+
+export async function addGemVendorProductPhrase({ params, body, cookie, set }) {
+    if (!(await requireVendorCatalog({ cookie, set }))) return scannerAuthError(set);
+
+    const vendorId = Number(params.id || 0);
+    const phrase = asName(body?.phrase);
+    if (!(vendorId >= 1)) {
+        set.status = 400;
+        return { error: "Invalid vendor" };
+    }
+    if (!phrase) {
+        set.status = 400;
+        return { error: "Phrase is required" };
+    }
+
+    const vendor = await getGemVendorById({ id: vendorId });
+    if (!vendor) {
+        set.status = 404;
+        return { error: "Vendor not found" };
+    }
+
+    const phraseId = await createVendorProductPhrase({
+        vendor_id: vendorId,
+        phrase,
+    });
+    if (!phraseId) {
+        set.status = 409;
+        return { error: "Could not add phrase (duplicate or invalid)" };
+    }
+
+    set.status = 201;
+    return {
+        message: "Product phrase added",
+        phrase: { id: phraseId, vendor_id: vendorId, phrase },
+        phrases: await getProductPhrasesForVendor({ vendor_id: vendorId }),
+    };
+}
+
+export async function removeGemVendorProductPhrase({ params, cookie, set }) {
+    if (!(await requireVendorCatalog({ cookie, set }))) return scannerAuthError(set);
+
+    const vendorId = Number(params.id || 0);
+    const phraseId = Number(params.phraseId || 0);
+    if (!(vendorId >= 1) || !(phraseId >= 1)) {
+        set.status = 400;
+        return { error: "Invalid vendor or phrase" };
+    }
+
+    const vendor = await getGemVendorById({ id: vendorId });
+    if (!vendor) {
+        set.status = 404;
+        return { error: "Vendor not found" };
+    }
+
+    const removed = await deleteVendorProductPhrase({
+        id: phraseId,
+        vendor_id: vendorId,
+    });
+    if (!removed) {
+        set.status = 404;
+        return { error: "Phrase not found" };
+    }
+
+    set.status = 200;
+    return {
+        message: "Product phrase removed",
+        phrases: await getProductPhrasesForVendor({ vendor_id: vendorId }),
+    };
 }

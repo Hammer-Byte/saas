@@ -132,6 +132,82 @@ export function pickWinningCategoryByPhrases({
     };
 }
 
+/**
+ * Score vendors by whole-word product-phrase hits against combined bid+SOW text.
+ * Winner = highest hit count; ties → larger sum of matched phrase lengths; then lowest id.
+ *
+ * @returns {{ vendorId: number, matchedPhrases: string[], hitCount: number } | null}
+ */
+export function pickWinningVendorByPhrases({ pdfText, vendors = [] }) {
+    const haystack = normalizePhraseText(pdfText);
+    if (!haystack) return null;
+    const padded = ` ${haystack} `;
+
+    let best = null;
+    for (const vendor of vendors || []) {
+        const vendorId = Number(vendor.id);
+        if (!(vendorId >= 1)) continue;
+
+        const prepared = prepareInScopePhrases(vendor.phrases || []);
+        if (!prepared.length) continue;
+
+        const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
+        if (!matched.length) continue;
+
+        const hitCount = matched.length;
+        const lengthScore = matched.reduce((sum, item) => sum + item.needle.length, 0);
+        const candidate = {
+            vendorId,
+            matchedPhrases: matched.map((item) => item.phrase),
+            hitCount,
+            lengthScore,
+        };
+
+        if (
+            !best ||
+            candidate.hitCount > best.hitCount ||
+            (candidate.hitCount === best.hitCount &&
+                candidate.lengthScore > best.lengthScore) ||
+            (candidate.hitCount === best.hitCount &&
+                candidate.lengthScore === best.lengthScore &&
+                candidate.vendorId < best.vendorId)
+        ) {
+            best = candidate;
+        }
+    }
+
+    if (!best) return null;
+    return {
+        vendorId: best.vendorId,
+        matchedPhrases: best.matchedPhrases,
+        hitCount: best.hitCount,
+    };
+}
+
+/**
+ * Resolve which vendor to tag for a winning category.
+ * - 0 vendors → none
+ * - 1 vendor → that vendor (no phrase compare)
+ * - 2+ → highest product-phrase score; none if no phrases match
+ */
+export function resolveVendorForCategory({
+    pdfText,
+    vendors = [],
+}) {
+    const list = Array.isArray(vendors) ? vendors.filter((v) => Number(v?.id) >= 1) : [];
+    if (!list.length) {
+        return { vendorId: null, matchedPhrases: [] };
+    }
+    if (list.length === 1) {
+        return { vendorId: Number(list[0].id), matchedPhrases: [] };
+    }
+    const win = pickWinningVendorByPhrases({ pdfText, vendors: list });
+    if (!win) {
+        return { vendorId: null, matchedPhrases: [] };
+    }
+    return { vendorId: win.vendorId, matchedPhrases: win.matchedPhrases };
+}
+
 export const NO_IN_SCOPE_PHRASE_REASON = "No in scope phrase was found in the tender document";
 
 /**

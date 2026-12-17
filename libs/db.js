@@ -704,6 +704,7 @@ export async function generateDBTables() {
             out_of_scope BOOLEAN NOT NULL DEFAULT FALSE,
             in_scope_phrase VARCHAR(255) NULL,
             in_scope_phrases_json TEXT NULL,
+            vendor_match_phrases_json TEXT NULL,
             extracted_text MEDIUMTEXT NULL,
             location VARCHAR(512) NULL,
             priority VARCHAR(16) NOT NULL DEFAULT 'p3',
@@ -864,6 +865,18 @@ export async function generateDBTables() {
             CONSTRAINT fk_gem_vendor_categories_category
                 FOREIGN KEY (tender_category_id)
                 REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_VENDOR_PRODUCT_PHRASES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            vendor_id INT NOT NULL,
+            phrase VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_gem_vendor_product_phrase (vendor_id, phrase),
+            CONSTRAINT fk_gem_vendor_product_phrases_vendor
+                FOREIGN KEY (vendor_id)
+                REFERENCES GEM_VENDORS(id)
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
@@ -1692,6 +1705,19 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_VENDOR_PRODUCT_PHRASES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            vendor_id INT NOT NULL,
+            phrase VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_gem_vendor_product_phrase (vendor_id, phrase),
+            CONSTRAINT fk_gem_vendor_product_phrases_vendor
+                FOREIGN KEY (vendor_id)
+                REFERENCES GEM_VENDORS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `ALTER TABLE GEM_TENDERS ADD COLUMN vendor_match_phrases_json TEXT NULL`,
     ]) {
         try {
             await dbConnection.unsafe(statement);

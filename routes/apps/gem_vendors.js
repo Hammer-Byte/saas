@@ -1,9 +1,12 @@
 import { t } from "elysia";
 import {
     addGemVendor,
+    addGemVendorProductPhrase,
     deleteGemVendor,
     getGemVendor,
+    listGemVendorProductPhrases,
     listGemVendors,
+    removeGemVendorProductPhrase,
     setCategoryVendors,
     setVendorCategories,
     updateGemVendor,
@@ -51,6 +54,37 @@ export default function (app) {
             detail: {
                 tags: ["GEM Vendors"],
                 summary: "Get a GEM vendor",
+            },
+        })
+        .get("/:id/product-phrases", listGemVendorProductPhrases, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+            }),
+            detail: {
+                tags: ["GEM Vendors"],
+                summary: "List product phrases for a GEM vendor",
+            },
+        })
+        .post("/:id/product-phrases", addGemVendorProductPhrase, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+            }),
+            body: t.Object({
+                phrase: t.String({ minLength: 1, maxLength: 255 }),
+            }),
+            detail: {
+                tags: ["GEM Vendors"],
+                summary: "Add a product phrase to a GEM vendor",
+            },
+        })
+        .delete("/:id/product-phrases/:phraseId", removeGemVendorProductPhrase, {
+            params: t.Object({
+                id: t.Numeric({ minimum: 1 }),
+                phraseId: t.Numeric({ minimum: 1 }),
+            }),
+            detail: {
+                tags: ["GEM Vendors"],
+                summary: "Remove a product phrase from a GEM vendor",
             },
         })
         .post("/", addGemVendor, {

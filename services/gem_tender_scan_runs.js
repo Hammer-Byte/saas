@@ -20,6 +20,8 @@ const EMPTY_DETAILS = {
     ra: [],
     in_scope: [],
     out_of_scope: [],
+    category_counts: {},
+    vendors_assigned: 0,
 };
 
 function parseItemDetails(item) {

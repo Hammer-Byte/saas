@@ -971,11 +971,21 @@
     }
 
     reloadTendersFromServer = async function reloadTendersFromServerImpl() {
-        const from = appliedFilters.from || pageFrom;
-        const to = appliedFilters.to || pageTo;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
-            window.alert("Select valid Ends from and Ends to dates.");
-            return false;
+        // Prefer live date inputs, then applied filters, then page defaults.
+        const from =
+            normalizeDateInput(fromInput?.value || "", "") ||
+            appliedFilters.from ||
+            pageFrom;
+        const to =
+            normalizeDateInput(toInput?.value || "", "") ||
+            appliedFilters.to ||
+            pageTo;
+        if (!searchMode) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+                window.alert("Select valid Ends from and Ends to dates.");
+                return false;
+            }
+            appliedFilters = { ...appliedFilters, from, to };
         }
 
         if (listFetchAbort) {
@@ -1001,9 +1011,11 @@
                 url.searchParams.set("from", from);
                 url.searchParams.set("to", to);
             }
+            url.searchParams.set("_", String(Date.now()));
             const response = await fetch(url.toString(), {
                 method: "GET",
                 credentials: "same-origin",
+                cache: "no-store",
                 signal: controller.signal,
             });
             const data = await response.json().catch(() => ({}));
@@ -2178,6 +2190,7 @@
         });
     }
     refreshBtn?.addEventListener("click", () => {
+        if (listLoading) return;
         void reloadTendersFromServer();
     });
 

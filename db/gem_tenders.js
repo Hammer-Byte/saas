@@ -30,6 +30,7 @@ export async function createGemTender({
     document_media_id = null,
     in_scope_phrase = null,
     in_scope_phrases_json = null,
+    vendor_match_phrases_json = null,
     extracted_text = null,
     location = null,
     start_date_time = null,
@@ -68,6 +69,12 @@ export async function createGemTender({
             : typeof in_scope_phrases_json === "string"
               ? in_scope_phrases_json
               : JSON.stringify(in_scope_phrases_json);
+    const vendorPhrasesJson =
+        vendor_match_phrases_json == null
+            ? null
+            : typeof vendor_match_phrases_json === "string"
+              ? vendor_match_phrases_json
+              : JSON.stringify(vendor_match_phrases_json);
     const extractedText =
         extracted_text == null || !String(extracted_text).trim()
             ? null
@@ -91,6 +98,7 @@ export async function createGemTender({
                     document_media_id: documentMediaId,
                     in_scope_phrase: inScopePhrase,
                     in_scope_phrases_json: phrasesJson,
+                    vendor_match_phrases_json: vendorPhrasesJson,
                     extracted_text: extractedText,
                     location: locationValue,
                     start_date_time: toDbDateTime(start_date_time),
@@ -119,6 +127,7 @@ export async function createGemTender({
                 "document_media_id",
                 "in_scope_phrase",
                 "in_scope_phrases_json",
+                "vendor_match_phrases_json",
                 "extracted_text",
                 "location",
                 "start_date_time",

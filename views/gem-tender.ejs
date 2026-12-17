@@ -662,7 +662,7 @@
                     aria-selected="false"
                 >
                     <span class="gem-tender-inline-icon" data-icon="file" aria-hidden="true"></span>
-                    Document text
+                    Scanning Analysis
                 </button>
             </li>
         </ul>
@@ -939,10 +939,55 @@
                         matchedScopePhrases = [String(tender.in_scope_phrase)];
                         phrasesChecked = true;
                     }
+                    let matchedVendorPhrases = [];
+                    let vendorPhrasesChecked = false;
+                    try {
+                        if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
+                            const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
+                            if (Array.isArray(parsedVendor)) {
+                                matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
+                                vendorPhrasesChecked = true;
+                            }
+                        }
+                    } catch (e) {
+                        matchedVendorPhrases = [];
+                    }
                     const extractedText = String(tender.extracted_text || "").trim();
+                    const analysisCategoryName = tender.tender_category_name || null;
+                    const analysisCategoryKind = tender.tender_category_kind === "service"
+                        ? "Service"
+                        : tender.tender_category_kind === "product"
+                          ? "Product"
+                          : null;
+                    const analysisVendorNames = (tenderVendors || [])
+                        .map(function (row) { return row.vendor_name || ""; })
+                        .filter(Boolean);
                 %>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <h2 class="h6 mb-2">Assigned category</h2>
+                        <% if (!analysisCategoryName) { %>
+                            <p class="text-secondary mb-0">None (uncategorized).</p>
+                        <% } else { %>
+                            <p class="mb-0">
+                                <strong><%= analysisCategoryName %></strong>
+                                <% if (analysisCategoryKind) { %>
+                                    <span class="text-secondary">· <%= analysisCategoryKind %></span>
+                                <% } %>
+                            </p>
+                        <% } %>
+                    </div>
+                    <div class="col-md-6">
+                        <h2 class="h6 mb-2">Assigned vendor</h2>
+                        <% if (!analysisVendorNames.length) { %>
+                            <p class="text-secondary mb-0">None.</p>
+                        <% } else { %>
+                            <p class="mb-0"><strong><%= analysisVendorNames.join(", ") %></strong></p>
+                        <% } %>
+                    </div>
+                </div>
                 <div class="mb-4">
-                    <h2 class="h6 mb-2">Matched in-scope phrases</h2>
+                    <h2 class="h6 mb-2">Matched category phrases</h2>
                     <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
                         <p class="text-secondary mb-0">Phrase check was not run for this tender (or no result was stored).</p>
                     <% } else if (!matchedScopePhrases.length) { %>
@@ -951,6 +996,24 @@
                         <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
                             <% matchedScopePhrases.forEach(function (phrase) { %>
                                 <li><span class="badge text-bg-info text-dark"><%= phrase %></span></li>
+                            <% }) %>
+                        </ul>
+                    <% } %>
+                </div>
+                <div class="mb-4">
+                    <h2 class="h6 mb-2">Matched vendor product phrases</h2>
+                    <% if (!vendorPhrasesChecked && !analysisVendorNames.length) { %>
+                        <p class="text-secondary mb-0">No vendor product-phrase match was stored.</p>
+                    <% } else if (!matchedVendorPhrases.length) { %>
+                        <p class="text-secondary mb-0">
+                            <%= analysisVendorNames.length
+                                ? "Assigned without product-phrase hits (single mapped vendor, or no phrases stored)."
+                                : "None matched." %>
+                        </p>
+                    <% } else { %>
+                        <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
+                            <% matchedVendorPhrases.forEach(function (phrase) { %>
+                                <li><span class="badge text-bg-secondary"><%= phrase %></span></li>
                             <% }) %>
                         </ul>
                     <% } %>

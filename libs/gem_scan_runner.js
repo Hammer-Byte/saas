@@ -1,6 +1,7 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
 import { getActiveGemTenderCategoriesWithPhrases } from "../db/gem_tender_categories.js";
+import { getActiveVendorsWithProductPhrasesByCategoryIds } from "../db/gem_vendor_product_phrases.js";
 import {
     getGemTenderScanRunById,
     getUnfinishedGemTenderScanRunIds,
@@ -89,12 +90,58 @@ function runSummary(totals) {
     ];
     if (totals.inScope) parts.push(`${totals.inScope} in scope`);
     if (totals.outOfScope) parts.push(`${totals.outOfScope} marked out of scope`);
+    if (totals.vendorsAssigned) parts.push(`${totals.vendorsAssigned} vendor-tagged`);
     if (totals.skippedRa) parts.push(`${totals.skippedRa} RA skipped`);
     if (totals.failedTenders) parts.push(`${totals.failedTenders} tender(s) failed`);
     if (totals.failedItems) {
         parts.push(`${totals.failedItems} of ${totals.items} search(es) failed`);
     }
     return parts.join(", ");
+}
+
+function mergeCategoryCounts(into, from) {
+    for (const [name, count] of Object.entries(from || {})) {
+        into[name] = (into[name] || 0) + Number(count || 0);
+    }
+}
+
+function scanItemDetailsPayload(result) {
+    return {
+        ...result.tenders,
+        category_counts: result.category_counts || {},
+        vendors_assigned: result.vendors_assigned || 0,
+    };
+}
+
+async function loadScanPhraseCatalogs(scanUserId, runId) {
+    if (!scanUserId) {
+        return { categoryPhraseCatalog: null, vendorsByCategory: null };
+    }
+    const catalog = await getActiveGemTenderCategoriesWithPhrases();
+    if (catalog === null) {
+        const message = "Could not load category in-scope phrases, nothing was scanned";
+        logger.error(`gem scan ${runId || "adhoc"} failed: ${message}`);
+        return { error: message };
+    }
+    const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
+    if (phraseCount) {
+        logger.info(
+            `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`,
+        );
+    } else {
+        logger.info(
+            "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
+        );
+    }
+    const categoryIds = catalog.map((row) => Number(row.id)).filter((id) => id >= 1);
+    const vendorsByCategory =
+        await getActiveVendorsWithProductPhrasesByCategoryIds(categoryIds);
+    let vendorCount = 0;
+    for (const list of vendorsByCategory.values()) vendorCount += list.length;
+    if (vendorCount) {
+        logger.info(`gem scan: ${vendorCount} active vendor link(s) across categories`);
+    }
+    return { categoryPhraseCatalog: catalog, vendorsByCategory };
 }
 
 async function runGemScan({ runId, keywords, createdBy = null }) {
@@ -119,46 +166,29 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         return;
     }
 
-    // Active categories + linked phrases are loaded once per run; tenders matching none are marked
-    // out of scope on behalf of whoever started the scan.
+    // Active categories + linked phrases + vendors are loaded once per run.
     let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
     if (!scanUserId && trackRun) {
         const run = await getGemTenderScanRunById({ id: runId });
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
-    let categoryPhraseCatalog = null;
-    if (scanUserId) {
-        const catalog = await getActiveGemTenderCategoriesWithPhrases();
-        if (catalog === null) {
-            // Never guess: an unreadable list would mark every new tender out of scope.
-            const message = "Could not load category in-scope phrases, nothing was scanned";
-            logger.error(`gem scan ${runId || "adhoc"} failed: ${message}`);
-            if (trackRun) {
-                await updateGemTenderScanRunById({
-                    id: runId,
-                    status: GEM_TENDER_SCAN_STATUSES.FAILED,
-                    tender_count: 0,
-                    error_message: message,
-                    finished_on: getIstDateTime(),
-                });
-                stopRequests.delete(runId);
-                await notifyGemScanFinished({ runId });
-                return;
-            }
-            throw new Error(message);
+    const catalogs = await loadScanPhraseCatalogs(scanUserId, runId);
+    if (catalogs.error) {
+        if (trackRun) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                tender_count: 0,
+                error_message: catalogs.error,
+                finished_on: getIstDateTime(),
+            });
+            stopRequests.delete(runId);
+            await notifyGemScanFinished({ runId });
+            return;
         }
-        categoryPhraseCatalog = catalog;
-        const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
-        if (phraseCount) {
-            logger.info(
-                `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`,
-            );
-        } else {
-            logger.info(
-                "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
-            );
-        }
+        throw new Error(catalogs.error);
     }
+    const { categoryPhraseCatalog, vendorsByCategory } = catalogs;
 
     if (trackRun) {
         await updateGemTenderScanRunById({
@@ -176,6 +206,8 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         failedTenders: 0,
         inScope: 0,
         outOfScope: 0,
+        vendorsAssigned: 0,
+        categoryCounts: {},
         failedItems: 0,
     };
     let stopped = false;
@@ -211,6 +243,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                 result = await searchTendersByKeyword(driver, {
                     ...entry,
                     categoryPhraseCatalog,
+                    vendorsByCategory,
                     scanUserId,
                     shouldStop: stopRequested,
                 });
@@ -226,6 +259,8 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             totals.failedTenders += result.failed;
             totals.inScope += result.in_scope || 0;
             totals.outOfScope += result.out_of_scope || 0;
+            totals.vendorsAssigned += result.vendors_assigned || 0;
+            mergeCategoryCounts(totals.categoryCounts, result.category_counts);
             searchesDone += 1;
             if (result.stopped) stopped = true;
             if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
@@ -250,7 +285,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                     in_scope_count: result.in_scope || 0,
                     out_of_scope_count: result.out_of_scope || 0,
                     error_message: result.error,
-                    details: JSON.stringify(result.tenders),
+                    details: JSON.stringify(scanItemDetailsPayload(result)),
                     finished_on: getIstDateTime(),
                 });
             }
@@ -351,33 +386,22 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
 
-    let categoryPhraseCatalog = null;
-    if (scanUserId) {
-        const catalog = await getActiveGemTenderCategoriesWithPhrases();
-        if (catalog === null) {
-            const message = "Could not load category in-scope phrases, nothing was scanned";
-            logger.error(`gem scan ${runId} failed: ${message}`);
-            if (trackRun) {
-                await updateGemTenderScanRunById({
-                    id: runId,
-                    status: GEM_TENDER_SCAN_STATUSES.FAILED,
-                    tender_count: 0,
-                    error_message: message,
-                    finished_on: getIstDateTime(),
-                });
-                stopRequests.delete(runId);
-                await notifyGemScanFinished({ runId });
-            }
-            return;
+    const catalogs = await loadScanPhraseCatalogs(scanUserId, runId);
+    if (catalogs.error) {
+        if (trackRun) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                tender_count: 0,
+                error_message: catalogs.error,
+                finished_on: getIstDateTime(),
+            });
+            stopRequests.delete(runId);
+            await notifyGemScanFinished({ runId });
         }
-        categoryPhraseCatalog = catalog;
-        const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
-        logger.info(
-            phraseCount
-                ? `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`
-                : "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
-        );
+        return;
     }
+    const { categoryPhraseCatalog, vendorsByCategory } = catalogs;
 
     if (trackRun) {
         await updateGemTenderScanRunById({
@@ -395,6 +419,8 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
         failedTenders: 0,
         inScope: 0,
         outOfScope: 0,
+        vendorsAssigned: 0,
+        categoryCounts: {},
         failedItems: 0,
     };
 
@@ -419,6 +445,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
                 start,
                 end,
                 categoryPhraseCatalog,
+                vendorsByCategory,
                 scanUserId,
                 shouldStop: stopRequested,
             });
@@ -438,6 +465,8 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
         totals.failedTenders += result.failed;
         totals.inScope += result.in_scope || 0;
         totals.outOfScope += result.out_of_scope || 0;
+        totals.vendorsAssigned += result.vendors_assigned || 0;
+        mergeCategoryCounts(totals.categoryCounts, result.category_counts);
         if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
             totals.failedItems += 1;
         }
@@ -460,7 +489,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
                 in_scope_count: result.in_scope || 0,
                 out_of_scope_count: result.out_of_scope || 0,
                 error_message: result.error,
-                details: JSON.stringify(result.tenders),
+                details: JSON.stringify(scanItemDetailsPayload(result)),
                 finished_on: getIstDateTime(),
             });
         }

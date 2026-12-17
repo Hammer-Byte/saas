@@ -7,6 +7,8 @@
     const categoryNames = vendor.category_names || [];
     const tabParam = String(typeof activeTab !== "undefined" ? activeTab : "details").toLowerCase();
     const documentsTabActive = tabParam === "documents";
+    const phrasesTabActive = tabParam === "phrases";
+    const detailsTabActive = !documentsTabActive && !phrasesTabActive;
 %>
 
 <%- include('common/app-navbar') %>
@@ -21,11 +23,12 @@
             breadcrumbs: [
                 { href: '/app', label: 'App' },
                 { href: '/app/gem-tenders', label: 'GEM Tenders' },
-                { href: '/app/gem-vendors', label: 'Vendors' },
+                { href: '/app/gem-categories', label: 'Scanner' },
+                { href: '/app/gem-categories?tab=vendors', label: 'Vendors' },
                 { label: vendor.name || 'Vendor' },
             ],
             heading: vendor.name || 'Vendor',
-            subtitle: 'Manage vendor details and documents.',
+            subtitle: 'Manage vendor details, product phrases, and documents.',
             actions:
                 include('common/icon-actions', {
                     edit: false,
@@ -33,7 +36,7 @@
                     deleteClass: '',
                     deleteTitle: 'Delete vendor',
                 }) +
-                '<a href="/app/gem-vendors" class="btn btn-outline-secondary">Back to Vendors</a>',
+                '<a href="/app/gem-categories?tab=vendors" class="btn btn-outline-secondary">Back to Vendors</a>',
         }) %>
 
         <div id="gem-vendor-alert" class="alert d-none" role="alert"></div>
@@ -43,16 +46,30 @@
                 <ul class="nav nav-tabs card-header-tabs" id="gem-vendor-tabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button
-                            class="nav-link <%= documentsTabActive ? '' : 'active' %>"
+                            class="nav-link <%= detailsTabActive ? 'active' : '' %>"
                             id="gem-vendor-details-tab"
                             data-bs-toggle="tab"
                             data-bs-target="#gem-vendor-details-pane"
                             type="button"
                             role="tab"
                             aria-controls="gem-vendor-details-pane"
-                            aria-selected="<%= documentsTabActive ? 'false' : 'true' %>"
+                            aria-selected="<%= detailsTabActive ? 'true' : 'false' %>"
                         >
                             Details
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link <%= phrasesTabActive ? 'active' : '' %>"
+                            id="gem-vendor-phrases-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#gem-vendor-phrases-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="gem-vendor-phrases-pane"
+                            aria-selected="<%= phrasesTabActive ? 'true' : 'false' %>"
+                        >
+                            Product phrases
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -74,7 +91,7 @@
             <div class="card-body p-4">
                 <div class="tab-content" id="gem-vendor-tab-content">
                     <div
-                        class="tab-pane fade <%= documentsTabActive ? '' : 'show active' %>"
+                        class="tab-pane fade <%= detailsTabActive ? 'show active' : '' %>"
                         id="gem-vendor-details-pane"
                         role="tabpanel"
                         aria-labelledby="gem-vendor-details-tab"
@@ -172,6 +189,41 @@
                                 <button type="submit" class="btn btn-primary" id="gem-vendor-save-btn">Save changes</button>
                             </div>
                         </form>
+                    </div>
+
+                    <div
+                        class="tab-pane fade <%= phrasesTabActive ? 'show active' : '' %>"
+                        id="gem-vendor-phrases-pane"
+                        role="tabpanel"
+                        aria-labelledby="gem-vendor-phrases-tab"
+                        tabindex="0"
+                    >
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                            <div>
+                                <h2 class="h6 mb-1">Product phrases</h2>
+                                <p class="text-secondary small mb-0">
+                                    Used when a scan assigns a category that maps to multiple vendors.
+                                    Whole-phrase matches on bid + scope-of-work text pick the winning vendor.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="input-group mb-3" style="max-width: 28rem;">
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="gem-vendor-phrase-input"
+                                maxlength="255"
+                                placeholder="e.g. Operating Table"
+                                autocomplete="off"
+                            />
+                            <button type="button" class="btn btn-outline-primary" id="gem-vendor-phrase-add-btn">
+                                Add
+                            </button>
+                        </div>
+                        <div id="gem-vendor-phrases-empty" class="text-secondary small d-none">
+                            No product phrases yet.
+                        </div>
+                        <ul class="list-group list-group-flush" id="gem-vendor-phrases-list"></ul>
                     </div>
 
                     <div
@@ -419,6 +471,7 @@
     window.__GEM_VENDOR_PAGE__ = {
         emails: <%- JSON.stringify(vendorEmails) %>,
         phones: <%- JSON.stringify(vendorPhones) %>,
+        productPhrases: <%- JSON.stringify(typeof productPhrases !== "undefined" ? productPhrases || [] : []).replace(/</g, "\\u003c") %>,
         documents: <%- JSON.stringify((documents || []).map(function (document) {
             return {
                 id: document.id,

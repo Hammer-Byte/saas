@@ -296,27 +296,32 @@
         tenderCategoriesSearch?.focus();
     });
 
-    // ---------- In scope phrases ----------
+    // ---------- In scope phrases (legacy pane removed; keep helpers no-ops when DOM absent) ----------
 
     function renderPhrases() {
+        if (!phrasesGrid || !phrasesEmpty || !phrasesTableWrap) return;
         document
             .getElementById("gem-phrases-warning")
             ?.classList.toggle("d-none", state.phrases.length > 0);
         phrasesEmpty.classList.toggle("d-none", state.phrases.length > 0);
         phrasesTableWrap.classList.toggle("d-none", state.phrases.length === 0);
-        const query = phrasesSearch.value.trim().toLowerCase();
+        const query = String(phrasesSearch?.value || "")
+            .trim()
+            .toLowerCase();
         const matches = query
             ? state.phrases.filter((item) => String(item.phrase).toLowerCase().includes(query))
             : state.phrases;
         const shown = matches.slice(0, phrasesVisibleLimit);
 
-        phrasesNoMatch.classList.toggle("d-none", !state.phrases.length || matches.length > 0);
-        phrasesMoreWrap.classList.toggle("d-none", matches.length <= shown.length);
-        phrasesCount.textContent = state.phrases.length
-            ? `Showing ${shown.length} of ${matches.length}${
-                  query ? ` matching (${state.phrases.length} total)` : ""
-              }`
-            : "";
+        phrasesNoMatch?.classList.toggle("d-none", !state.phrases.length || matches.length > 0);
+        phrasesMoreWrap?.classList.toggle("d-none", matches.length <= shown.length);
+        if (phrasesCount) {
+            phrasesCount.textContent = state.phrases.length
+                ? `Showing ${shown.length} of ${matches.length}${
+                      query ? ` matching (${state.phrases.length} total)` : ""
+                  }`
+                : "";
+        }
         phrasesGrid.innerHTML = shown
             .map((item) => {
                 const cats = (item.categories || [])
@@ -349,10 +354,10 @@
         }, 150);
     });
     phrasesSearchClear?.addEventListener("click", () => {
-        phrasesSearch.value = "";
+        if (phrasesSearch) phrasesSearch.value = "";
         phrasesVisibleLimit = PHRASES_PAGE_SIZE;
         renderPhrases();
-        phrasesSearch.focus();
+        phrasesSearch?.focus();
     });
     phrasesMoreButton?.addEventListener("click", () => {
         phrasesVisibleLimit += PHRASES_PAGE_SIZE;

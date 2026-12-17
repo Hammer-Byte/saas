@@ -190,7 +190,7 @@
                 showAlert(pageAlert, data.error || "Failed to delete vendor.", "danger");
                 return;
             }
-            window.location.href = "/app/gem-categories";
+            window.location.href = "/app/gem-categories?tab=vendors";
         } catch (error) {
             console.error(error);
             showAlert(pageAlert, "Failed to delete vendor.", "danger");
@@ -203,11 +203,101 @@
         url.searchParams.delete("tab");
         window.history.replaceState({}, "", url);
     });
+    document.getElementById("gem-vendor-phrases-tab")?.addEventListener("shown.bs.tab", () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", "phrases");
+        window.history.replaceState({}, "", url);
+    });
     document.getElementById("gem-vendor-documents-tab")?.addEventListener("shown.bs.tab", () => {
         const url = new URL(window.location.href);
         url.searchParams.set("tab", "documents");
         window.history.replaceState({}, "", url);
     });
+
+    // ---------- Product phrases ----------
+
+    const phraseInput = document.getElementById("gem-vendor-phrase-input");
+    const phraseAddButton = document.getElementById("gem-vendor-phrase-add-btn");
+    const phrasesList = document.getElementById("gem-vendor-phrases-list");
+    const phrasesEmpty = document.getElementById("gem-vendor-phrases-empty");
+    const escapeHtml = (value) =>
+        typeof window.escapeHtml === "function" ? window.escapeHtml(value) : String(value || "");
+    let productPhrases = Array.isArray(seed.productPhrases) ? [...seed.productPhrases] : [];
+
+    function renderProductPhrases() {
+        phrasesEmpty?.classList.toggle("d-none", productPhrases.length > 0);
+        if (!phrasesList) return;
+        phrasesList.innerHTML = productPhrases
+            .map(
+                (row) => `
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2 px-0" data-id="${row.id}">
+                    <span class="text-break">${escapeHtml(row.phrase || "")}</span>
+                    <button type="button" class="btn btn-sm btn-outline-danger gem-vendor-phrase-remove">Remove</button>
+                </li>`,
+            )
+            .join("");
+    }
+
+    async function addProductPhrase() {
+        const phrase = String(phraseInput?.value || "").trim();
+        if (!phrase || !(vendorId >= 1)) return;
+        phraseAddButton.disabled = true;
+        try {
+            const response = await fetch(`/api/gem-vendors/${vendorId}/product-phrases`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ phrase }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to add phrase.", "danger");
+                return;
+            }
+            productPhrases = Array.isArray(data.phrases) ? data.phrases : productPhrases;
+            if (phraseInput) phraseInput.value = "";
+            renderProductPhrases();
+            showAlert(pageAlert, "", "success");
+            pageAlert?.classList.add("d-none");
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to add phrase.", "danger");
+        } finally {
+            phraseAddButton.disabled = false;
+        }
+    }
+
+    phraseAddButton?.addEventListener("click", () => addProductPhrase());
+    phraseInput?.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            addProductPhrase();
+        }
+    });
+    phrasesList?.addEventListener("click", async (event) => {
+        const button = event.target.closest(".gem-vendor-phrase-remove");
+        if (!button) return;
+        const row = button.closest("[data-id]");
+        const phraseId = Number(row?.dataset.id || 0);
+        if (!(phraseId >= 1)) return;
+        try {
+            const response = await fetch(
+                `/api/gem-vendors/${vendorId}/product-phrases/${phraseId}`,
+                { method: "DELETE", credentials: "same-origin" },
+            );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                showAlert(pageAlert, data.error || "Failed to remove phrase.", "danger");
+                return;
+            }
+            productPhrases = Array.isArray(data.phrases) ? data.phrases : productPhrases;
+            renderProductPhrases();
+        } catch (error) {
+            console.error(error);
+            showAlert(pageAlert, "Failed to remove phrase.", "danger");
+        }
+    });
+    renderProductPhrases();
 
     // ---------- Documents tab ----------
 

@@ -120,6 +120,7 @@ import {
     countGemVendorDocumentsByVendorIds,
     getGemVendorDocumentsByVendorId,
 } from "../db/gem_vendor_documents.js";
+import { getProductPhrasesForVendor } from "../db/gem_vendor_product_phrases.js";
 import { canManageGemVendorDocuments } from "../services/gem_vendor_documents.js";
 import { getAllAiRuleTabs } from "../db/ai_rule_tabs.js";
 import { getAiRulesByTabId } from "../db/ai_rules.js";
@@ -1694,31 +1695,9 @@ export const uiRoutes = new Elysia()
             .get("/app/gem-vendor-documents/:vendorId", ({ params, redirect }) =>
                 redirect(`/app/gem-vendors/${params.vendorId}?tab=documents`),
             )
-            .get("/app/gem-vendors", async ({ render, session, redirect }) => {
-                const currentUser = {
-                    id: session?.id,
-                    super_admin: !!session?.super_admin,
-                    authorities: session?.authorities ?? [],
-                };
-                if (!canManageGemVendorDocuments(currentUser)) {
-                    return redirect("/app");
-                }
-                const vendors = await attachCategoriesToVendors(await getAllGemVendors());
-                const documentCounts = await countGemVendorDocumentsByVendorIds({
-                    vendor_ids: vendors.map((vendor) => vendor.id),
-                });
-                return render(
-                    "gem-vendors",
-                    appPage(session, {
-                        title: "Vendors — GEM Tenders — HammerByte",
-                        vendors: vendors.map((vendor) => ({
-                            ...vendor,
-                            document_count: documentCounts.get(Number(vendor.id)) || 0,
-                        })),
-                        tenderCategories: await getAllGemTenderCategories(),
-                    }),
-                );
-            })
+            .get("/app/gem-vendors", ({ redirect }) =>
+                redirect("/app/gem-categories?tab=vendors"),
+            )
             .get("/app/gem-vendors/:id", async ({ render, session, params, query, redirect }) => {
                 const currentUser = {
                     id: session?.id,
@@ -1735,9 +1714,13 @@ export const uiRoutes = new Elysia()
                 }
 
                 const [enriched] = await attachCategoriesToVendors([vendor]);
-                const tab = String(query?.tab || "").toLowerCase() === "documents"
-                    ? "documents"
-                    : "details";
+                const tabRaw = String(query?.tab || "").toLowerCase();
+                const tab =
+                    tabRaw === "documents"
+                        ? "documents"
+                        : tabRaw === "phrases" || tabRaw === "product-phrases"
+                          ? "phrases"
+                          : "details";
 
                 return render(
                     "gem-vendor",
@@ -1745,6 +1728,9 @@ export const uiRoutes = new Elysia()
                         title: `${enriched.name || "Vendor"} — HammerByte`,
                         vendor: enriched,
                         documents: await getGemVendorDocumentsByVendorId({
+                            vendor_id: enriched.id,
+                        }),
+                        productPhrases: await getProductPhrasesForVendor({
                             vendor_id: enriched.id,
                         }),
                         activeTab: tab,
@@ -1798,10 +1784,21 @@ export const uiRoutes = new Elysia()
                 // Each tab (and the Scan button) has its own authority; only load what is shown.
                 const scannerAccess = gemScannerPageAccess(session);
                 let tenderCategories = [];
-                if (scannerAccess.categories) {
+                if (scannerAccess.categories || scannerAccess.vendors) {
                     tenderCategories = await attachVendorsToCategories(
                         await getAllGemTenderCategories(),
                     );
+                }
+                let scannerVendors = [];
+                if (scannerAccess.vendors) {
+                    const vendors = await attachCategoriesToVendors(await getAllGemVendors());
+                    const documentCounts = await countGemVendorDocumentsByVendorIds({
+                        vendor_ids: vendors.map((vendor) => vendor.id),
+                    });
+                    scannerVendors = vendors.map((vendor) => ({
+                        ...vendor,
+                        document_count: documentCounts.get(Number(vendor.id)) || 0,
+                    }));
                 }
                 const requestedTab = String(query?.tab || "").toLowerCase();
                 const openId = Number(query?.open);
@@ -1812,25 +1809,8 @@ export const uiRoutes = new Elysia()
                         title: "Scanner — GEM Tenders — HammerByte",
                         scannerAccess,
                         tenderCategories,
-                        inScopePhrases: scannerAccess.inScope
-                            ? await (async () => {
-                                  const phrases = (await getAllGemInScopePhrases()) ?? [];
-                                  const links = await getPhraseCategoryLinks();
-                                  const byPhrase = new Map();
-                                  for (const link of links) {
-                                      const phraseId = Number(link.phrase_id);
-                                      if (!byPhrase.has(phraseId)) byPhrase.set(phraseId, []);
-                                      byPhrase.get(phraseId).push({
-                                          id: Number(link.tender_category_id),
-                                          name: link.tender_category_name,
-                                      });
-                                  }
-                                  return phrases.map((row) => ({
-                                      ...row,
-                                      categories: byPhrase.get(Number(row.id)) || [],
-                                  }));
-                              })()
-                            : [],
+                        inScopePhrases: [],
+                        scannerVendors,
                         vendors: [],
                         GEM_TENDER_CATEGORY_KIND_LABELS,
                         initialTab: requestedTab,

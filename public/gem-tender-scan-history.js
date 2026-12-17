@@ -103,6 +103,8 @@
         </tr>`;
     }
 
+    // Category breakdown is shown in the run details modal (aggregated from item details).
+
     // ---------- inline details ----------
 
     function listBlock(title, titleClass, entries, renderEntry, totalCount, colClass) {
@@ -146,6 +148,45 @@
         </details>`;
     }
 
+    function aggregateCategoryBreakdown(items) {
+        const counts = {};
+        let vendorsAssigned = 0;
+        for (const item of items || []) {
+            const d = item.details || {};
+            vendorsAssigned += num(d.vendors_assigned);
+            for (const [name, count] of Object.entries(d.category_counts || {})) {
+                const key = String(name || "").trim() || "Uncategorized";
+                counts[key] = (counts[key] || 0) + num(count);
+            }
+        }
+        const rows = Object.entries(counts).sort((a, b) => {
+            if (b[1] !== a[1]) return b[1] - a[1];
+            return String(a[0]).localeCompare(String(b[0]));
+        });
+        return { rows, vendorsAssigned };
+    }
+
+    function categoryBreakdownHtml(items) {
+        const { rows, vendorsAssigned } = aggregateCategoryBreakdown(items);
+        if (!rows.length && !vendorsAssigned) return "";
+        const chips = rows
+            .map(
+                ([name, count]) => `
+            <span class="badge text-bg-light border me-1 mb-1">
+                ${escapeHtml(name)} <strong class="ms-1">${count}</strong>
+            </span>`,
+            )
+            .join("");
+        const vendorChip = vendorsAssigned
+            ? `<span class="badge text-bg-success me-1 mb-1">Vendors assigned <strong class="ms-1">${vendorsAssigned}</strong></span>`
+            : "";
+        return `
+        <div class="border rounded bg-white px-3 py-2 mb-3">
+            <div class="text-secondary small mb-2">By category (new tenders)</div>
+            <div>${chips || '<span class="text-secondary small">No category assignments recorded.</span>'}${vendorChip}</div>
+        </div>`;
+    }
+
     function detailsHtml(runId) {
         const payload = state.details.get(runId);
         if (!payload) {
@@ -157,12 +198,14 @@
         const run = payload.run || {};
         const sum = (key) => items.reduce((total, item) => total + num(item[key]), 0);
         const failed = sum("failed_count");
+        const { vendorsAssigned } = aggregateCategoryBreakdown(items);
         const stats = [
             ["Searches", items.length, ""],
             ["GeM records found", sum("total_records"), ""],
             ["New tenders", sum("inserted_count"), "text-success"],
             ["In scope", sum("in_scope_count"), sum("in_scope_count") ? "text-success" : ""],
             ["Marked out of scope", sum("out_of_scope_count"), sum("out_of_scope_count") ? "text-warning" : ""],
+            ["Vendors assigned", vendorsAssigned, vendorsAssigned ? "text-success" : ""],
             ["Already in DB", sum("skipped_existing_count"), ""],
             ["RA skipped", sum("skipped_ra_count"), ""],
             ["Failed tenders", failed, failed ? "text-danger" : ""],
@@ -232,6 +275,7 @@
         return `
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
+            ${categoryBreakdownHtml(items)}
             ${table}
         </div>`;
     }

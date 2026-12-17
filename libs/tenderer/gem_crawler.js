@@ -7,6 +7,7 @@ import {
     findAllInScopePhrases,
     markTenderOutOfScopeFromScan,
     pickWinningCategoryByPhrases,
+    resolveVendorForCategory,
 } from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
@@ -16,6 +17,7 @@ import {
     updateGemTenderExtractedScopeById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
+import { replaceGemTenderVendors } from "../../db/gem_vendors.js";
 import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
     buildCombinedExtractedText,
@@ -1377,8 +1379,8 @@ function resolveCategoryPhraseMatch({
     quantity = null,
     categoryPhraseCatalog = null,
     inScopePhrases = [],
-    fallbackCategoryId = null,
 }) {
+    // Category is assigned only from a phrase win — never from a keyword/scan default.
     if (Array.isArray(categoryPhraseCatalog)) {
         const win = pickWinningCategoryByPhrases({
             pdfText: extractedText,
@@ -1393,14 +1395,14 @@ function resolveCategoryPhraseMatch({
             };
         }
         return {
-            categoryId: fallbackCategoryId,
+            categoryId: null,
             matchedPhrases: [],
             phrase: null,
         };
     }
     const matchedPhrases = findAllInScopePhrases(extractedText, inScopePhrases);
     return {
-        categoryId: fallbackCategoryId,
+        categoryId: null,
         matchedPhrases,
         phrase: matchedPhrases.length ? matchedPhrases[0] : null,
     };
@@ -1446,10 +1448,6 @@ async function backfillExtractedTextFromCachedMedia({
               quantity: tenderRow.quantity,
               categoryPhraseCatalog,
               inScopePhrases,
-              fallbackCategoryId:
-                  tenderRow.tender_category_id != null && Number(tenderRow.tender_category_id) >= 1
-                      ? Number(tenderRow.tender_category_id)
-                      : null,
           })
         : { categoryId: null, matchedPhrases: [], phrase: null };
     const phrase = match.phrase;
@@ -1506,6 +1504,7 @@ export const processTender = async ({
     report = null,
     inScopePhrases = [],
     categoryPhraseCatalog = null,
+    vendorsByCategory = null,
     scanUserId = null,
 }) => {
     let bidPromoted = false;
@@ -1522,11 +1521,6 @@ export const processTender = async ({
         const resolvedCategoryGroupId =
             category_group_id != null && Number(category_group_id) >= 1
                 ? Number(category_group_id)
-                : null;
-
-        const resolvedTenderCategoryId =
-            tender_category_id != null && Number(tender_category_id) >= 1
-                ? Number(tender_category_id)
                 : null;
 
         // After pdftotext, promote the same download into MEDIA (avoid rewrite + delete).
@@ -1567,7 +1561,8 @@ export const processTender = async ({
         });
         const extractedText = String(combinedExtractedText || "").trim() || null;
 
-        // category_group_id / tender_category_id are set only on insert; never overwritten on re-scan.
+        // category_group_id is set only on insert; tender_category_id only from phrase win (never keyword default).
+        // Neither is overwritten on re-scan.
         if (!existingTender) {
             // New tenders only: bid + SOW text must match at least one active category's phrases.
             // Empty combined text skips the check. A failure after insert never undoes it.
@@ -1578,16 +1573,27 @@ export const processTender = async ({
                       quantity: gemTenderDetails.quantity,
                       categoryPhraseCatalog,
                       inScopePhrases,
-                      fallbackCategoryId: resolvedTenderCategoryId,
                   })
                 : {
-                      categoryId: resolvedTenderCategoryId,
+                      categoryId: null,
                       matchedPhrases: [],
                       phrase: null,
                   };
             const matchedPhrases = match.matchedPhrases;
             const phrase = match.phrase;
             const assignedCategoryId = match.categoryId;
+
+            let assignedVendorId = null;
+            let vendorMatchPhrases = [];
+            if (assignedCategoryId >= 1 && vendorsByCategory instanceof Map) {
+                const vendors = vendorsByCategory.get(assignedCategoryId) || [];
+                const vendorPick = resolveVendorForCategory({
+                    pdfText: extractedText,
+                    vendors,
+                });
+                assignedVendorId = vendorPick.vendorId;
+                vendorMatchPhrases = vendorPick.matchedPhrases || [];
+            }
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
@@ -1602,6 +1608,11 @@ export const processTender = async ({
                     : scopeChecked
                       ? "[]"
                       : null,
+                vendor_match_phrases_json: vendorMatchPhrases.length
+                    ? JSON.stringify(vendorMatchPhrases)
+                    : assignedVendorId
+                      ? "[]"
+                      : null,
                 extracted_text: extractedText,
             });
 
@@ -1610,7 +1621,26 @@ export const processTender = async ({
                 return false;
             }
 
+            if (assignedVendorId >= 1) {
+                await replaceGemTenderVendors({
+                    gem_tender_id: tenderRowId,
+                    vendor_ids: [assignedVendorId],
+                });
+            }
+
             logger.info(`Stored tender details: ${tender_id}`);
+
+            if (report) {
+                report.tender_category_id = assignedCategoryId;
+                report.vendor_id = assignedVendorId;
+                if (assignedCategoryId >= 1) {
+                    const cat = Array.isArray(categoryPhraseCatalog)
+                        ? categoryPhraseCatalog.find((c) => Number(c.id) === assignedCategoryId)
+                        : null;
+                    report.tender_category_name =
+                        cat?.name || `Category #${assignedCategoryId}`;
+                }
+            }
 
             if (scopeChecked) {
                 if (phrase) {
@@ -1618,6 +1648,7 @@ export const processTender = async ({
                     logger.info(
                         `In scope (phrase "${phrase}"` +
                             (assignedCategoryId ? `, category #${assignedCategoryId}` : "") +
+                            (assignedVendorId ? `, vendor #${assignedVendorId}` : "") +
                             `): ${tender_id}`,
                     );
                 } else {
@@ -1720,10 +1751,17 @@ function createScanResult(searchKeyword, searchMode) {
         failed: 0,
         in_scope: 0,
         out_of_scope: 0,
+        vendors_assigned: 0,
+        category_counts: {},
         stopped: false,
         error: null,
         tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
     };
+}
+
+function bumpCategoryCount(result, categoryName) {
+    const key = String(categoryName || "").trim() || "Uncategorized";
+    result.category_counts[key] = (result.category_counts[key] || 0) + 1;
 }
 
 function recordScanTender(result, kind, entry) {
@@ -1773,6 +1811,7 @@ export const searchTendersByKeyword = async (
         first_result_only = false,
         inScopePhrases = [],
         categoryPhraseCatalog = null,
+        vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
     },
@@ -1782,10 +1821,6 @@ export const searchTendersByKeyword = async (
     const resolvedCategoryGroupId =
         category_group_id != null && Number(category_group_id) >= 1
             ? Number(category_group_id)
-            : null;
-    const resolvedTenderCategoryId =
-        tender_category_id != null && Number(tender_category_id) >= 1
-            ? Number(tender_category_id)
             : null;
     if (!searchKeyword) {
         logger.info("No keyword configured, skipping search.");
@@ -1864,9 +1899,11 @@ export const searchTendersByKeyword = async (
             missingTextByTenderId,
             inScopePhrases,
             categoryPhraseCatalog,
+            vendorsByCategory,
             scanUserId,
             category_group_id: resolvedCategoryGroupId,
-            tender_category_id: resolvedTenderCategoryId,
+            // Category comes only from phrase scoring inside processTender — never keyword default.
+            tender_category_id: null,
         });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -1887,6 +1924,7 @@ export const searchTendersByDateRange = async (
         end,
         inScopePhrases = [],
         categoryPhraseCatalog = null,
+        vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
     },
@@ -1960,6 +1998,7 @@ export const searchTendersByDateRange = async (
             missingTextByTenderId,
             inScopePhrases,
             categoryPhraseCatalog,
+            vendorsByCategory,
             scanUserId,
             category_group_id: null,
             tender_category_id: null,
@@ -1985,6 +2024,7 @@ async function crawlSearchResultPages({
     missingTextByTenderId,
     inScopePhrases = [],
     categoryPhraseCatalog = null,
+    vendorsByCategory = null,
     scanUserId = null,
     category_group_id = null,
     tender_category_id = null,
@@ -2127,12 +2167,21 @@ async function crawlSearchResultPages({
                         report,
                         inScopePhrases,
                         categoryPhraseCatalog,
+                        vendorsByCategory,
                         scanUserId,
                     });
                     if (changed) {
                         knownTenderIds.add(tenderId);
                         result.inserted += 1;
                         recordScanTender(result, "inserted", { tender_id: tenderId });
+                        bumpCategoryCount(
+                            result,
+                            report.tender_category_name ||
+                                (report.tender_category_id ? null : "Uncategorized"),
+                        );
+                        if (Number(report.vendor_id) >= 1) {
+                            result.vendors_assigned += 1;
+                        }
                         if (report.in_scope_phrase) {
                             result.in_scope += 1;
                             recordScanTender(result, "in_scope", {

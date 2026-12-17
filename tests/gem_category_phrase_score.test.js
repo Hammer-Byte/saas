@@ -65,4 +65,22 @@ describe("pickWinningCategoryByPhrases", () => {
         });
         expect(win?.categoryId).toBe(11);
     });
+
+    test("returns null when no phrase matches (no default category)", () => {
+        const win = pickWinningCategoryByPhrases({
+            pdfText: "office chairs and desks only",
+            categories,
+            quantity: 2,
+        });
+        expect(win).toBeNull();
+    });
+
+    test("returns null for empty text", () => {
+        expect(
+            pickWinningCategoryByPhrases({
+                pdfText: "",
+                categories,
+            }),
+        ).toBeNull();
+    });
 });
