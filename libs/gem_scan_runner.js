@@ -1,6 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
-import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
+import { getActiveGemTenderCategoriesWithPhrases } from "../db/gem_tender_categories.js";
 import {
     getGemTenderScanRunById,
     getUnfinishedGemTenderScanRunIds,
@@ -8,7 +8,6 @@ import {
     updateGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import { notifyGemScanFinished } from "./gem_scan_notify.js";
-import { prepareInScopePhrases } from "./gem_in_scope.js";
 import {
     closeUnfinishedGemTenderScanRunItems,
     createGemTenderScanRunItem,
@@ -120,19 +119,19 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         return;
     }
 
-    // In scope phrases are loaded once per run; tenders matching none are marked out of scope on
-    // behalf of whoever started the scan.
+    // Active categories + linked phrases are loaded once per run; tenders matching none are marked
+    // out of scope on behalf of whoever started the scan.
     let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
     if (!scanUserId && trackRun) {
         const run = await getGemTenderScanRunById({ id: runId });
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
-    let inScopePhrases = [];
+    let categoryPhraseCatalog = null;
     if (scanUserId) {
-        const saved = await getAllGemInScopePhrases();
-        if (saved === null) {
+        const catalog = await getActiveGemTenderCategoriesWithPhrases();
+        if (catalog === null) {
             // Never guess: an unreadable list would mark every new tender out of scope.
-            const message = "Could not load the in scope phrases, nothing was scanned";
+            const message = "Could not load category in-scope phrases, nothing was scanned";
             logger.error(`gem scan ${runId || "adhoc"} failed: ${message}`);
             if (trackRun) {
                 await updateGemTenderScanRunById({
@@ -148,11 +147,16 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             }
             throw new Error(message);
         }
-        inScopePhrases = prepareInScopePhrases(saved);
-        if (inScopePhrases.length) {
-            logger.info(`gem scan: ${inScopePhrases.length} in scope phrase(s) active`);
+        categoryPhraseCatalog = catalog;
+        const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
+        if (phraseCount) {
+            logger.info(
+                `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`,
+            );
         } else {
-            logger.info("gem scan: no in scope phrases saved, every new tender will be marked out of scope");
+            logger.info(
+                "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
+            );
         }
     }
 
@@ -206,7 +210,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             try {
                 result = await searchTendersByKeyword(driver, {
                     ...entry,
-                    inScopePhrases,
+                    categoryPhraseCatalog,
                     scanUserId,
                     shouldStop: stopRequested,
                 });
@@ -347,11 +351,11 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
 
-    let inScopePhrases = [];
+    let categoryPhraseCatalog = null;
     if (scanUserId) {
-        const saved = await getAllGemInScopePhrases();
-        if (saved === null) {
-            const message = "Could not load the in scope phrases, nothing was scanned";
+        const catalog = await getActiveGemTenderCategoriesWithPhrases();
+        if (catalog === null) {
+            const message = "Could not load category in-scope phrases, nothing was scanned";
             logger.error(`gem scan ${runId} failed: ${message}`);
             if (trackRun) {
                 await updateGemTenderScanRunById({
@@ -366,11 +370,12 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
             }
             return;
         }
-        inScopePhrases = prepareInScopePhrases(saved);
+        categoryPhraseCatalog = catalog;
+        const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
         logger.info(
-            inScopePhrases.length
-                ? `gem scan: ${inScopePhrases.length} in scope phrase(s) active`
-                : "gem scan: no in scope phrases saved, every new tender will be marked out of scope",
+            phraseCount
+                ? `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`
+                : "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
         );
     }
 
@@ -413,7 +418,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
             result = await searchTendersByDateRange(driver, {
                 start,
                 end,
-                inScopePhrases,
+                categoryPhraseCatalog,
                 scanUserId,
                 shouldStop: stopRequested,
             });

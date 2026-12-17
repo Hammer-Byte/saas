@@ -599,6 +599,11 @@ export async function generateDBTables() {
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_CATEGORIES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
+            kind VARCHAR(16) NOT NULL DEFAULT 'product',
+            active BOOLEAN NOT NULL DEFAULT TRUE,
+            quantity_applicable BOOLEAN NOT NULL DEFAULT FALSE,
+            quantity_min INT NULL,
+            quantity_max INT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY unique_gem_tender_category_name (name)
         )`,
@@ -649,6 +654,22 @@ export async function generateDBTables() {
                 FOREIGN KEY (created_by)
                 REFERENCES USERS(id)
                 ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_CATEGORY_PHRASES (
+            tender_category_id INT NOT NULL,
+            phrase_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (tender_category_id, phrase_id),
+            CONSTRAINT fk_gem_tender_category_phrases_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_category_phrases_phrase
+                FOREIGN KEY (phrase_id)
+                REFERENCES GEM_IN_SCOPE_PHRASES(id)
+                ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDERS (
@@ -1646,5 +1667,44 @@ export async function generateDBTables() {
 
     for (const table of requiredTables) {
         await dbConnection.unsafe(table);
+    }
+
+    // Existing DBs: CREATE TABLE IF NOT EXISTS does not add new columns / join tables.
+    for (const statement of [
+        `ALTER TABLE GEM_TENDER_CATEGORIES ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'product'`,
+        `ALTER TABLE GEM_TENDER_CATEGORIES ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE`,
+        `ALTER TABLE GEM_TENDER_CATEGORIES ADD COLUMN quantity_applicable BOOLEAN NOT NULL DEFAULT FALSE`,
+        `ALTER TABLE GEM_TENDER_CATEGORIES ADD COLUMN quantity_min INT NULL`,
+        `ALTER TABLE GEM_TENDER_CATEGORIES ADD COLUMN quantity_max INT NULL`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_CATEGORY_PHRASES (
+            tender_category_id INT NOT NULL,
+            phrase_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (tender_category_id, phrase_id),
+            CONSTRAINT fk_gem_tender_category_phrases_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_category_phrases_phrase
+                FOREIGN KEY (phrase_id)
+                REFERENCES GEM_IN_SCOPE_PHRASES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+    ]) {
+        try {
+            await dbConnection.unsafe(statement);
+        } catch (error) {
+            const message = String(error?.message || error || "");
+            if (
+                /Duplicate column name|already exists|ER_DUP_FIELDNAME|ER_TABLE_EXISTS_ERROR/i.test(
+                    message,
+                )
+            ) {
+                continue;
+            }
+            logger.error(`generateDBTables alter: ${error}`);
+        }
     }
 }

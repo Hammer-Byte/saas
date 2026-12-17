@@ -60,6 +60,78 @@ export function findInScopePhrase(pdfText, phrases) {
     return hits.length ? hits[0] : null;
 }
 
+/**
+ * Whether tender quantity is inside a category's configured range.
+ * Missing / non-positive quantity fails when quantity_applicable is on.
+ */
+export function categoryPassesQuantityGate(category, quantity) {
+    if (!category?.quantity_applicable) return true;
+    const q = Number(quantity);
+    if (!Number.isFinite(q) || q <= 0) return false;
+    const min = Number(category.quantity_min);
+    const max = Number(category.quantity_max);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return false;
+    return q >= min && q <= max;
+}
+
+/**
+ * Score active categories by whole-word in-scope phrase hits against combined bid+SOW text.
+ * Winner = highest hit count; ties → larger sum of matched phrase lengths; then lowest id.
+ * Categories that fail the quantity gate are skipped.
+ *
+ * @returns {{ categoryId: number, matchedPhrases: string[], hitCount: number } | null}
+ */
+export function pickWinningCategoryByPhrases({
+    pdfText,
+    categories = [],
+    quantity = null,
+}) {
+    const haystack = normalizePhraseText(pdfText);
+    if (!haystack) return null;
+    const padded = ` ${haystack} `;
+
+    let best = null;
+    for (const category of categories || []) {
+        const categoryId = Number(category.id);
+        if (!(categoryId >= 1)) continue;
+        if (!categoryPassesQuantityGate(category, quantity)) continue;
+
+        const prepared = prepareInScopePhrases(category.phrases || []);
+        if (!prepared.length) continue;
+
+        const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
+        if (!matched.length) continue;
+
+        const hitCount = matched.length;
+        const lengthScore = matched.reduce((sum, item) => sum + item.needle.length, 0);
+        const candidate = {
+            categoryId,
+            matchedPhrases: matched.map((item) => item.phrase),
+            hitCount,
+            lengthScore,
+        };
+
+        if (
+            !best ||
+            candidate.hitCount > best.hitCount ||
+            (candidate.hitCount === best.hitCount &&
+                candidate.lengthScore > best.lengthScore) ||
+            (candidate.hitCount === best.hitCount &&
+                candidate.lengthScore === best.lengthScore &&
+                candidate.categoryId < best.categoryId)
+        ) {
+            best = candidate;
+        }
+    }
+
+    if (!best) return null;
+    return {
+        categoryId: best.categoryId,
+        matchedPhrases: best.matchedPhrases,
+        hitCount: best.hitCount,
+    };
+}
+
 export const NO_IN_SCOPE_PHRASE_REASON = "No in scope phrase was found in the tender document";
 
 /**

@@ -315,6 +315,7 @@ export async function updateGemTenderExtractedScopeById({
     extracted_text = null,
     in_scope_phrase = undefined,
     in_scope_phrases_json = undefined,
+    tender_category_id = undefined,
 }) {
     const tenderId = Number(id);
     if (!(tenderId >= 1)) {
@@ -328,6 +329,7 @@ export async function updateGemTenderExtractedScopeById({
 
     const hasPhrase = in_scope_phrase !== undefined;
     const hasPhrasesJson = in_scope_phrases_json !== undefined;
+    const hasCategory = tender_category_id !== undefined;
     const phraseValue = hasPhrase
         ? in_scope_phrase
             ? String(in_scope_phrase).slice(0, 255)
@@ -340,8 +342,24 @@ export async function updateGemTenderExtractedScopeById({
               ? in_scope_phrases_json
               : JSON.stringify(in_scope_phrases_json)
         : undefined;
+    const categoryValue = hasCategory
+        ? tender_category_id != null && Number(tender_category_id) >= 1
+            ? Number(tender_category_id)
+            : null
+        : undefined;
 
     await executeSQLQuery((sql) => {
+        if (hasPhrase && hasPhrasesJson && hasCategory) {
+            return sql`
+                UPDATE GEM_TENDERS
+                SET
+                    extracted_text = ${extractedTextValue},
+                    in_scope_phrase = ${phraseValue},
+                    in_scope_phrases_json = ${phrasesJsonValue},
+                    tender_category_id = ${categoryValue}
+                WHERE id = ${tenderId}
+            `;
+        }
         if (hasPhrase && hasPhrasesJson) {
             return sql`
                 UPDATE GEM_TENDERS
@@ -398,6 +416,10 @@ export async function getAllGemTenders({ from, to }) {
                 GEM_TENDERS.*,
                 GEM_CATEGORY_GROUPS.name AS category_group_name,
                 GEM_TENDER_CATEGORIES.name AS tender_category_name,
+                GEM_TENDER_CATEGORIES.kind AS tender_category_kind,
+                GEM_TENDER_CATEGORIES.quantity_applicable AS tender_category_quantity_applicable,
+                GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
+                GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
                 USERS.email AS assignee_email
             FROM GEM_TENDERS
@@ -432,6 +454,10 @@ export async function searchGemTenders({ search }) {
                 GEM_TENDERS.*,
                 GEM_CATEGORY_GROUPS.name AS category_group_name,
                 GEM_TENDER_CATEGORIES.name AS tender_category_name,
+                GEM_TENDER_CATEGORIES.kind AS tender_category_kind,
+                GEM_TENDER_CATEGORIES.quantity_applicable AS tender_category_quantity_applicable,
+                GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
+                GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
                 USERS.email AS assignee_email
             FROM GEM_TENDERS
@@ -531,6 +557,10 @@ export async function getGemTenderById({ id }) {
                 GEM_TENDERS.*,
                 GEM_CATEGORY_GROUPS.name AS category_group_name,
                 GEM_TENDER_CATEGORIES.name AS tender_category_name,
+                GEM_TENDER_CATEGORIES.kind AS tender_category_kind,
+                GEM_TENDER_CATEGORIES.quantity_applicable AS tender_category_quantity_applicable,
+                GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
+                GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
                 USERS.email AS assignee_email
             FROM GEM_TENDERS

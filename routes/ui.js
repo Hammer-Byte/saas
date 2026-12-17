@@ -69,7 +69,14 @@ import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
 import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
-import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
+import {
+    getAllGemTenderCategories,
+    getGemTenderCategoryById,
+} from "../db/gem_tender_categories.js";
+import {
+    getPhraseCategoryLinks,
+    getPhrasesForTenderCategory,
+} from "../db/gem_tender_category_phrases.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
 import {
     GEM_SCANNER_FEATURES,
@@ -169,6 +176,7 @@ import { getMaxRequestBodySize } from "../libs/upload_limits.js";
 import {
     CONTRACT_BROKEN_BY,
     CONTRACT_BROKEN_BY_LABELS,
+    GEM_TENDER_CATEGORY_KIND_LABELS,
     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
     GEM_TENDER_FILING_MIN_DOCUMENTS,
     GEM_TENDER_PIPELINE_STAGES,
@@ -1744,6 +1752,41 @@ export const uiRoutes = new Elysia()
                 );
             })
             .get("/app/gem-assistants", ({ redirect }) => redirect("/app/gem-categories"))
+            .get("/app/gem-categories/:id", async ({ render, session, redirect, params }) => {
+                if (
+                    !canUseGemCategories(session?.authorities, {
+                        super_admin: session?.super_admin,
+                    })
+                ) {
+                    return redirect("/app/gem-tenders");
+                }
+                const scannerAccess = gemScannerPageAccess(session);
+                if (!scannerAccess.categories) {
+                    return redirect("/app/gem-categories");
+                }
+                const categoryId = Number(params.id);
+                if (!(categoryId >= 1)) {
+                    return redirect("/app/gem-categories?tab=categories");
+                }
+                const category = await getGemTenderCategoryById({ id: categoryId });
+                if (!category) {
+                    return redirect("/not-found");
+                }
+                const [withVendors] = await attachVendorsToCategories([category]);
+                return render(
+                    "gem-tender-category",
+                    appPage(session, {
+                        title: `${category.name} — Categories — Scanner — HammerByte`,
+                        tenderCategory: withVendors || category,
+                        categoryPhrases: await getPhrasesForTenderCategory({
+                            tender_category_id: categoryId,
+                        }),
+                        allPhrases: (await getAllGemInScopePhrases()) ?? [],
+                        vendors: await getAllGemVendors(),
+                        GEM_TENDER_CATEGORY_KIND_LABELS,
+                    }),
+                );
+            })
             .get("/app/gem-categories", async ({ render, session, redirect, query }) => {
                 if (
                     !canUseGemCategories(session?.authorities, {
@@ -1770,12 +1813,26 @@ export const uiRoutes = new Elysia()
                         scannerAccess,
                         tenderCategories,
                         inScopePhrases: scannerAccess.inScope
-                            ? (await getAllGemInScopePhrases()) ?? []
+                            ? await (async () => {
+                                  const phrases = (await getAllGemInScopePhrases()) ?? [];
+                                  const links = await getPhraseCategoryLinks();
+                                  const byPhrase = new Map();
+                                  for (const link of links) {
+                                      const phraseId = Number(link.phrase_id);
+                                      if (!byPhrase.has(phraseId)) byPhrase.set(phraseId, []);
+                                      byPhrase.get(phraseId).push({
+                                          id: Number(link.tender_category_id),
+                                          name: link.tender_category_name,
+                                      });
+                                  }
+                                  return phrases.map((row) => ({
+                                      ...row,
+                                      categories: byPhrase.get(Number(row.id)) || [],
+                                  }));
+                              })()
                             : [],
-                        // Categories tab still needs vendors for assignment checkboxes.
-                        vendors: scannerAccess.categories
-                            ? await attachCategoriesToVendors(await getAllGemVendors())
-                            : [],
+                        vendors: [],
+                        GEM_TENDER_CATEGORY_KIND_LABELS,
                         initialTab: requestedTab,
                         range,
                         runs: await getAllGemTenderScanRuns({

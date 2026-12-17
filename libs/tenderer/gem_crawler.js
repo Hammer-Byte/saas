@@ -6,6 +6,7 @@ import {
     NO_IN_SCOPE_PHRASE_REASON,
     findAllInScopePhrases,
     markTenderOutOfScopeFromScan,
+    pickWinningCategoryByPhrases,
 } from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
@@ -1371,9 +1372,44 @@ function scanDetailsDiffer(existingTender, nextDetails) {
  * Runs first-time phrase check only when in_scope_phrases_json is still null.
  * Returns { filled, in_scope_phrase, out_of_scope_reason } or null if nothing to do.
  */
+function resolveCategoryPhraseMatch({
+    extractedText,
+    quantity = null,
+    categoryPhraseCatalog = null,
+    inScopePhrases = [],
+    fallbackCategoryId = null,
+}) {
+    if (Array.isArray(categoryPhraseCatalog)) {
+        const win = pickWinningCategoryByPhrases({
+            pdfText: extractedText,
+            categories: categoryPhraseCatalog,
+            quantity,
+        });
+        if (win) {
+            return {
+                categoryId: win.categoryId,
+                matchedPhrases: win.matchedPhrases,
+                phrase: win.matchedPhrases[0] || null,
+            };
+        }
+        return {
+            categoryId: fallbackCategoryId,
+            matchedPhrases: [],
+            phrase: null,
+        };
+    }
+    const matchedPhrases = findAllInScopePhrases(extractedText, inScopePhrases);
+    return {
+        categoryId: fallbackCategoryId,
+        matchedPhrases,
+        phrase: matchedPhrases.length ? matchedPhrases[0] : null,
+    };
+}
+
 async function backfillExtractedTextFromCachedMedia({
     tenderRow,
     inScopePhrases = [],
+    categoryPhraseCatalog = null,
     scanUserId = null,
 }) {
     if (!tenderRow?.id) return null;
@@ -1404,10 +1440,20 @@ async function backfillExtractedTextFromCachedMedia({
         tenderRow.in_scope_phrases_json == null ||
         String(tenderRow.in_scope_phrases_json).trim() === "";
     const scopeChecked = phrasesNeverChecked && !!scanUserId;
-    const matchedPhrases = scopeChecked
-        ? findAllInScopePhrases(extractedText, inScopePhrases)
-        : [];
-    const phrase = matchedPhrases.length ? matchedPhrases[0] : null;
+    const match = scopeChecked
+        ? resolveCategoryPhraseMatch({
+              extractedText,
+              quantity: tenderRow.quantity,
+              categoryPhraseCatalog,
+              inScopePhrases,
+              fallbackCategoryId:
+                  tenderRow.tender_category_id != null && Number(tenderRow.tender_category_id) >= 1
+                      ? Number(tenderRow.tender_category_id)
+                      : null,
+          })
+        : { categoryId: null, matchedPhrases: [], phrase: null };
+    const phrase = match.phrase;
+    const matchedPhrases = match.matchedPhrases;
 
     await updateGemTenderExtractedScopeById({
         id: tenderRow.id,
@@ -1418,6 +1464,7 @@ async function backfillExtractedTextFromCachedMedia({
                   in_scope_phrases_json: matchedPhrases.length
                       ? JSON.stringify(matchedPhrases)
                       : "[]",
+                  tender_category_id: match.categoryId,
               }
             : {}),
     });
@@ -1426,7 +1473,9 @@ async function backfillExtractedTextFromCachedMedia({
         `Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}` +
             (scopeChecked
                 ? phrase
-                    ? ` (in scope: "${phrase}")`
+                    ? ` (in scope: "${phrase}"` +
+                      (match.categoryId ? `, category #${match.categoryId}` : "") +
+                      ")"
                     : " (no in scope phrase)"
                 : ""),
     );
@@ -1456,6 +1505,7 @@ export const processTender = async ({
     existingTender = null,
     report = null,
     inScopePhrases = [],
+    categoryPhraseCatalog = null,
     scanUserId = null,
 }) => {
     let bidPromoted = false;
@@ -1519,18 +1569,30 @@ export const processTender = async ({
 
         // category_group_id / tender_category_id are set only on insert; never overwritten on re-scan.
         if (!existingTender) {
-            // New tenders only: bid + SOW text must contain at least one saved in scope phrase.
+            // New tenders only: bid + SOW text must match at least one active category's phrases.
             // Empty combined text skips the check. A failure after insert never undoes it.
             const scopeChecked = !!scanUserId && !!extractedText;
-            const matchedPhrases = scopeChecked
-                ? findAllInScopePhrases(extractedText, inScopePhrases)
-                : [];
-            const phrase = matchedPhrases.length ? matchedPhrases[0] : null;
+            const match = scopeChecked
+                ? resolveCategoryPhraseMatch({
+                      extractedText,
+                      quantity: gemTenderDetails.quantity,
+                      categoryPhraseCatalog,
+                      inScopePhrases,
+                      fallbackCategoryId: resolvedTenderCategoryId,
+                  })
+                : {
+                      categoryId: resolvedTenderCategoryId,
+                      matchedPhrases: [],
+                      phrase: null,
+                  };
+            const matchedPhrases = match.matchedPhrases;
+            const phrase = match.phrase;
+            const assignedCategoryId = match.categoryId;
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
                 category_group_id: resolvedCategoryGroupId,
-                tender_category_id: resolvedTenderCategoryId,
+                tender_category_id: assignedCategoryId,
                 tender_id,
                 document,
                 document_media_id,
@@ -1553,7 +1615,11 @@ export const processTender = async ({
             if (scopeChecked) {
                 if (phrase) {
                     if (report) report.in_scope_phrase = phrase;
-                    logger.info(`In scope (phrase "${phrase}"): ${tender_id}`);
+                    logger.info(
+                        `In scope (phrase "${phrase}"` +
+                            (assignedCategoryId ? `, category #${assignedCategoryId}` : "") +
+                            `): ${tender_id}`,
+                    );
                 } else {
                     const marked = await markTenderOutOfScopeFromScan({
                         tenderRowId,
@@ -1706,6 +1772,7 @@ export const searchTendersByKeyword = async (
         search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
         first_result_only = false,
         inScopePhrases = [],
+        categoryPhraseCatalog = null,
         scanUserId = null,
         shouldStop = null,
     },
@@ -1796,6 +1863,7 @@ export const searchTendersByKeyword = async (
             knownTenderIds,
             missingTextByTenderId,
             inScopePhrases,
+            categoryPhraseCatalog,
             scanUserId,
             category_group_id: resolvedCategoryGroupId,
             tender_category_id: resolvedTenderCategoryId,
@@ -1818,6 +1886,7 @@ export const searchTendersByDateRange = async (
         start,
         end,
         inScopePhrases = [],
+        categoryPhraseCatalog = null,
         scanUserId = null,
         shouldStop = null,
     },
@@ -1890,6 +1959,7 @@ export const searchTendersByDateRange = async (
             knownTenderIds,
             missingTextByTenderId,
             inScopePhrases,
+            categoryPhraseCatalog,
             scanUserId,
             category_group_id: null,
             tender_category_id: null,
@@ -1914,6 +1984,7 @@ async function crawlSearchResultPages({
     knownTenderIds,
     missingTextByTenderId,
     inScopePhrases = [],
+    categoryPhraseCatalog = null,
     scanUserId = null,
     category_group_id = null,
     tender_category_id = null,
@@ -2000,6 +2071,7 @@ async function crawlSearchResultPages({
                             const backfill = await backfillExtractedTextFromCachedMedia({
                                 tenderRow: pendingBackfill,
                                 inScopePhrases,
+                                categoryPhraseCatalog,
                                 scanUserId,
                             });
                             missingTextByTenderId.delete(tenderId);
@@ -2054,6 +2126,7 @@ async function crawlSearchResultPages({
                         existingTender: null,
                         report,
                         inScopePhrases,
+                        categoryPhraseCatalog,
                         scanUserId,
                     });
                     if (changed) {

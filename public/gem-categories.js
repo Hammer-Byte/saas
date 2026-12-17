@@ -3,8 +3,8 @@
 
     const state = {
         tenderCategories: page.tenderCategories || [],
-        vendors: page.vendors || [],
         phrases: page.inScopePhrases || [],
+        kindLabels: page.kindLabels || {},
     };
 
     const alertElement = document.getElementById("gem-scanner-alert");
@@ -19,7 +19,11 @@
 
     const tenderCategoriesList = document.getElementById("gem-tender-categories-list");
     const tenderCategoriesEmpty = document.getElementById("gem-tender-categories-empty");
+    const tenderCategoriesNoMatch = document.getElementById("gem-tender-categories-no-match");
     const tenderCategoriesTableWrap = document.getElementById("gem-tender-categories-table-wrap");
+    const tenderCategoriesSearch = document.getElementById("gem-tender-categories-search");
+    const tenderCategoriesSearchClear = document.getElementById("gem-tender-categories-search-clear");
+    const tenderCategoriesCount = document.getElementById("gem-tender-categories-count");
     const tenderCategoryAddButton = document.getElementById("gem-tender-category-add-btn");
 
     const phrasesGrid = document.getElementById("gem-phrases-grid");
@@ -148,83 +152,59 @@
 
     // ---------- Categories (HammerByte) ----------
 
+    function quantitySummary(category) {
+        if (!Number(category.quantity_applicable)) return "—";
+        const min = category.quantity_min ?? "";
+        const max = category.quantity_max ?? "";
+        return `${min}–${max}`;
+    }
+
     function renderTenderCategories() {
-        tenderCategoriesEmpty.classList.toggle("d-none", state.tenderCategories.length > 0);
-        tenderCategoriesTableWrap.classList.toggle("d-none", state.tenderCategories.length === 0);
+        const hasRows = state.tenderCategories.length > 0;
+        tenderCategoriesEmpty?.classList.toggle("d-none", hasRows);
+        tenderCategoriesTableWrap?.classList.toggle("d-none", !hasRows);
         if (!tenderCategoriesList) return;
-        tenderCategoriesList.innerHTML = state.tenderCategories
+
+        const query = String(tenderCategoriesSearch?.value || "")
+            .trim()
+            .toLowerCase();
+        const matches = query
+            ? state.tenderCategories.filter((row) =>
+                  String(row.name || "")
+                      .toLowerCase()
+                      .includes(query),
+              )
+            : state.tenderCategories;
+
+        tenderCategoriesNoMatch?.classList.toggle("d-none", !hasRows || matches.length > 0);
+        if (tenderCategoriesCount) {
+            tenderCategoriesCount.textContent = hasRows
+                ? `${matches.length} of ${state.tenderCategories.length}`
+                : "";
+        }
+
+        tenderCategoriesList.innerHTML = matches
             .map((tenderCategory) => {
-                const assignedIds = new Set(
-                    (tenderCategory.vendor_ids || []).map(Number).filter((id) => id >= 1),
-                );
-                const names = tenderCategory.vendor_names || [];
-                const summary = names.length
-                    ? `${names.length} vendor${names.length === 1 ? "" : "s"}`
-                    : "No vendors";
-                const selectableVendors = state.vendors.filter((vendor) => {
-                    const isActive =
-                        vendor.active === undefined || vendor.active === null
-                            ? true
-                            : !!vendor.active;
-                    return isActive || assignedIds.has(Number(vendor.id));
-                });
-                const vendorChecks = selectableVendors.length
-                    ? `<div class="row row-cols-1 row-cols-md-3 g-2">${selectableVendors
-                          .map((vendor) => {
-                              const checked = assignedIds.has(Number(vendor.id)) ? "checked" : "";
-                              const isActive =
-                                  vendor.active === undefined || vendor.active === null
-                                      ? true
-                                      : !!vendor.active;
-                              return `
-                                <div class="col">
-                                    <div class="form-check">
-                                        <input
-                                            class="form-check-input gem-category-vendor-option"
-                                            type="checkbox"
-                                            value="${vendor.id}"
-                                            id="gem-cat-${tenderCategory.id}-vendor-${vendor.id}"
-                                            ${checked}
-                                        />
-                                        <label class="form-check-label" for="gem-cat-${tenderCategory.id}-vendor-${vendor.id}">
-                                            ${escapeHtml(vendor.name || "")}${isActive ? "" : " (inactive)"}
-                                        </label>
-                                    </div>
-                                </div>`;
-                          })
-                          .join("")}</div>`
-                    : `<p class="text-secondary small mb-0">No active vendors yet. Add them on the Vendors page.</p>`;
+                const kind =
+                    state.kindLabels[tenderCategory.kind] ||
+                    tenderCategory.kind ||
+                    "Product";
+                const active = Number(tenderCategory.active) !== 0;
+                const phraseCount = Number(tenderCategory.phrase_count || 0);
+                const vendorCount = (tenderCategory.vendor_ids || []).length;
                 return `
-                <div class="accordion-item" data-id="${tenderCategory.id}">
-                    <h2 class="accordion-header d-flex align-items-stretch">
-                        <button
-                            class="accordion-button collapsed"
-                            type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#gem-tender-cat-${tenderCategory.id}"
-                            aria-expanded="false"
-                            aria-controls="gem-tender-cat-${tenderCategory.id}"
-                        >
-                            <span class="me-2">${escapeHtml(tenderCategory.name)}</span>
-                            <span class="text-secondary small">${escapeHtml(summary)}</span>
-                        </button>
-                        <div class="d-flex align-items-center gap-1 px-2 border-bottom">
-                            <button type="button" class="btn btn-sm btn-outline-secondary hb-icon-btn gem-tender-category-edit-btn" title="Edit category" aria-label="Edit category">${editIcon()}</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger hb-icon-btn gem-tender-category-delete-btn" title="Delete category" aria-label="Delete category">${deleteIcon()}</button>
-                        </div>
-                    </h2>
-                    <div
-                        id="gem-tender-cat-${tenderCategory.id}"
-                        class="accordion-collapse collapse"
-                        data-bs-parent="#gem-tender-categories-list"
-                    >
-                        <div class="accordion-body">
-                            <p class="small text-secondary">Assign vendors to this category.</p>
-                            ${vendorChecks}
-                            <button type="button" class="btn btn-sm btn-primary mt-3 gem-category-vendors-save">Save vendors</button>
-                        </div>
-                    </div>
-                </div>`;
+                <tr class="gem-tender-category-row" data-id="${tenderCategory.id}" role="link" tabindex="0" style="cursor:pointer;">
+                    <td class="fw-medium">${escapeHtml(tenderCategory.name)}</td>
+                    <td>${escapeHtml(kind)}</td>
+                    <td>
+                        <span class="badge ${active ? "text-bg-success" : "text-bg-secondary"}">
+                            ${active ? "Active" : "Inactive"}
+                        </span>
+                    </td>
+                    <td>${escapeHtml(quantitySummary(tenderCategory))}</td>
+                    <td>${phraseCount}</td>
+                    <td>${vendorCount}</td>
+                </tr>`;
             })
             .join("");
     }
@@ -237,20 +217,19 @@
             return;
         }
         state.tenderCategories = data.categories || [];
+        if (data.kindLabels) state.kindLabels = data.kindLabels;
         renderTenderCategories();
     }
 
-    function openTenderCategoryModal(tenderCategory) {
+    function openTenderCategoryModal() {
         tenderCategoryFormAlert.classList.add("d-none");
-        tenderCategoryIdInput.value = tenderCategory ? tenderCategory.id : "";
-        tenderCategoryNameInput.value = tenderCategory ? tenderCategory.name : "";
-        document.getElementById("gem-tender-category-modal-title").textContent = tenderCategory
-            ? "Edit category"
-            : "Add category";
+        tenderCategoryIdInput.value = "";
+        tenderCategoryNameInput.value = "";
+        document.getElementById("gem-tender-category-modal-title").textContent = "Add category";
         bootstrap.Modal.getOrCreateInstance(tenderCategoryModalElement).show();
     }
 
-    tenderCategoryAddButton?.addEventListener("click", () => openTenderCategoryModal(null));
+    tenderCategoryAddButton?.addEventListener("click", () => openTenderCategoryModal());
 
     tenderCategoryModalElement?.addEventListener("shown.bs.modal", () =>
         tenderCategoryNameInput.focus(),
@@ -259,7 +238,6 @@
     tenderCategoryForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
         tenderCategoryFormAlert.classList.add("d-none");
-        const id = Number(tenderCategoryIdInput.value || 0);
         const name = tenderCategoryNameInput.value.trim();
         if (!name) {
             showAlert(tenderCategoryFormAlert, "Category name is required.");
@@ -268,16 +246,17 @@
 
         tenderCategorySubmitButton.disabled = true;
         try {
-            const { ok, data } = await apiRequest(
-                id ? `/api/gem-tender-categories/${id}` : "/api/gem-tender-categories",
-                id ? "PATCH" : "POST",
-                { name },
-            );
+            const { ok, data } = await apiRequest("/api/gem-tender-categories", "POST", { name });
             if (!ok) {
                 showAlert(tenderCategoryFormAlert, data.error || "Failed to save category.");
                 return;
             }
             bootstrap.Modal.getOrCreateInstance(tenderCategoryModalElement).hide();
+            const id = Number(data.category?.id);
+            if (id >= 1) {
+                window.location.href = `/app/gem-categories/${id}`;
+                return;
+            }
             await loadTenderCategories();
         } catch (error) {
             console.error(error);
@@ -287,67 +266,34 @@
         }
     });
 
-    tenderCategoriesList?.addEventListener("click", async (event) => {
-        const item = event.target.closest(".accordion-item[data-id]");
-        if (!item) return;
-        const id = Number(item.dataset.id);
-        const tenderCategory = state.tenderCategories.find((row) => Number(row.id) === id);
-        if (!tenderCategory) return;
+    function openCategoryDetail(id) {
+        if (!(Number(id) >= 1)) return;
+        window.location.href = `/app/gem-categories/${Number(id)}`;
+    }
 
-        if (event.target.closest(".gem-tender-category-edit-btn")) {
-            openTenderCategoryModal(tenderCategory);
-            return;
-        }
+    tenderCategoriesList?.addEventListener("click", (event) => {
+        const row = event.target.closest("tr.gem-tender-category-row[data-id]");
+        if (!row) return;
+        openCategoryDetail(row.dataset.id);
+    });
 
-        if (event.target.closest(".gem-tender-category-delete-btn")) {
-            const confirmed = await confirmDelete(
-                "Delete category",
-                `Delete category "${tenderCategory.name}"?`,
-            );
-            if (!confirmed) return;
-            try {
-                const { ok, data } = await apiRequest(`/api/gem-tender-categories/${id}`, "DELETE");
-                if (!ok) {
-                    showAlert(alertElement, data.error || "Failed to delete category.");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                    return;
-                }
-                await loadTenderCategories();
-            } catch (error) {
-                console.error(error);
-                showAlert(alertElement, "Failed to delete category.");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-            return;
-        }
+    tenderCategoriesList?.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const row = event.target.closest("tr.gem-tender-category-row[data-id]");
+        if (!row) return;
+        event.preventDefault();
+        openCategoryDetail(row.dataset.id);
+    });
 
-        if (event.target.closest(".gem-category-vendors-save")) {
-            const vendorIds = [...item.querySelectorAll(".gem-category-vendor-option:checked")]
-                .map((input) => Number(input.value))
-                .filter((vendorId) => vendorId >= 1);
-            const saveButton = event.target.closest(".gem-category-vendors-save");
-            saveButton.disabled = true;
-            try {
-                const { ok, data } = await apiRequest(
-                    `/api/gem-vendors/by-category/${id}`,
-                    "PATCH",
-                    { vendor_ids: vendorIds },
-                );
-                if (!ok) {
-                    showAlert(alertElement, data.error || "Failed to save vendors.");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                    return;
-                }
-                showAlert(alertElement, "Vendors saved.", "success");
-                await loadTenderCategories();
-            } catch (error) {
-                console.error(error);
-                showAlert(alertElement, "Failed to save vendors.");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-            } finally {
-                saveButton.disabled = false;
-            }
-        }
+    let categoriesSearchTimer = null;
+    tenderCategoriesSearch?.addEventListener("input", () => {
+        clearTimeout(categoriesSearchTimer);
+        categoriesSearchTimer = setTimeout(() => renderTenderCategories(), 150);
+    });
+    tenderCategoriesSearchClear?.addEventListener("click", () => {
+        if (tenderCategoriesSearch) tenderCategoriesSearch.value = "";
+        renderTenderCategories();
+        tenderCategoriesSearch?.focus();
     });
 
     // ---------- In scope phrases ----------
@@ -372,19 +318,25 @@
               }`
             : "";
         phrasesGrid.innerHTML = shown
-            .map(
-                (item) => `
+            .map((item) => {
+                const cats = (item.categories || [])
+                    .map((cat) => escapeHtml(cat.name))
+                    .join(", ");
+                return `
                 <div class="col" data-id="${item.id}">
                     <div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1 h-100"
                         title="Added on ${escapeHtml(String(item.created_on || "").slice(0, 10))}">
-                        <span class="text-break">${escapeHtml(item.phrase)}</span>
+                        <div class="min-w-0">
+                            <div class="text-break">${escapeHtml(item.phrase)}</div>
+                            <div class="text-secondary small text-truncate">${cats || "Unassigned"}</div>
+                        </div>
                         <div class="btn-group btn-group-sm flex-shrink-0">
                             <button type="button" class="btn btn-sm btn-outline-secondary hb-icon-btn gem-phrase-edit-btn" title="Edit phrase" aria-label="Edit phrase">${editIcon()}</button>
                             <button type="button" class="btn btn-sm btn-outline-danger hb-icon-btn gem-phrase-delete-btn" title="Delete phrase" aria-label="Delete phrase">${deleteIcon()}</button>
                         </div>
                     </div>
-                </div>`,
-            )
+                </div>`;
+            })
             .join("");
     }
 

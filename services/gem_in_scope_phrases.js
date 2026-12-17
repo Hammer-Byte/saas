@@ -5,6 +5,7 @@ import {
     getGemInScopePhraseById,
     updateGemInScopePhraseById,
 } from "../db/gem_in_scope_phrases.js";
+import { getPhraseCategoryLinks } from "../db/gem_tender_category_phrases.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
 /** In scope phrases tab authority. */
@@ -34,8 +35,24 @@ async function findDuplicate(phrase, exceptId = null) {
 
 export async function listGemInScopePhrases({ cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
+    const phrases = (await getAllGemInScopePhrases()) ?? [];
+    const links = await getPhraseCategoryLinks();
+    const byPhrase = new Map();
+    for (const link of links) {
+        const phraseId = Number(link.phrase_id);
+        if (!byPhrase.has(phraseId)) byPhrase.set(phraseId, []);
+        byPhrase.get(phraseId).push({
+            id: Number(link.tender_category_id),
+            name: link.tender_category_name,
+        });
+    }
     set.status = 200;
-    return { phrases: (await getAllGemInScopePhrases()) ?? [] };
+    return {
+        phrases: phrases.map((row) => ({
+            ...row,
+            categories: byPhrase.get(Number(row.id)) || [],
+        })),
+    };
 }
 
 export async function addGemInScopePhrase({ body, cookie, set }) {

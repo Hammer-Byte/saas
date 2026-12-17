@@ -102,21 +102,45 @@
                             <div>
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
-                                    HammerByte categories used to organise matched tenders.
+                                    Open a category to configure kind, active state, quantity range, phrases, and vendors.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-primary" id="gem-tender-category-add-btn">
                                 + Add category
                             </button>
                         </div>
-                        <div
-                            id="gem-tender-categories-empty"
-                            class="text-secondary d-none"
-                        >
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="gem-tender-categories-toolbar">
+                            <div class="input-group" style="max-width: 360px;">
+                                <input
+                                    type="search"
+                                    class="form-control"
+                                    id="gem-tender-categories-search"
+                                    placeholder="Search categories"
+                                    aria-label="Search categories"
+                                    autocomplete="off"
+                                />
+                                <button type="button" class="btn btn-outline-secondary" id="gem-tender-categories-search-clear">Clear</button>
+                            </div>
+                            <span class="text-secondary small" id="gem-tender-categories-count"></span>
+                        </div>
+                        <div id="gem-tender-categories-empty" class="text-secondary d-none">
                             No categories yet. Add one to start.
                         </div>
-                        <div id="gem-tender-categories-table-wrap">
-                            <div class="accordion" id="gem-tender-categories-list"></div>
+                        <div id="gem-tender-categories-no-match" class="text-secondary d-none">No categories match your search.</div>
+                        <div id="gem-tender-categories-table-wrap" class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Kind</th>
+                                        <th>Status</th>
+                                        <th>Quantity</th>
+                                        <th>Phrases</th>
+                                        <th>Vendors</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="gem-tender-categories-list"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -130,11 +154,10 @@
                             <div>
                                 <h2 class="h5 mb-1">In scope phrases</h2>
                                 <p class="text-secondary small mb-0">
-                                    While scanning, a newly added tender stays in scope only if its document text contains at least one
-                                    of these phrases, as a whole phrase (case-insensitive; the words must be next to each other, so
-                                    "website development" matches "Website Development" but not "development of website" or
-                                    "redevelopment"). A tender that matches none of them is marked out of scope on behalf of the user
-                                    who started the scan, with a comment saying so. Existing tenders are not affected.
+                                    Global unique phrases. Link them to one or more categories on each category’s detail page.
+                                    During a scan, only phrases linked to <strong>active</strong> categories are matched against
+                                    combined bid + scope-of-work text (whole phrase, case-insensitive). The category with the most
+                                    hits wins (ties: longer phrases, then older category). Existing tenders are not affected.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-primary" id="gem-phrase-add-btn">
@@ -181,6 +204,16 @@
                         GEM tender scan runs (today by default; pick a date range to see older ones).
                         A summary is emailed to whoever started the scan when it finishes.
                     </p>
+                    <div class="alert alert-light border small mt-3 mb-0">
+                        <strong>How category matching works</strong>
+                        <ol class="mb-0 ps-3">
+                            <li>Bid document and scope-of-work / specification PDFs are converted to text (pdftotext, OCR if needed) and combined.</li>
+                            <li>Each <em>active</em> category’s linked in-scope phrases are matched as whole phrases in that combined text.</li>
+                            <li>If a category has quantity applicable, it only competes when the tender quantity is within its min–max.</li>
+                            <li>The category with the highest phrase hit count is assigned to the tender; ties prefer longer matched phrases, then the older category.</li>
+                            <li>If no category scores at least one hit, the new tender is marked out of scope.</li>
+                        </ol>
+                    </div>
                 </div>
                 <%- include('common/gem-scan-history-panel') %>
             </div>
@@ -282,6 +315,7 @@
         tenderCategories: tenderCategories || [],
         inScopePhrases: inScopePhrases || [],
         vendors: vendors || [],
+        kindLabels: typeof GEM_TENDER_CATEGORY_KIND_LABELS !== "undefined" ? GEM_TENDER_CATEGORY_KIND_LABELS || {} : {},
         initialTab: firstTab,
         canStartScan: !!access.canStartScan,
     }).replace(/</g, "\\u003c") %>;

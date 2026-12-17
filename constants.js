@@ -267,6 +267,17 @@ export const GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS = {
     stopped: "Stopped",
 };
 
+/** HammerByte GEM tender category kind (product vs service). */
+export const GEM_TENDER_CATEGORY_KINDS = {
+    PRODUCT: "product",
+    SERVICE: "service",
+};
+
+export const GEM_TENDER_CATEGORY_KIND_LABELS = {
+    [GEM_TENDER_CATEGORY_KINDS.PRODUCT]: "Product",
+    [GEM_TENDER_CATEGORY_KINDS.SERVICE]: "Service",
+};
+
 /** Radio choice on a tender; each value is also the name of its boolean column. */
 export const GEM_TENDER_ELIGIBILITY_CHOICES = {
     ELIGIBLE: "eligible",

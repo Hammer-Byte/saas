@@ -1,0 +1,131 @@
+<%- include('common/header') %>
+
+<%
+    const kindLabels = GEM_TENDER_CATEGORY_KIND_LABELS || {};
+    const category = tenderCategory || {};
+    const categoryKind = category.kind === 'service' ? 'service' : 'product';
+    const isActive = Number(category.active) !== 0;
+    const qtyApplicable = !!Number(category.quantity_applicable);
+%>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { href: '/app/gem-categories', label: 'Scanner' },
+                { href: '/app/gem-categories?tab=categories', label: 'Categories' },
+                { label: category.name || 'Category' },
+            ],
+            heading: category.name || 'Category',
+            subtitle: 'Configure kind, active state, quantity, phrases, and vendors.',
+            actions: '<button type="button" class="btn btn-outline-danger" id="gem-category-delete-btn">Delete</button>',
+        }) %>
+
+        <div id="gem-category-alert" class="alert d-none" role="alert"></div>
+
+        <form id="gem-category-form" class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="gem-category-name" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="gem-category-name" maxlength="255" value="<%= category.name || '' %>" required />
+                    </div>
+                    <div class="col-md-6">
+                        <span class="form-label d-block">Kind</span>
+                        <div class="d-flex gap-3 mt-1">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="gem-category-kind" id="gem-category-kind-product" value="product" <%= categoryKind === 'product' ? 'checked' : '' %> />
+                                <label class="form-check-label" for="gem-category-kind-product"><%= kindLabels.product || 'Product' %></label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="gem-category-kind" id="gem-category-kind-service" value="service" <%= categoryKind === 'service' ? 'checked' : '' %> />
+                                <label class="form-check-label" for="gem-category-kind-service"><%= kindLabels.service || 'Service' %></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-check form-switch mt-4">
+                            <input class="form-check-input" type="checkbox" id="gem-category-active" <%= isActive ? 'checked' : '' %> />
+                            <label class="form-check-label" for="gem-category-active">Active (included in scan matching)</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="gem-category-qty-applicable" <%= qtyApplicable ? 'checked' : '' %> />
+                            <label class="form-check-label" for="gem-category-qty-applicable">Quantity applicable</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3" id="gem-category-qty-min-wrap">
+                        <label for="gem-category-qty-min" class="form-label">Quantity min</label>
+                        <input type="number" class="form-control" id="gem-category-qty-min" min="0" step="1" value="<%= category.quantity_min != null ? category.quantity_min : '' %>" />
+                    </div>
+                    <div class="col-md-3" id="gem-category-qty-max-wrap">
+                        <label for="gem-category-qty-max" class="form-label">Quantity max</label>
+                        <input type="number" class="form-control" id="gem-category-qty-max" min="0" step="1" value="<%= category.quantity_max != null ? category.quantity_max : '' %>" />
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-white border-0 px-4 pb-4">
+                <button type="submit" class="btn btn-primary" id="gem-category-save-btn">Save details</button>
+            </div>
+        </form>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                            <div>
+                                <h2 class="h5 mb-1">In-scope phrases</h2>
+                                <p class="text-secondary small mb-0">Phrases linked to this category (unique globally; can also belong to other categories).</p>
+                            </div>
+                        </div>
+                        <div class="input-group mb-3">
+                            <input type="text" class="form-control" id="gem-category-phrase-input" list="gem-category-phrase-suggestions" maxlength="255" placeholder="Link or create phrase" />
+                            <datalist id="gem-category-phrase-suggestions"></datalist>
+                            <button type="button" class="btn btn-outline-primary" id="gem-category-phrase-add-btn">Add</button>
+                        </div>
+                        <div id="gem-category-phrases-empty" class="text-secondary small d-none">No phrases linked yet.</div>
+                        <ul class="list-group list-group-flush" id="gem-category-phrases-list"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                            <div>
+                                <h2 class="h5 mb-1">Vendors</h2>
+                                <p class="text-secondary small mb-0">One vendor can belong to many categories. Saving here only updates this category.</p>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-primary" id="gem-category-vendors-save-btn">Save vendors</button>
+                        </div>
+                        <div class="mb-3">
+                            <input type="search" class="form-control form-control-sm" id="gem-category-vendors-search" placeholder="Filter vendors" autocomplete="off" />
+                        </div>
+                        <div id="gem-category-vendors-empty" class="text-secondary small d-none">No vendors yet.</div>
+                        <div class="row row-cols-1 g-2" id="gem-category-vendors-list" style="max-height: 420px; overflow: auto;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    window.__GEM_TENDER_CATEGORY_PAGE__ = <%- JSON.stringify({
+        category: tenderCategory || null,
+        phrases: categoryPhrases || [],
+        allPhrases: allPhrases || [],
+        vendors: vendors || [],
+        kindLabels: kindLabels || {},
+    }).replace(/</g, "\\u003c") %>;
+</script>
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/gem-tender-category.js" defer></script>
+<%- include('common/footer') %>

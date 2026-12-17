@@ -141,6 +141,12 @@
                 </h1>
                 <p class="text-secondary mb-1">
                     Category: <%= tender.tender_category_name || "-" %>
+                    <% if (tender.tender_category_kind) { %>
+                        · <%= tender.tender_category_kind === 'service' ? 'Service' : 'Product' %>
+                    <% } %>
+                    <% if (Number(tender.tender_category_quantity_applicable)) { %>
+                        · Qty <%= tender.tender_category_quantity_min %>–<%= tender.tender_category_quantity_max %>
+                    <% } %>
                     · Stage: <%= currentStage ? stageLabels[currentStage] : "No stage" %>
                 </p>
                 <div class="d-flex flex-wrap gap-1 align-items-center" id="gem-tender-status-badges">
@@ -340,12 +346,18 @@
                                 <%= !canOperateAssigned ? "disabled" : "" %>
                             >
                                 <option value="">No category</option>
-                                <% (tenderCategories || []).forEach(function (category) { %>
+                                <% (tenderCategories || []).forEach(function (category) {
+                                    const selected = Number(tender.tender_category_id) === Number(category.id);
+                                    const inactive = Number(category.active) === 0;
+                                    if (inactive && !selected) return;
+                                %>
                                     <option
                                         value="<%= category.id %>"
-                                        <%= Number(tender.tender_category_id) === Number(category.id) ? 'selected' : '' %>
+                                        <%= selected ? 'selected' : '' %>
                                     >
-                                        <%= category.name %>
+                                        <%= category.name %><%= inactive ? ' (inactive)' : '' %>
+                                        <% if (category.kind) { %> · <%= category.kind === 'service' ? 'Service' : 'Product' %><% } %>
+                                        <% if (Number(category.quantity_applicable)) { %> · Qty <%= category.quantity_min %>–<%= category.quantity_max %><% } %>
                                     </option>
                                 <% }) %>
                             </select>
