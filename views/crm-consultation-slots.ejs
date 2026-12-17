@@ -9,44 +9,27 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/crm" class="text-decoration-none">CRM</a> /
-                    Slots
-                </p>
-                <h1 class="h3 mb-1">Consultation slots</h1>
-                <p class="text-secondary mb-0">
-                    30-minute windows.
-                    <span data-readable-date="<%= from %>" data-date-format="DD/MM/YYYY"><%= from %></span>
-                    –
-                    <span data-readable-date="<%= to %>" data-date-format="DD/MM/YYYY"><%= to %></span>.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <form class="d-flex flex-wrap gap-2 align-items-end" method="get" action="/app/crm/consultation-slots">
-                    <div>
-                        <label for="slots-from" class="form-label small mb-1">From</label>
-                        <input type="date" class="form-control form-control-sm" id="slots-from" name="from" value="<%= from %>" />
-                    </div>
-                    <div>
-                        <label for="slots-to" class="form-label small mb-1">To</label>
-                        <input type="date" class="form-control form-control-sm" id="slots-to" name="to" value="<%= to %>" />
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
-                </form>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#slot-modal"
-                    id="open-add-slot-btn"
-                >
-                    Add slot
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/crm', label: 'CRM' },
+                { label: 'Slots' },
+            ],
+            heading: 'Consultation slots',
+            subtitleHtml:
+                '30-minute windows. ' +
+                '<span data-readable-date="' + from + '" data-date-format="DD/MM/YYYY">' + from + '</span>' +
+                ' – ' +
+                '<span data-readable-date="' + to + '" data-date-format="DD/MM/YYYY">' + to + '</span>.',
+            actions:
+                '<form class="d-flex flex-wrap gap-2 align-items-end" method="get" action="/app/crm/consultation-slots">' +
+                '<div><label for="slots-from" class="form-label small mb-1">From</label>' +
+                '<input type="date" class="form-control form-control-sm" id="slots-from" name="from" value="' + from + '" /></div>' +
+                '<div><label for="slots-to" class="form-label small mb-1">To</label>' +
+                '<input type="date" class="form-control form-control-sm" id="slots-to" name="to" value="' + to + '" /></div>' +
+                '<button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button></form>' +
+                '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#slot-modal" id="open-add-slot-btn">Add slot</button>',
+        }) %>
 
         <div id="slots-alert" class="alert d-none" role="alert"></div>
 

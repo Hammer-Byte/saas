@@ -45,7 +45,7 @@
                                     <td><%= role.title %></td>
                                     <td><%= role.active ? "Yes" : "No" %></td>
                                     <td>
-                                        <div class="d-inline-flex gap-1 justify-content-end flex-wrap hb-icon-actions">
+                                        <div class="d-inline-flex gap-1 justify-content-end flex-wrap align-items-center">
                                             <% if ((authorities || []).includes(AUTHORITIES.MANAGE_ROLE_AUTHORITIES)) { %>
                                             <button type="button" class="btn btn-sm btn-outline-secondary role-authorities-btn">Authorities</button>
                                             <% } %>

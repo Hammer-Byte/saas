@@ -3,15 +3,15 @@
 <%- include('common/app-navbar') %>
 
 <main class="hb-main">
-    <div class="container hb-page" style="max-width: 720px;">
-        <div class="mb-3">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                WhatsApp test
-            </p>
-            <h1 class="h3 mb-1">WhatsApp test</h1>
-            <p class="text-secondary mb-0">Send an approved Meta Cloud API template message to one recipient.</p>
-        </div>
+    <div class="container hb-page hb-page--narrow">
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { label: 'WhatsApp test' },
+            ],
+            heading: 'WhatsApp test',
+            subtitle: 'Send an approved Meta Cloud API template message to one recipient.',
+        }) %>
 
         <div id="whatsapp-alert" class="alert d-none" role="alert"></div>
 

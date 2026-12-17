@@ -20,41 +20,21 @@
     data-is-task-admin="<%= taskAdmin ? '1' : '0' %>"
 >
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> / Tasks
-                </p>
-                <h1 class="h3 mb-1">Tasks</h1>
-                <p class="text-secondary mb-0">Sprint week board and table. Backlog is managed separately.</p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#tasks-filters-panel"
-                    aria-controls="tasks-filters-panel"
-                >
-                    Filters
-                </button>
-                <a href="/app/tasks/backlog" class="btn btn-outline-secondary">Backlog</a>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#task-modal"
-                    id="open-add-task-btn"
-                >
-                    Add Task
-                </button>
-                <a href="/app/tasks/report" class="btn btn-outline-primary">Report</a>
-                <a href="/app/tasks/sprint-report" class="btn btn-outline-primary">Sprint burn</a>
-                <button type="button" class="btn btn-outline-secondary" id="tasks-export-csv-btn">
-                    Export CSV
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { label: 'Tasks' },
+            ],
+            heading: 'Tasks',
+            subtitle: 'Sprint week board and table. Backlog is managed separately.',
+            actions:
+                '<button type="button" class="btn btn-outline-secondary" data-bs-toggle="offcanvas" data-bs-target="#tasks-filters-panel" aria-controls="tasks-filters-panel">Filters</button>' +
+                '<a href="/app/tasks/backlog" class="btn btn-outline-secondary">Backlog</a>' +
+                '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#task-modal" id="open-add-task-btn">Add Task</button>' +
+                '<a href="/app/tasks/report" class="btn btn-outline-primary">Report</a>' +
+                '<a href="/app/tasks/sprint-report" class="btn btn-outline-primary">Sprint burn</a>' +
+                '<button type="button" class="btn btn-outline-secondary" id="tasks-export-csv-btn">Export CSV</button>',
+        }) %>
 
         <div id="tasks-alert" class="alert d-none" role="alert"></div>
 

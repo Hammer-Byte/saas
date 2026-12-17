@@ -52,9 +52,6 @@
     const tenderCategoryNameInput = document.getElementById("gem-tender-category-name");
     const tenderCategorySubmitButton = document.getElementById("gem-tender-category-submit-btn");
 
-    const editIcon = () => window.HB_ICON_PENCIL || "";
-    const deleteIcon = () => window.HB_ICON_TRASH || "";
-
     const escapeHtml = (value) => window.escapeHtml(value);
 
     async function apiRequest(url, method = "GET", body = undefined) {
@@ -335,9 +332,13 @@
                             <div class="text-break">${escapeHtml(item.phrase)}</div>
                             <div class="text-secondary small text-truncate">${cats || "Unassigned"}</div>
                         </div>
-                        <div class="btn-group btn-group-sm flex-shrink-0">
-                            <button type="button" class="btn btn-sm btn-outline-secondary hb-icon-btn gem-phrase-edit-btn" title="Edit phrase" aria-label="Edit phrase">${editIcon()}</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger hb-icon-btn gem-phrase-delete-btn" title="Delete phrase" aria-label="Delete phrase">${deleteIcon()}</button>
+                        <div class="flex-shrink-0">
+                            ${window.renderIconActionsHtml({
+                                editClass: "gem-phrase-edit-btn",
+                                deleteClass: "gem-phrase-delete-btn",
+                                editTitle: "Edit phrase",
+                                deleteTitle: "Delete phrase",
+                            })}
                         </div>
                     </div>
                 </div>`;

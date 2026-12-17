@@ -14,41 +14,43 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/contracts" class="text-decoration-none">Contracts</a> /
-                #<%= contract.id %>
-            </p>
-            <h1 class="h3 mb-1">Contract #<%= contract.id %></h1>
-            <p class="text-secondary mb-0">
-                <%= contract.full_name %><% if (contract.company) { %> — <%= contract.company %><% } %>
-                ·
-                <% if (is_signed) { %>
-                    <span class="badge text-bg-success">Signed</span>
-                <% } else { %>
-                    <span class="badge text-bg-secondary">Unsigned</span>
-                <% } %>
-                <% if (contractBroken) { %>
-                    <span class="badge text-bg-danger">Broken</span>
-                <% } %>
-            </p>
-            <% if (contractBroken) { %>
-                <p class="text-secondary small mt-2 mb-0">
-                    Broken on
-                    <span
-                        data-readable-date="<%= contract.broken_at || '' %>"
-                        data-date-format="DD/MM/YYYY HH:mm"
-                    ><%= contract.broken_at || "—" %></span>
-                    · effective
-                    <span
-                        data-readable-date="<%= contract.break_date || '' %>"
-                        data-date-format="DD/MM/YYYY HH:mm"
-                    ><%= contract.break_date || "—" %></span>
-                    · by <%= brokenByLabels[contract.broken_by] || contract.broken_by || "—" %>
-                </p>
-            <% } %>
-        </div>
+        <%
+            const escapeHeaderHtml = function (value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            };
+            let contractSubtitleHtml =
+                escapeHeaderHtml(contract.full_name || '') +
+                (contract.company ? ' — ' + escapeHeaderHtml(contract.company) : '') +
+                ' · ' +
+                (is_signed
+                    ? '<span class="badge text-bg-success">Signed</span>'
+                    : '<span class="badge text-bg-secondary">Unsigned</span>');
+            if (contractBroken) {
+                contractSubtitleHtml += ' <span class="badge text-bg-danger">Broken</span>';
+                contractSubtitleHtml +=
+                    '<p class="text-secondary small mt-2 mb-0">Broken on ' +
+                    '<span data-readable-date="' + escapeHeaderHtml(contract.broken_at || '') + '" data-date-format="DD/MM/YYYY HH:mm">' +
+                    escapeHeaderHtml(contract.broken_at || '—') + '</span>' +
+                    ' · effective ' +
+                    '<span data-readable-date="' + escapeHeaderHtml(contract.break_date || '') + '" data-date-format="DD/MM/YYYY HH:mm">' +
+                    escapeHeaderHtml(contract.break_date || '—') + '</span>' +
+                    ' · by ' + escapeHeaderHtml(brokenByLabels[contract.broken_by] || contract.broken_by || '—') +
+                    '</p>';
+            }
+        %>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/contracts', label: 'Contracts' },
+                { label: '#' + contract.id },
+            ],
+            heading: 'Contract #' + contract.id,
+            subtitleHtml: contractSubtitleHtml,
+        }) %>
 
         <div id="contract-alert" class="alert d-none" role="alert"></div>
 

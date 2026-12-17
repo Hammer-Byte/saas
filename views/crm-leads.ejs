@@ -9,46 +9,19 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/crm" class="text-decoration-none">CRM</a> /
-                    <a href="/app/crm/leads-hub" class="text-decoration-none">Leads</a> /
-                    List
-                </p>
-                <h1 class="h3 mb-1">Leads</h1>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#leads-filters-panel"
-                    aria-controls="leads-filters-panel"
-                >
-                    Filters
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-outline-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#lead-bulk-import-modal"
-                    id="open-bulk-import-btn"
-                >
-                    Bulk import
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#lead-modal"
-                    id="open-add-lead-btn"
-                >
-                    Add lead
-                </button>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/crm', label: 'CRM' },
+                { href: '/app/crm/leads-hub', label: 'Leads' },
+                { label: 'List' },
+            ],
+            heading: 'Leads',
+            actions:
+                '<button type="button" class="btn btn-outline-secondary" data-bs-toggle="offcanvas" data-bs-target="#leads-filters-panel" aria-controls="leads-filters-panel">Filters</button>' +
+                '<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#lead-bulk-import-modal" id="open-bulk-import-btn">Bulk import</button>' +
+                '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#lead-modal" id="open-add-lead-btn">Add lead</button>',
+        }) %>
 
         <div class="card border-0 shadow-sm mb-3">
             <div class="card-body py-3">

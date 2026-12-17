@@ -22,7 +22,12 @@
             ],
             heading: category.name || 'Category',
             subtitle: 'Configure kind, active state, quantity, phrases, and vendors.',
-            actions: '<button type="button" class="btn btn-outline-danger" id="gem-category-delete-btn">Delete</button>',
+            actions: include('common/icon-actions', {
+                edit: false,
+                deleteId: 'gem-category-delete-btn',
+                deleteClass: '',
+                deleteTitle: 'Delete category',
+            }),
         }) %>
 
         <div id="gem-category-alert" class="alert d-none" role="alert"></div>

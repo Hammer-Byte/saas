@@ -51,84 +51,36 @@
 
 <main class="hb-main gem-tenders-page">
     <div class="container hb-page gem-tenders-page-inner">
-        <div class="gem-tenders-page-header mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                    Tenders
-                </p>
-                <h1 class="h3 mb-1">Tenders</h1>
-                <p class="text-secondary mb-0">
-                    GEM tenders ending
-                    <span
-                        class="gem-tenders-range-highlight"
-                        title="Selected ends-at date range"
-                    >
-                        <span data-readable-date="<%= from %>" data-date-format="DD/MM/YYYY"><%= from %></span>
-                        –
-                        <span data-readable-date="<%= to %>" data-date-format="DD/MM/YYYY"><%= to %></span>
-                    </span>.
-                    Open a tender for details and actions.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary rounded-circle gem-tenders-refresh-btn"
-                    id="gem-tenders-refresh-btn"
-                    title="Refresh tenders"
-                    aria-label="Refresh tenders"
-                >
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="16"
-                        height="16"
-                        fill="currentColor"
-                        viewBox="0 0 16 16"
-                        aria-hidden="true"
-                        class="gem-tenders-refresh-icon"
-                    >
-                        <path
-                            fill-rule="evenodd"
-                            d="M8 3a5 5 0 1 0 4.546 2.5.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"
-                        />
-                        <path
-                            d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.975 2.14a.25.25 0 0 1 0 .384l-2.975 2.14a.25.25 0 0 1-.41-.192"
-                        />
-                    </svg>
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    id="gem-tenders-filters-toggle"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#gem-tenders-filters-panel"
-                    aria-controls="gem-tenders-filters-panel"
-                >
-                    Filters &amp; Columns
-                    <span class="badge text-bg-primary ms-1 d-none" id="gem-filters-count"></span>
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    id="gem-add-tender-btn"
-                    data-bs-toggle="modal"
-                    data-bs-target="#gem-add-tender-modal"
-                >
-                    Add tenders
-                </button>
-                <a
-                    id="gem-tenders-report-link"
-                    href="/app/gem-tender-report?from=<%= from %>&to=<%= to %>"
-                    class="btn btn-outline-primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    Report
-                </a>
-            </div>
-        </div>
+        <%
+            const gemTendersRefreshSvg =
+                '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" class="gem-tenders-refresh-icon">' +
+                '<path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.5.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2z"/>' +
+                '<path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.975 2.14a.25.25 0 0 1 0 .384l-2.975 2.14a.25.25 0 0 1-.41-.192"/>' +
+                '</svg>';
+            const gemTendersActions =
+                '<button type="button" class="btn btn-outline-secondary rounded-circle gem-tenders-refresh-btn" id="gem-tenders-refresh-btn" title="Refresh tenders" aria-label="Refresh tenders">' +
+                gemTendersRefreshSvg +
+                '</button>' +
+                '<button type="button" class="btn btn-outline-secondary" id="gem-tenders-filters-toggle" data-bs-toggle="offcanvas" data-bs-target="#gem-tenders-filters-panel" aria-controls="gem-tenders-filters-panel">Filters &amp; Columns <span class="badge text-bg-primary ms-1 d-none" id="gem-filters-count"></span></button>' +
+                '<button type="button" class="btn btn-primary" id="gem-add-tender-btn" data-bs-toggle="modal" data-bs-target="#gem-add-tender-modal">Add tenders</button>' +
+                '<a id="gem-tenders-report-link" href="/app/gem-tender-report?from=' + from + '&to=' + to + '" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">Report</a>';
+        %>
+        <%- include('common/page-header', {
+            headerClass: 'gem-tenders-page-header',
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { label: 'Tenders' },
+            ],
+            heading: 'Tenders',
+            subtitleHtml:
+                'GEM tenders ending <span class="gem-tenders-range-highlight" title="Selected ends-at date range">' +
+                '<span data-readable-date="' + from + '" data-date-format="DD/MM/YYYY">' + from + '</span>' +
+                ' – ' +
+                '<span data-readable-date="' + to + '" data-date-format="DD/MM/YYYY">' + to + '</span>' +
+                '</span>. Open a tender for details and actions.',
+            actions: gemTendersActions,
+        }) %>
         <div class="card border-0 shadow-sm mb-3 gem-tenders-filter-card" id="gem-tenders-tracking">
             <div class="card-body py-2 px-3">
                 <div class="d-flex flex-wrap gap-1" id="gem-quick-views" role="group" aria-label="Quick views">

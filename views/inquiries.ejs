@@ -26,49 +26,29 @@
 
 <main class="hb-main inquiries-page">
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> / Inquiries
-                </p>
-                <h1 class="h3 mb-1">Inquiries</h1>
-                <p class="text-secondary mb-0">
-                    Created
-                    <span data-readable-date="<%= from %>" data-date-format="DD/MM/YYYY"><%= from %></span>
-                    –
-                    <span data-readable-date="<%= to %>" data-date-format="DD/MM/YYYY"><%= to %></span>.
-                </p>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-                <button
-                    type="button"
-                    class="btn btn-outline-secondary"
-                    data-bs-toggle="offcanvas"
-                    data-bs-target="#inquiries-filters-panel"
-                    aria-controls="inquiries-filters-panel"
-                >
-                    Filters
-                </button>
-                <% if (isAdmin) { %>
-                    <button
-                        type="button"
-                        class="btn btn-primary"
-                        data-bs-toggle="modal"
-                        data-bs-target="#inquiry-add-modal"
-                    >
-                        Add inquiry
-                    </button>
-                <% } %>
-                <a
-                    href="/app/inquiries-report?from=<%= from %>&to=<%= to %>"
-                    class="btn btn-outline-primary"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    Report
-                </a>
-            </div>
-        </div>
+        <%
+            let inquiriesActions =
+                '<button type="button" class="btn btn-outline-secondary" data-bs-toggle="offcanvas" data-bs-target="#inquiries-filters-panel" aria-controls="inquiries-filters-panel">Filters</button>';
+            if (isAdmin) {
+                inquiriesActions +=
+                    '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#inquiry-add-modal">Add inquiry</button>';
+            }
+            inquiriesActions +=
+                '<a href="/app/inquiries-report?from=' + from + '&to=' + to + '" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">Report</a>';
+        %>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { label: 'Inquiries' },
+            ],
+            heading: 'Inquiries',
+            subtitleHtml:
+                'Created ' +
+                '<span data-readable-date="' + from + '" data-date-format="DD/MM/YYYY">' + from + '</span>' +
+                ' – ' +
+                '<span data-readable-date="' + to + '" data-date-format="DD/MM/YYYY">' + to + '</span>.',
+            actions: inquiriesActions,
+        }) %>
 
         <p class="text-secondary small mb-3" id="inquiries-filter-status" role="status"></p>
         <div id="inquiry-add-alert" class="alert d-none" role="alert"></div>

@@ -52,6 +52,10 @@
     padding-bottom: var(--hb-page-pad-y);
 }
 
+.hb-page--narrow {
+    max-width: 720px;
+}
+
 .hb-main {
     background-color: var(--hb-paper);
     min-height: 100vh;

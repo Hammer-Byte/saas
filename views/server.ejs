@@ -4,20 +4,16 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/servers" class="text-decoration-none">Servers</a> /
-                <%= server.name %>
-            </p>
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                <div>
-                    <h1 class="h3 mb-1"><%= server.name %></h1>
-                    <p class="text-secondary mb-0"><%= server.location %></p>
-                </div>
-                <a href="/app/servers" class="btn btn-outline-secondary">Back to servers</a>
-            </div>
-        </div>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/servers', label: 'Servers' },
+                { label: server.name },
+            ],
+            heading: server.name,
+            subtitle: server.location,
+            actions: '<a href="/app/servers" class="btn btn-outline-secondary">Back to servers</a>',
+        }) %>
 
         <div
             class="card border-0 shadow-sm mb-4"

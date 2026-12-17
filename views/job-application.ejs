@@ -14,39 +14,37 @@
         data-applicant-id="<%= applicant.id %>"
         data-shortlisted="<%= shortlisted ? '1' : '0' %>"
     >
-        <div class="mb-4">
-            <p class="text-secondary small mb-1">
-                <a href="/app" class="text-decoration-none">App</a> /
-                <a href="/app/jobs" class="text-decoration-none">Jobs</a> /
-                <a href="/app/jobs/<%= applicant.job_position_id %>" class="text-decoration-none">
-                    <%= applicant.job_title %>
-                </a>
-                / <%= applicant.full_name %>
-            </p>
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                <div>
-                    <h1 class="h3 mb-1"><%= applicant.full_name %></h1>
-                    <p class="text-secondary mb-0">
-                        Applied for
-                        <a href="/app/jobs/<%= applicant.job_position_id %>" class="text-decoration-none">
-                            <%= applicant.job_title %>
-                        </a>
-                    </p>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <% if (shortlisted) { %>
-                        <span class="badge text-bg-success align-self-center">Shortlisted</span>
-                    <% } else { %>
-                        <span class="badge text-bg-secondary align-self-center">Not shortlisted</span>
-                    <% } %>
-                    <% if (decision === "selected") { %>
-                        <span class="badge text-bg-success align-self-center">Selected</span>
-                    <% } else if (decision === "rejected") { %>
-                        <span class="badge text-bg-danger align-self-center">Rejected</span>
-                    <% } %>
-                </div>
-            </div>
-        </div>
+        <%
+            const escapeHeaderHtml = function (value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            };
+            let jobAppActions = shortlisted
+                ? '<span class="badge text-bg-success align-self-center">Shortlisted</span>'
+                : '<span class="badge text-bg-secondary align-self-center">Not shortlisted</span>';
+            if (decision === "selected") {
+                jobAppActions += '<span class="badge text-bg-success align-self-center">Selected</span>';
+            } else if (decision === "rejected") {
+                jobAppActions += '<span class="badge text-bg-danger align-self-center">Rejected</span>';
+            }
+            const jobTitleSafe = escapeHeaderHtml(applicant.job_title);
+        %>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/jobs', label: 'Jobs' },
+                { href: '/app/jobs/' + applicant.job_position_id, label: applicant.job_title },
+                { label: applicant.full_name },
+            ],
+            heading: applicant.full_name,
+            subtitleHtml:
+                'Applied for <a href="/app/jobs/' + Number(applicant.job_position_id) + '" class="text-decoration-none">' +
+                jobTitleSafe + '</a>',
+            actions: jobAppActions,
+        }) %>
 
         <div id="job-application-alert" class="alert d-none" role="alert"></div>
 

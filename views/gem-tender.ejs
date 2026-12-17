@@ -122,43 +122,47 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/gem-tenders" class="text-decoration-none">GEM Tenders</a> /
-                    <a href="/app/gem-tenders/list" class="text-decoration-none">Tenders</a> /
-                    <%= tender.tender_id %>
-                </p>
-                <h1 class="h3 mb-1">
-                    <% if (bidOpenHref) { %>
-                        <a href="<%= bidOpenHref %>" target="_blank" rel="noopener noreferrer">
-                            <%= tender.tender_id %>
-                        </a>
-                    <% } else { %>
-                        <%= tender.tender_id %>
-                    <% } %>
-                </h1>
-                <p class="text-secondary mb-1">
-                    Category: <%= tender.tender_category_name || "-" %>
-                    <% if (tender.tender_category_kind) { %>
-                        · <%= tender.tender_category_kind === 'service' ? 'Service' : 'Product' %>
-                    <% } %>
-                    <% if (Number(tender.tender_category_quantity_applicable)) { %>
-                        · Qty <%= tender.tender_category_quantity_min %>–<%= tender.tender_category_quantity_max %>
-                    <% } %>
-                    · Stage: <%= currentStage ? stageLabels[currentStage] : "No stage" %>
-                </p>
-                <div class="d-flex flex-wrap gap-1 align-items-center" id="gem-tender-status-badges">
-                    <% statusBadges.forEach(function (badge) { %>
-                        <span class="badge bg-<%= badge.variant %> gem-tender-status-badge<%= badge.icon === 'flag' && isP1 ? ' gem-tender-p1-badge' : '' %>">
-                            <span class="gem-tender-badge-icon" data-icon="<%= badge.icon || '' %>" aria-hidden="true"></span>
-                            <%= badge.label %>
-                        </span>
-                    <% }) %>
-                </div>
-            </div>
-        </div>
+        <%
+            const escapeHeaderHtml = function (value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            };
+            const tenderIdSafe = escapeHeaderHtml(tender.tender_id);
+            const gemTenderHeadingHtml = bidOpenHref
+                ? '<a href="' + escapeHeaderHtml(bidOpenHref) + '" target="_blank" rel="noopener noreferrer">' + tenderIdSafe + '</a>'
+                : tenderIdSafe;
+            let gemTenderSubtitleHtml =
+                '<p class="mb-1">Category: ' + escapeHeaderHtml(tender.tender_category_name || '-') +
+                (tender.tender_category_kind
+                    ? ' · ' + (tender.tender_category_kind === 'service' ? 'Service' : 'Product')
+                    : '') +
+                (Number(tender.tender_category_quantity_applicable)
+                    ? ' · Qty ' + escapeHeaderHtml(tender.tender_category_quantity_min) + '–' + escapeHeaderHtml(tender.tender_category_quantity_max)
+                    : '') +
+                ' · Stage: ' + escapeHeaderHtml(currentStage ? stageLabels[currentStage] : 'No stage') +
+                '</p><div class="d-flex flex-wrap gap-1 align-items-center" id="gem-tender-status-badges">';
+            statusBadges.forEach(function (badge) {
+                gemTenderSubtitleHtml +=
+                    '<span class="badge bg-' + escapeHeaderHtml(badge.variant) + ' gem-tender-status-badge' +
+                    (badge.icon === 'flag' && isP1 ? ' gem-tender-p1-badge' : '') + '">' +
+                    '<span class="gem-tender-badge-icon" data-icon="' + escapeHeaderHtml(badge.icon || '') + '" aria-hidden="true"></span> ' +
+                    escapeHeaderHtml(badge.label) + '</span>';
+            });
+            gemTenderSubtitleHtml += '</div>';
+        %>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/gem-tenders', label: 'GEM Tenders' },
+                { href: '/app/gem-tenders/list', label: 'Tenders' },
+                { label: tender.tender_id },
+            ],
+            headingHtml: gemTenderHeadingHtml,
+            subtitleHtml: gemTenderSubtitleHtml,
+        }) %>
 
         <div id="gem-tender-alert" class="alert d-none" role="alert"></div>
 

@@ -88,38 +88,47 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-3 d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <p class="text-secondary small mb-1">
-                    <a href="/app" class="text-decoration-none">App</a> /
-                    <a href="/app/tasks" class="text-decoration-none">Tasks</a> /
-                    <%= task.title %>
-                </p>
-                <h1 class="h3 mb-1"><%= task.title %></h1>
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <span class="hb-task-state hb-task-state--<%= taskState %>"><%= stateLabels[taskState] || taskState %></span>
-                    <span class="hb-task-priority hb-task-priority--<%= taskPriority %>"><%= priorityLabels[taskPriority] || taskPriority %></span>
-                    <% if (isOverdue) { %>
-                        <span class="hb-task-overdue">Overdue</span>
-                    <% } %>
-                    <% if (invoiced) { %>
-                        <a href="/app/invoices/<%= task.customer_invoice_id %>" class="hb-task-invoiced text-decoration-none">
-                            <%- icon('invoice') %>Invoiced <%= invoiceLabel %>
-                        </a>
-                    <% } %>
-                </div>
-                <p class="text-secondary mb-0 small">
-                    Created by <%= task.created_by_full_name || task.created_by_email || "—" %>
-                </p>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-                <% if ((task.state || "") === TASK_STATES.BACKLOG || !selectedSprintWeek) { %>
-                    <a href="/app/tasks/backlog" class="btn btn-outline-secondary">Backlog</a>
-                <% } else { %>
-                    <a href="/app/tasks" class="btn btn-outline-secondary">Sprint board</a>
-                <% } %>
-            </div>
-        </div>
+        <%
+            const escapeHeaderHtml = function (value) {
+                return String(value == null ? '' : value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            };
+            let taskSubtitleHtml =
+                '<div class="d-flex flex-wrap align-items-center gap-2 mb-1">' +
+                '<span class="hb-task-state hb-task-state--' + escapeHeaderHtml(taskState) + '">' +
+                escapeHeaderHtml(stateLabels[taskState] || taskState) + '</span>' +
+                '<span class="hb-task-priority hb-task-priority--' + escapeHeaderHtml(taskPriority) + '">' +
+                escapeHeaderHtml(priorityLabels[taskPriority] || taskPriority) + '</span>';
+            if (isOverdue) {
+                taskSubtitleHtml += '<span class="hb-task-overdue">Overdue</span>';
+            }
+            if (invoiced) {
+                taskSubtitleHtml +=
+                    '<a href="/app/invoices/' + Number(task.customer_invoice_id) + '" class="hb-task-invoiced text-decoration-none">' +
+                    icon('invoice') + 'Invoiced ' + escapeHeaderHtml(invoiceLabel) + '</a>';
+            }
+            taskSubtitleHtml +=
+                '</div><p class="text-secondary mb-0 small">Created by ' +
+                escapeHeaderHtml(task.created_by_full_name || task.created_by_email || "—") +
+                '</p>';
+            const taskHeaderActions =
+                (task.state || "") === TASK_STATES.BACKLOG || !selectedSprintWeek
+                    ? '<a href="/app/tasks/backlog" class="btn btn-outline-secondary">Backlog</a>'
+                    : '<a href="/app/tasks" class="btn btn-outline-secondary">Sprint board</a>';
+        %>
+        <%- include('common/page-header', {
+            breadcrumbs: [
+                { href: '/app', label: 'App' },
+                { href: '/app/tasks', label: 'Tasks' },
+                { label: task.title },
+            ],
+            heading: task.title,
+            subtitleHtml: taskSubtitleHtml,
+            actions: taskHeaderActions,
+        }) %>
 
         <div id="task-alert" class="alert d-none" role="alert"></div>
 
