@@ -15,7 +15,7 @@
     const priorityKeys = ["p1", "p2", "p3", "p4", "p5"];
     const currentPriority = priorityKeys.includes(String(tender.priority || "").toLowerCase())
         ? String(tender.priority).toLowerCase()
-        : "p3";
+        : "p5";
     const isP1 = currentPriority === "p1";
     const minFilingDocuments = Number(GEM_TENDER_FILING_MIN_DOCUMENTS || 2);
     const currentStage = stageLabels[tender.stage] ? tender.stage : null;

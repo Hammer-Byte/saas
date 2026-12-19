@@ -442,14 +442,14 @@
                 const { ok, data } = await apiRequest(`/api/gem-in-scope-phrases/${id}`, "DELETE");
                 if (!ok) {
                     showAlert(alertElement, data.error || "Failed to delete phrase.");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({ top: 0, behavior: "smooth" });
                     return;
                 }
                 await loadPhrases();
             } catch (error) {
                 console.error(error);
                 showAlert(alertElement, "Failed to delete phrase.");
-                window.scrollTo({ top: 0, behavior: "smooth" });
+            window.scrollTo({ top: 0, behavior: "smooth" });
             }
         }
     });

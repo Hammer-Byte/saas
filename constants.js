@@ -167,6 +167,8 @@ export const GEM_TENDER_PRIORITY_LABELS = {
     [GEM_TENDER_PRIORITIES.P5]: "P5",
 };
 
+export const GEM_TENDER_DEFAULT_PRIORITY = GEM_TENDER_PRIORITIES.P5;
+
 /** Stage is NULL until the tender is marked eligible; only these values are allowed after. */
 export const GEM_TENDER_STAGES = {
     READY_TO_START: "ready_to_start",

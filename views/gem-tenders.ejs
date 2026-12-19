@@ -924,7 +924,7 @@
                                         const isHidden = !!Number(tender.hidden) || tender.hidden === true;
                                         const priority = ["p1","p2","p3","p4","p5"].includes(String(tender.priority || "").toLowerCase())
                                             ? String(tender.priority).toLowerCase()
-                                            : "p3";
+                                            : "p5";
                                         const priorityLabel = (GEM_TENDER_PRIORITY_LABELS || {})[priority] || priority.toUpperCase();
                                     %>
                                     <tr

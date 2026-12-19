@@ -46,6 +46,7 @@ import {
     eligibilityPatch,
     isWorkableEligibilityChoice,
 } from "../libs/gem_tender_eligibility.js";
+import { assignGemTenderPriorityById } from "../libs/gem_tender_priority.js";
 import { getCurrentUser } from "./authentication.js";
 import { canAssignGemTenderVendors } from "./gem_vendors.js";
 
@@ -566,7 +567,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
     }
 
     // ---- Priority ----
-    const previousPriority = String(gemTender.priority || GEM_TENDER_PRIORITIES.P3).toLowerCase();
+    const previousPriority = String(gemTender.priority || GEM_TENDER_PRIORITIES.P5).toLowerCase();
     let nextPriority = previousPriority;
     if (bodyHasField(body, "priority")) {
         const requested = String(body.priority || "").trim().toLowerCase();
@@ -597,10 +598,17 @@ export async function updateGemTender({ params, body, cookie, set }) {
 
     if (priorityChanging) {
         patch.priority = nextPriority;
+        patch.priority_manual = 1;
         activities.push(
             `Changed priority from ${GEM_TENDER_PRIORITY_LABELS[previousPriority] || previousPriority.toUpperCase()} to ${GEM_TENDER_PRIORITY_LABELS[nextPriority] || nextPriority.toUpperCase()}`,
         );
     }
+
+    const eligibilityResetOnUnassign =
+        assigneeChanging &&
+        nextAssigneeUserId == null &&
+        previousStage !== GEM_TENDER_STAGES.FILED &&
+        !!previousChoice;
 
     let nextStage = bodyHasField(patch, "stage") ? patch.stage : previousStage;
     if (bodyHasField(body, "stage")) {
@@ -845,6 +853,14 @@ export async function updateGemTender({ params, body, cookie, set }) {
         });
     }
 
+    if (eligibilityChanging || eligibilityResetOnUnassign) {
+        try {
+            await assignGemTenderPriorityById({ id: gemTender.id });
+        } catch (error) {
+            logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
+        }
+    }
+
     const updatedGemTender = await getGemTenderById({ id: gemTender.id });
 
     if (assigneeChanging && nextAssignee) {
@@ -1054,6 +1070,11 @@ export async function bulkSetGemTenderEligibility({ body, cookie, set }) {
 
             const choicePatch = eligibilityPatch({ choice });
             await updateGemTenderById({ id: gemTender.id, ...choicePatch });
+            try {
+                await assignGemTenderPriorityById({ id: gemTender.id });
+            } catch (error) {
+                logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
+            }
             return {
                 activities: eligibilityActivities({
                     previousChoice,
@@ -1166,6 +1187,13 @@ export async function bulkAssignGemTenders({ body, cookie, set }) {
                     }
                 }
                 await updateGemTenderById(patch);
+                if (previousChoice && previousStage !== GEM_TENDER_STAGES.FILED) {
+                    try {
+                        await assignGemTenderPriorityById({ id: gemTender.id });
+                    } catch (error) {
+                        logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
+                    }
+                }
                 return { activities };
             }
 

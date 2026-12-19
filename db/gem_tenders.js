@@ -642,7 +642,10 @@ export async function updateGemTenderById(patch = {}) {
         pushAssignment("buyer_phone", phone);
     }
     if (has("priority")) {
-        pushAssignment("priority", String(patch.priority || "p3").toLowerCase());
+        pushAssignment("priority", String(patch.priority || "p5").toLowerCase());
+    }
+    if (has("priority_manual")) {
+        pushAssignment("priority_manual", patch.priority_manual ? 1 : 0);
     }
     if (has("stage")) {
         pushAssignment("stage", patch.stage == null ? null : String(patch.stage));
@@ -740,6 +743,8 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET buyer_phone = ${value} WHERE id = ${id}`;
                     case "priority":
                         return sql`UPDATE GEM_TENDERS SET priority = ${value} WHERE id = ${id}`;
+                    case "priority_manual":
+                        return sql`UPDATE GEM_TENDERS SET priority_manual = ${value} WHERE id = ${id}`;
                     case "stage":
                         return sql`UPDATE GEM_TENDERS SET stage = ${value} WHERE id = ${id}`;
                     case "assignee_user_id":
@@ -972,4 +977,58 @@ export async function markUnattendedGemTenders({ as_of_datetime = null, lock_mes
               AND end_date_time < ${cutoff}
         `,
     });
+}
+
+/** Rows the auto-priority scorer may rewrite (manual P-levels stay put). */
+export async function getGemTendersForPriorityAssign() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                id,
+                priority,
+                priority_manual,
+                eligible,
+                probably_eligible,
+                requires_review,
+                end_date_time,
+                location,
+                ministry,
+                department,
+                organization,
+                office,
+                buyer_name,
+                extracted_text
+            FROM GEM_TENDERS
+            WHERE priority_manual IS NULL
+               OR priority_manual = 0
+        `,
+    )
+        .then((rows) => rows || [])
+        .catch((error) => {
+            logger.error(`getGemTendersForPriorityAssign: ${error}`);
+            return [];
+        });
+}
+
+/** Write an auto-assigned priority. Skips rows a person already locked. */
+export async function updateGemTenderAutoPriorityById({ id, priority }) {
+    const tenderId = Number(id);
+    const nextPriority = String(priority || "p5").toLowerCase();
+    if (!(tenderId >= 1)) {
+        throw new Error("updateGemTenderAutoPriorityById: invalid id");
+    }
+    try {
+        await executeSQLQuery(
+            (sql) => sql`
+                UPDATE GEM_TENDERS
+                SET priority = ${nextPriority}
+                WHERE id = ${tenderId}
+                  AND (priority_manual IS NULL OR priority_manual = 0)
+            `,
+        );
+        return true;
+    } catch (error) {
+        logger.error(`updateGemTenderAutoPriorityById: ${error}`);
+        throw error;
+    }
 }

@@ -888,8 +888,8 @@
                 const rowId = Number(tender.id || 0);
                 const priority = ["p1","p2","p3","p4","p5"].includes(String(tender.priority || "").toLowerCase())
                     ? String(tender.priority).toLowerCase()
-                    : "p3";
-                const priorityLabel = (priority || "p3").toUpperCase();
+                    : "p5";
+                const priorityLabel = (priority || "p5").toUpperCase();
 
                 return `<tr
                     class="hb-row-link${priority === "p1" ? " gem-tender-row-p1" : ""}"

@@ -214,7 +214,7 @@
         assigneeUserId: detail.dataset.assigneeUserId || "",
         tenderCategoryId: detail.dataset.tenderCategoryId || "",
         eligibility: detail.dataset.eligibility || "",
-        priority: detail.dataset.priority || "p3",
+        priority: detail.dataset.priority || "p5",
         stage: detail.dataset.stage || "",
         vendorIds: String(detail.dataset.vendorIds || "")
             .split(",")

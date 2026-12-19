@@ -23,6 +23,17 @@ import {
     searchTendersByKeyword,
 } from "./tenderer/gem_crawler.js";
 import { GEM_SEARCH_MODES } from "./tenderer/gem_pom.js";
+import { assignOpenGemTenderPriorities } from "./gem_tender_priority.js";
+
+async function assignPrioritiesAfterScan() {
+    try {
+        const updated = await assignOpenGemTenderPriorities();
+        logger.info(`gem tender priority assign updated ${updated} tender(s)`);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`gem tender priority assign failed: ${message}`);
+    }
+}
 
 let queueTail = Promise.resolve();
 
@@ -354,6 +365,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
 
     // Always tell whoever started the scan how it went (completed, errors, failed or stopped).
     if (trackRun) await notifyGemScanFinished({ runId });
+    await assignPrioritiesAfterScan();
 }
 
 async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
@@ -539,6 +551,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
     }
 
     if (trackRun) await notifyGemScanFinished({ runId });
+    await assignPrioritiesAfterScan();
 }
 
 /**
@@ -580,5 +593,6 @@ export async function initGemScanRunner() {
     for (const runId of interruptedRunIds) {
         await notifyGemScanFinished({ runId });
     }
+    await assignPrioritiesAfterScan();
     logger.info("GeM scan runner ready");
 }
