@@ -280,6 +280,32 @@ export const GEM_TENDER_CATEGORY_KIND_LABELS = {
     [GEM_TENDER_CATEGORY_KINDS.SERVICE]: "Service",
 };
 
+function gemTenderFlagOn(value) {
+    return value === true || value === 1 || value === "1";
+}
+
+/** Copy a category Kind onto a tender. Uncategorized stays both off. */
+export function gemTenderTypeFlagsFromCategoryKind(kind) {
+    if (kind == null || String(kind).trim() === "") {
+        return { is_product: false, is_service: false };
+    }
+    if (String(kind).trim().toLowerCase() === GEM_TENDER_CATEGORY_KINDS.SERVICE) {
+        return { is_product: false, is_service: true };
+    }
+    return { is_product: true, is_service: false };
+}
+
+export function gemTenderTypeIsUnset(tender = {}) {
+    return !gemTenderFlagOn(tender.is_product) && !gemTenderFlagOn(tender.is_service);
+}
+
+export function gemTenderTypeLabel(tender = {}) {
+    const parts = [];
+    if (gemTenderFlagOn(tender.is_product)) parts.push("Product");
+    if (gemTenderFlagOn(tender.is_service)) parts.push("Service");
+    return parts.join(" · ");
+}
+
 /** Radio choice on a tender; each value is also the name of its boolean column. */
 export const GEM_TENDER_ELIGIBILITY_CHOICES = {
     ELIGIBLE: "eligible",

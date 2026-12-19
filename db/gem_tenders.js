@@ -51,6 +51,8 @@ export async function createGemTender({
     specification_links = null,
     quantity = 0,
     emd_amount = 0,
+    is_product = false,
+    is_service = false,
 }) {
     const quantityValue = Number(quantity);
     const safeQuantity =
@@ -119,6 +121,8 @@ export async function createGemTender({
                     specification_links: serializeSpecificationLinks(specification_links),
                     quantity: safeQuantity,
                     emd_amount: safeEmdAmount,
+                    ...(is_product ? { is_product: true } : {}),
+                    ...(is_service ? { is_service: true } : {}),
                 },
                 "category_group_id",
                 "tender_category_id",
@@ -148,6 +152,8 @@ export async function createGemTender({
                 "specification_links",
                 "quantity",
                 "emd_amount",
+                ...(is_product ? ["is_product"] : []),
+                ...(is_service ? ["is_service"] : []),
             )}
         `,
     )
@@ -306,6 +312,9 @@ export async function getGemTendersMissingExtractedText() {
                 specification_links,
                 in_scope_phrase,
                 in_scope_phrases_json,
+                tender_category_id,
+                is_product,
+                is_service,
                 extracted_text
             FROM GEM_TENDERS
             WHERE extracted_text IS NULL
@@ -623,6 +632,8 @@ export async function updateGemTenderById(patch = {}) {
         "requires_review",
         "missed",
         "unattended",
+        "is_product",
+        "is_service",
     ]) {
         if (has(flag)) {
             pushAssignment(flag, !!patch[flag]);
@@ -735,6 +746,10 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET missed = ${value} WHERE id = ${id}`;
                     case "unattended":
                         return sql`UPDATE GEM_TENDERS SET unattended = ${value} WHERE id = ${id}`;
+                    case "is_product":
+                        return sql`UPDATE GEM_TENDERS SET is_product = ${value} WHERE id = ${id}`;
+                    case "is_service":
+                        return sql`UPDATE GEM_TENDERS SET is_service = ${value} WHERE id = ${id}`;
                     case "filed":
                         return sql`UPDATE GEM_TENDERS SET filed = ${value} WHERE id = ${id}`;
                     case "quote":

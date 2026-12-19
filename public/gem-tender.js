@@ -3,6 +3,8 @@
     const alertElement = document.getElementById("gem-tender-alert");
     const stageSelect = document.getElementById("gem-tender-stage");
     const tenderCategorySelect = document.getElementById("gem-tender-category");
+    const tenderProductCheckbox = document.getElementById("gem-tender-is-product");
+    const tenderServiceCheckbox = document.getElementById("gem-tender-is-service");
     const eligibilityFieldset = document.getElementById("gem-tender-eligibility");
     const prioritySelect = document.getElementById("gem-tender-priority");
     const reasonModalElement = document.getElementById("gem-tender-eligibility-reason-modal");
@@ -213,6 +215,8 @@
     const baseline = {
         assigneeUserId: detail.dataset.assigneeUserId || "",
         tenderCategoryId: detail.dataset.tenderCategoryId || "",
+        isProduct: detail.dataset.isProduct === "1",
+        isService: detail.dataset.isService === "1",
         eligibility: detail.dataset.eligibility || "",
         priority: detail.dataset.priority || "p5",
         stage: detail.dataset.stage || "",
@@ -227,6 +231,8 @@
         return {
             assigneeUserId: assigneeSelect ? assigneeSelect.value : baseline.assigneeUserId,
             tenderCategoryId: tenderCategorySelect ? tenderCategorySelect.value : baseline.tenderCategoryId,
+            isProduct: tenderProductCheckbox ? tenderProductCheckbox.checked : baseline.isProduct,
+            isService: tenderServiceCheckbox ? tenderServiceCheckbox.checked : baseline.isService,
             eligibility: eligibilityFieldset ? selectedEligibility() : baseline.eligibility,
             priority: prioritySelect ? prioritySelect.value : baseline.priority,
             stage: stageSelect ? stageSelect.value : baseline.stage,
@@ -246,6 +252,8 @@
         return (
             draft.assigneeUserId !== baseline.assigneeUserId ||
             draft.tenderCategoryId !== baseline.tenderCategoryId ||
+            draft.isProduct !== baseline.isProduct ||
+            draft.isService !== baseline.isService ||
             draft.eligibility !== baseline.eligibility ||
             draft.priority !== baseline.priority ||
             draft.stage !== baseline.stage ||
@@ -272,6 +280,8 @@
     function restoreBaseline() {
         if (assigneeSelect) assigneeSelect.value = baseline.assigneeUserId;
         if (tenderCategorySelect) tenderCategorySelect.value = baseline.tenderCategoryId;
+        if (tenderProductCheckbox) tenderProductCheckbox.checked = baseline.isProduct;
+        if (tenderServiceCheckbox) tenderServiceCheckbox.checked = baseline.isService;
         setEligibilityChecked(baseline.eligibility);
         if (prioritySelect) prioritySelect.value = baseline.priority;
         if (stageSelect) stageSelect.value = baseline.stage;
@@ -292,6 +302,12 @@
             payload.tender_category_id = draft.tenderCategoryId
                 ? Number(draft.tenderCategoryId)
                 : null;
+        }
+        if (draft.isProduct !== baseline.isProduct) {
+            payload.is_product = draft.isProduct;
+        }
+        if (draft.isService !== baseline.isService) {
+            payload.is_service = draft.isService;
         }
         if (draft.eligibility !== baseline.eligibility) {
             payload.eligibility = draft.eligibility;
@@ -480,6 +496,13 @@
     });
 
     prioritySelect?.addEventListener("change", () => {
+        syncSaveBar();
+    });
+
+    tenderProductCheckbox?.addEventListener("change", () => {
+        syncSaveBar();
+    });
+    tenderServiceCheckbox?.addEventListener("change", () => {
         syncSaveBar();
     });
 

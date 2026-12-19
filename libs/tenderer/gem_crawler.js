@@ -14,9 +14,14 @@ import {
     createGemTender,
     getAllGemTenderIds,
     getGemTendersMissingExtractedText,
+    updateGemTenderById,
     updateGemTenderExtractedScopeById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
+import {
+    gemTenderTypeFlagsFromCategoryKind,
+    gemTenderTypeIsUnset,
+} from "../../constants.js";
 import { replaceGemTenderVendors } from "../../db/gem_vendors.js";
 import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
@@ -1467,6 +1472,22 @@ async function backfillExtractedTextFromCachedMedia({
             : {}),
     });
 
+    if (
+        scopeChecked &&
+        match.categoryId >= 1 &&
+        gemTenderTypeIsUnset(tenderRow)
+    ) {
+        const matchedCategory = Array.isArray(categoryPhraseCatalog)
+            ? categoryPhraseCatalog.find((row) => Number(row.id) === Number(match.categoryId))
+            : null;
+        if (matchedCategory) {
+            await updateGemTenderById({
+                id: tenderRow.id,
+                ...gemTenderTypeFlagsFromCategoryKind(matchedCategory.kind),
+            });
+        }
+    }
+
     logger.info(
         `Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}` +
             (scopeChecked
@@ -1582,6 +1603,13 @@ export const processTender = async ({
             const matchedPhrases = match.matchedPhrases;
             const phrase = match.phrase;
             const assignedCategoryId = match.categoryId;
+            const assignedCategory =
+                assignedCategoryId >= 1 && Array.isArray(categoryPhraseCatalog)
+                    ? categoryPhraseCatalog.find((row) => Number(row.id) === assignedCategoryId)
+                    : null;
+            const assignedTypeFlags = assignedCategory
+                ? gemTenderTypeFlagsFromCategoryKind(assignedCategory.kind)
+                : { is_product: false, is_service: false };
 
             let assignedVendorId = null;
             let vendorMatchPhrases = [];
@@ -1614,6 +1642,8 @@ export const processTender = async ({
                       ? "[]"
                       : null,
                 extracted_text: extractedText,
+                is_product: assignedTypeFlags.is_product,
+                is_service: assignedTypeFlags.is_service,
             });
 
             if (!tenderRowId) {

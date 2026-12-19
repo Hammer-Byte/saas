@@ -17,6 +17,11 @@
         ? String(tender.priority).toLowerCase()
         : "p5";
     const isP1 = currentPriority === "p1";
+    const tenderIsProduct = !!Number(tender.is_product) || tender.is_product === true;
+    const tenderIsService = !!Number(tender.is_service) || tender.is_service === true;
+    const tenderTypeLabel = [tenderIsProduct ? "Product" : "", tenderIsService ? "Service" : ""]
+        .filter(Boolean)
+        .join(" · ");
     const minFilingDocuments = Number(GEM_TENDER_FILING_MIN_DOCUMENTS || 2);
     const currentStage = stageLabels[tender.stage] ? tender.stage : null;
     const isFiled = currentStage === "filed";
@@ -143,12 +148,10 @@
                 : tenderIdSafe;
             let gemTenderSubtitleHtml =
                 '<p class="mb-1">Category: ' + escapeHeaderHtml(tender.tender_category_name || '-') +
-                (tender.tender_category_kind
-                    ? ' · ' + (tender.tender_category_kind === 'service' ? 'Service' : 'Product')
-                    : '') +
                 (Number(tender.tender_category_quantity_applicable)
                     ? ' · Qty ' + escapeHeaderHtml(tender.tender_category_quantity_min) + '–' + escapeHeaderHtml(tender.tender_category_quantity_max)
                     : '') +
+                (tenderTypeLabel ? ' · Type: ' + escapeHeaderHtml(tenderTypeLabel) : '') +
                 ' · Stage: ' + escapeHeaderHtml(currentStage ? stageLabels[currentStage] : 'No stage') +
                 '</p><div class="d-flex flex-wrap gap-1 align-items-center" id="gem-tender-status-badges">';
             statusBadges.forEach(function (badge) {
@@ -199,6 +202,8 @@
             data-requires-review="<%= Number(tender.requires_review) ? '1' : '0' %>"
             data-assignee-user-id="<%= assigneeUserId || '' %>"
             data-tender-category-id="<%= tender.tender_category_id != null ? tender.tender_category_id : '' %>"
+            data-is-product="<%= tenderIsProduct ? '1' : '0' %>"
+            data-is-service="<%= tenderIsService ? '1' : '0' %>"
             data-current-user-id="<%= currentUserId %>"
             data-super-admin="<%= isSuperAdmin ? '1' : '0' %>"
             data-can-manage-documents="<%= canManageDocs ? '1' : '0' %>"
@@ -372,6 +377,31 @@
                                     </option>
                                 <% }) %>
                             </select>
+                        </div>
+                        <div class="col">
+                            <span class="form-label small d-block mb-1">Type</span>
+                            <div class="d-flex flex-wrap gap-3 pt-1">
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        id="gem-tender-is-product"
+                                        <%= tenderIsProduct ? "checked" : "" %>
+                                        <%= !canOperateAssigned ? "disabled" : "" %>
+                                    />
+                                    <label class="form-check-label" for="gem-tender-is-product">Product</label>
+                                </div>
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        id="gem-tender-is-service"
+                                        <%= tenderIsService ? "checked" : "" %>
+                                        <%= !canOperateAssigned ? "disabled" : "" %>
+                                    />
+                                    <label class="form-check-label" for="gem-tender-is-service">Service</label>
+                                </div>
+                            </div>
                         </div>
                     <% } %>
                     <% if (canManageVendorsFlag && isEligible) { %>
@@ -965,11 +995,7 @@
                     }
                     const extractedText = String(tender.extracted_text || "").trim();
                     const analysisCategoryName = tender.tender_category_name || null;
-                    const analysisCategoryKind = tender.tender_category_kind === "service"
-                        ? "Service"
-                        : tender.tender_category_kind === "product"
-                          ? "Product"
-                          : null;
+                    const analysisTenderType = tenderTypeLabel || null;
                     const analysisVendorNames = (tenderVendors || [])
                         .map(function (row) { return row.vendor_name || ""; })
                         .filter(Boolean);
@@ -982,10 +1008,15 @@
                         <% } else { %>
                             <p class="mb-0">
                                 <strong><%= analysisCategoryName %></strong>
-                                <% if (analysisCategoryKind) { %>
-                                    <span class="text-secondary">· <%= analysisCategoryKind %></span>
-                                <% } %>
                             </p>
+                        <% } %>
+                    </div>
+                    <div class="col-md-6">
+                        <h2 class="h6 mb-2">Tender type</h2>
+                        <% if (!analysisTenderType) { %>
+                            <p class="text-secondary mb-0">None.</p>
+                        <% } else { %>
+                            <p class="mb-0"><strong><%= analysisTenderType %></strong></p>
                         <% } %>
                     </div>
                     <div class="col-md-6">

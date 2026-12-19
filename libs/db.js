@@ -710,6 +710,8 @@ export async function generateDBTables() {
             location VARCHAR(512) NULL,
             priority VARCHAR(16) NOT NULL DEFAULT 'p5',
             priority_manual TINYINT(1) NOT NULL DEFAULT 0,
+            is_product BOOLEAN NOT NULL DEFAULT FALSE,
+            is_service BOOLEAN NOT NULL DEFAULT FALSE,
             requires_review TINYINT(1) NOT NULL DEFAULT 0,
             missed BOOLEAN NOT NULL DEFAULT FALSE,
             unattended BOOLEAN NOT NULL DEFAULT FALSE,

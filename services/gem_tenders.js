@@ -5,6 +5,9 @@ import {
     GEM_TENDER_LOCK_MESSAGES,
     GEM_TENDER_PRIORITIES,
     GEM_TENDER_PRIORITY_LABELS,
+    gemTenderTypeFlagsFromCategoryKind,
+    gemTenderTypeIsUnset,
+    gemTenderTypeLabel,
     GEM_TENDER_SCAN_TYPES,
     GEM_TENDER_STAGE_LABELS,
     GEM_TENDER_STAGES,
@@ -437,7 +440,9 @@ export async function updateGemTender({ params, body, cookie, set }) {
         bodyHasField(body, "stage") ||
         bodyHasField(body, "quote") ||
         bodyHasField(body, "buyer_phone") ||
-        bodyHasField(body, "priority");
+        bodyHasField(body, "priority") ||
+        bodyHasField(body, "is_product") ||
+        bodyHasField(body, "is_service");
 
     if (previousLocked && (assigneeProvided || touchingWork || vendorsProvided)) {
         set.status = 403;
@@ -538,6 +543,14 @@ export async function updateGemTender({ params, body, cookie, set }) {
         }
     }
     const tenderCategoryChanging = nextTenderCategoryId !== previousTenderCategoryId;
+    const previousIsProduct = !!Number(gemTender.is_product) || gemTender.is_product === true;
+    const previousIsService = !!Number(gemTender.is_service) || gemTender.is_service === true;
+    let nextIsProduct = previousIsProduct;
+    let nextIsService = previousIsService;
+    if (bodyHasField(body, "is_product")) nextIsProduct = !!body.is_product;
+    if (bodyHasField(body, "is_service")) nextIsService = !!body.is_service;
+    const tenderTypeProvided =
+        bodyHasField(body, "is_product") || bodyHasField(body, "is_service");
 
     // ---- Eligibility ----
     let nextChoice = previousChoice;
@@ -701,6 +714,25 @@ export async function updateGemTender({ params, body, cookie, set }) {
             : null;
         activities.push(
             `Changed category from ${previousCategory?.name || "None"} to ${nextCategory?.name || "None"}`,
+        );
+        if (
+            !tenderTypeProvided &&
+            gemTenderTypeIsUnset({ is_product: nextIsProduct, is_service: nextIsService }) &&
+            nextCategory
+        ) {
+            const defaults = gemTenderTypeFlagsFromCategoryKind(nextCategory.kind);
+            nextIsProduct = defaults.is_product;
+            nextIsService = defaults.is_service;
+        }
+    }
+
+    const tenderTypeChanging =
+        nextIsProduct !== previousIsProduct || nextIsService !== previousIsService;
+    if (tenderTypeChanging) {
+        patch.is_product = nextIsProduct;
+        patch.is_service = nextIsService;
+        activities.push(
+            `Changed tender type from ${gemTenderTypeLabel({ is_product: previousIsProduct, is_service: previousIsService }) || "None"} to ${gemTenderTypeLabel({ is_product: nextIsProduct, is_service: nextIsService }) || "None"}`,
         );
     }
 
@@ -1112,12 +1144,20 @@ export async function bulkSetGemTenderCategory({ body, cookie, set }) {
             const blocker = bulkWorkBlocker(currentUser, gemTender);
             if (blocker) return { error: blocker };
 
-            await updateGemTenderById({ id: gemTender.id, tender_category_id: nextCategoryId });
-            return {
-                activities: [
-                    `Changed category from ${gemTender.tender_category_name || "None"} to ${nextCategory?.name || "None"}`,
-                ],
-            };
+            const patch = { id: gemTender.id, tender_category_id: nextCategoryId };
+            const activities = [
+                `Changed category from ${gemTender.tender_category_name || "None"} to ${nextCategory?.name || "None"}`,
+            ];
+            if (gemTenderTypeIsUnset(gemTender) && nextCategory) {
+                const defaults = gemTenderTypeFlagsFromCategoryKind(nextCategory.kind);
+                patch.is_product = defaults.is_product;
+                patch.is_service = defaults.is_service;
+                activities.push(
+                    `Changed tender type from None to ${gemTenderTypeLabel(defaults) || "None"}`,
+                );
+            }
+            await updateGemTenderById(patch);
+            return { activities };
         },
     });
 }
