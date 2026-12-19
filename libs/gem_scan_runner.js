@@ -593,6 +593,7 @@ export async function initGemScanRunner() {
     for (const runId of interruptedRunIds) {
         await notifyGemScanFinished({ runId });
     }
-    await assignPrioritiesAfterScan();
     logger.info("GeM scan runner ready");
+    // Score after boot so a large extracted_text pass cannot block the HTTP server.
+    assignPrioritiesAfterScan();
 }

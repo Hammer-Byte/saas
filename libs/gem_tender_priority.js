@@ -2,7 +2,8 @@ import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_PRIORITIES } from "../constants.js";
 import {
     getGemTenderById,
-    getGemTendersForPriorityAssign,
+    getGemTenderIdsForPriorityAssign,
+    getGemTendersForPriorityAssignByIds,
     updateGemTenderAutoPriorityById,
 } from "../db/gem_tenders.js";
 import { getIstDateTime, toDbDateTime } from "./date.js";
@@ -320,22 +321,28 @@ export async function assignGemTenderPriorityById({ id, now = new Date() } = {})
     return true;
 }
 
+const PRIORITY_ASSIGN_BATCH_SIZE = 40;
+
 export async function assignOpenGemTenderPriorities({ now = new Date() } = {}) {
-    const rows = await getGemTendersForPriorityAssign();
+    const tenderIds = await getGemTenderIdsForPriorityAssign();
     let updated = 0;
-    for (const tender of rows || []) {
-        if (flagOn(tender.priority_manual)) continue;
-        const nextPriority = computeGemTenderPriority(tender, now);
-        const currentPriority = String(tender.priority || "").toLowerCase();
-        if (currentPriority === nextPriority) continue;
-        try {
-            await updateGemTenderAutoPriorityById({
-                id: tender.id,
-                priority: nextPriority,
-            });
-            updated += 1;
-        } catch (error) {
-            logger.error(`assignOpenGemTenderPriorities #${tender.id}: ${error}`);
+    for (let offset = 0; offset < tenderIds.length; offset += PRIORITY_ASSIGN_BATCH_SIZE) {
+        const batchIds = tenderIds.slice(offset, offset + PRIORITY_ASSIGN_BATCH_SIZE);
+        const rows = await getGemTendersForPriorityAssignByIds({ ids: batchIds });
+        for (const tender of rows || []) {
+            if (flagOn(tender.priority_manual)) continue;
+            const nextPriority = computeGemTenderPriority(tender, now);
+            const currentPriority = String(tender.priority || "").toLowerCase();
+            if (currentPriority === nextPriority) continue;
+            try {
+                await updateGemTenderAutoPriorityById({
+                    id: tender.id,
+                    priority: nextPriority,
+                });
+                updated += 1;
+            } catch (error) {
+                logger.error(`assignOpenGemTenderPriorities #${tender.id}: ${error}`);
+            }
         }
     }
     return updated;

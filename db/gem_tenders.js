@@ -979,8 +979,33 @@ export async function markUnattendedGemTenders({ as_of_datetime = null, lock_mes
     });
 }
 
-/** Rows the auto-priority scorer may rewrite (manual P-levels stay put). */
-export async function getGemTendersForPriorityAssign() {
+/** Ids the auto-priority scorer may rewrite (manual P-levels stay put). */
+export async function getGemTenderIdsForPriorityAssign() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id
+            FROM GEM_TENDERS
+            WHERE priority_manual IS NULL
+               OR priority_manual = 0
+            ORDER BY id ASC
+        `,
+    )
+        .then((rows) =>
+            (rows || [])
+                .map((row) => Number(row.id))
+                .filter((id) => id >= 1),
+        )
+        .catch((error) => {
+            logger.error(`getGemTenderIdsForPriorityAssign: ${error}`);
+            return [];
+        });
+}
+
+/** Scoring fields for a batch of tenders. */
+export async function getGemTendersForPriorityAssignByIds({ ids }) {
+    const tenderIds = (ids || []).map(Number).filter((id) => id >= 1);
+    if (!tenderIds.length) return [];
+
     return await executeSQLQuery(
         (sql) => sql`
             SELECT
@@ -999,13 +1024,12 @@ export async function getGemTendersForPriorityAssign() {
                 buyer_name,
                 extracted_text
             FROM GEM_TENDERS
-            WHERE priority_manual IS NULL
-               OR priority_manual = 0
+            WHERE id IN ${sql(tenderIds)}
         `,
     )
         .then((rows) => rows || [])
         .catch((error) => {
-            logger.error(`getGemTendersForPriorityAssign: ${error}`);
+            logger.error(`getGemTendersForPriorityAssignByIds: ${error}`);
             return [];
         });
 }
