@@ -300,12 +300,12 @@
         if (draft.priority !== baseline.priority) {
             payload.priority = draft.priority;
         }
-        // Stage only applies while the tender stays / becomes eligible.
+        // Stage only applies while the tender stays / becomes eligible (or probably eligible / in scope).
+        const workable = (choice) =>
+            choice === "eligible" || choice === "probably_eligible" || choice === "in_scope";
         const nextEligible =
-            draft.eligibility === "eligible" ||
-            draft.eligibility === "in_scope" ||
-            (!draft.eligibility &&
-                (baseline.eligibility === "eligible" || baseline.eligibility === "in_scope"));
+            workable(draft.eligibility) ||
+            (!draft.eligibility && workable(baseline.eligibility));
         if (draft.stage !== baseline.stage && draft.stage !== "filed" && nextEligible) {
             payload.stage = draft.stage;
         }

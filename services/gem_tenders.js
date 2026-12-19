@@ -134,6 +134,9 @@ function eligibilityChoiceOf(tender) {
         return GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW;
     }
     if (Number(tender.eligible)) return GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE;
+    if (Number(tender.probably_eligible)) {
+        return GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE;
+    }
     if (Number(tender.in_scope)) return GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE;
     if (Number(tender.ineligible)) return GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE;
     if (Number(tender.out_of_scope)) return GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE;

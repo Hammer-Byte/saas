@@ -26,14 +26,19 @@
         ? "requires_review"
         : Number(tender.eligible)
           ? "eligible"
-          : Number(tender.in_scope)
-            ? "in_scope"
-            : Number(tender.ineligible)
-              ? "ineligible"
-              : Number(tender.out_of_scope)
-                ? "out_of_scope"
-                : "";
-    const isEligible = eligibilityChoice === "eligible" || eligibilityChoice === "in_scope";
+          : Number(tender.probably_eligible)
+            ? "probably_eligible"
+            : Number(tender.in_scope)
+              ? "in_scope"
+              : Number(tender.ineligible)
+                ? "ineligible"
+                : Number(tender.out_of_scope)
+                  ? "out_of_scope"
+                  : "";
+    const isEligible =
+        eligibilityChoice === "eligible" ||
+        eligibilityChoice === "probably_eligible" ||
+        eligibilityChoice === "in_scope";
     // Locked: nothing for anyone until unlock. Unlocked: assignee or super admin.
     const canOperateAssigned =
         !isLocked &&
@@ -53,6 +58,8 @@
         statusBadges.push({ label: "Requires review", variant: "warning text-dark", icon: "eye" });
     } else if (eligibilityChoice === "eligible") {
         statusBadges.push({ label: "Eligible", variant: "success", icon: "check" });
+    } else if (eligibilityChoice === "probably_eligible") {
+        statusBadges.push({ label: "Probably eligible", variant: "info text-dark", icon: "check" });
     } else if (eligibilityChoice === "in_scope") {
         statusBadges.push({ label: "In scope", variant: "primary", icon: "check" });
     }
@@ -439,7 +446,7 @@
                     <fieldset class="mb-2" id="gem-tender-eligibility" <%= !canChooseEligibility ? "disabled" : "" %>>
                         <legend class="form-label fs-6 mb-1">Eligibility</legend>
                         <div class="d-flex flex-wrap gap-2">
-                        <% ["eligible", "in_scope", "requires_review", "ineligible", "out_of_scope"].forEach(function (choice) { %>
+                        <% ["eligible", "probably_eligible", "in_scope", "requires_review", "ineligible", "out_of_scope"].forEach(function (choice) { %>
                             <div class="form-check gem-tender-eligibility-chip gem-tender-eligibility-<%= choice %>">
                                 <input
                                     class="form-check-input"
@@ -1276,6 +1283,7 @@
         background: #f8f9fa;
     }
     .gem-tender-eligibility-eligible { border-color: #198754; background: #e8f6ee; }
+    .gem-tender-eligibility-probably_eligible { border-color: #0f766e; background: #e6f7f5; }
     .gem-tender-eligibility-in_scope { border-color: #0d6efd; background: #e7f1ff; }
     .gem-tender-eligibility-requires_review { border-color: #6f42c1; background: #f3eef9; }
     .gem-tender-eligibility-ineligible { border-color: #dc3545; background: #fdebec; }

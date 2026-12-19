@@ -49,6 +49,7 @@
         "out_of_scope",
         "ineligible",
         "eligible",
+        "probably_eligible",
         "in_scope",
         "requires_review",
         "filed",
@@ -148,7 +149,9 @@
     function statusCategoriesNeedPipeline(statusCategories) {
         // Pipeline stages apply only to Eligible — Requires review has no stage.
         return (
-            statusCategories.includes("eligible") || statusCategories.includes("in_scope")
+            statusCategories.includes("eligible") ||
+            statusCategories.includes("probably_eligible") ||
+            statusCategories.includes("in_scope")
         );
     }
 
@@ -251,11 +254,15 @@
         }
         if (
             stage === "eligible" ||
+            stage === "probably_eligible" ||
             stage === "in_scope" ||
             WORKABLE_PIPELINE_STAGES.has(stage)
         ) {
             if (row.dataset.inScope === "1" || stage === "in_scope") {
                 return "in_scope";
+            }
+            if (row.dataset.probablyEligible === "1" || stage === "probably_eligible") {
+                return "probably_eligible";
             }
             return "eligible";
         }
@@ -367,6 +374,7 @@
         if (Number(tender.requires_review)) return "requires_review";
         if (PIPELINE_STAGES.has(String(tender.stage || ""))) return String(tender.stage);
         if (Number(tender.eligible)) return "eligible";
+        if (Number(tender.probably_eligible)) return "probably_eligible";
         if (Number(tender.in_scope)) return "in_scope";
         return tender.assignee_user_id ? "assigned" : "unassigned";
     }
@@ -894,6 +902,7 @@
                     data-hidden="${isHidden ? "1" : "0"}"
                     data-requires-review="${Number(tender.requires_review) ? "1" : "0"}"
                     data-eligible="${Number(tender.eligible) ? "1" : "0"}"
+                    data-probably-eligible="${Number(tender.probably_eligible) ? "1" : "0"}"
                     data-in-scope="${Number(tender.in_scope) ? "1" : "0"}"
                     data-assignee-user-id="${escapeHtml(assigneeUserId)}"
                     data-vendor-ids="${escapeHtml(
@@ -1226,22 +1235,30 @@
             filed: status === "filed",
             eligible:
                 status === "eligible" ||
+                status === "probably_eligible" ||
                 status === "in_scope" ||
                 PIPELINE_STAGES.has(status) ||
                 row.dataset.eligible === "1" ||
+                row.dataset.probablyEligible === "1" ||
                 row.dataset.inScope === "1",
             eligibility:
                 row.dataset.requiresReview === "1"
                     ? "requires_review"
                     : row.dataset.inScope === "1"
                       ? "in_scope"
-                      : row.dataset.eligible === "1" || status === "eligible"
-                        ? "eligible"
-                        : ["requires_review", "ineligible", "out_of_scope", "in_scope"].includes(
-                                status,
-                            )
-                          ? status
-                          : "",
+                      : row.dataset.probablyEligible === "1"
+                        ? "probably_eligible"
+                        : row.dataset.eligible === "1" || status === "eligible"
+                          ? "eligible"
+                          : [
+                                "requires_review",
+                                "ineligible",
+                                "out_of_scope",
+                                "in_scope",
+                                "probably_eligible",
+                            ].includes(status)
+                            ? status
+                            : "",
         };
     }
 
@@ -1316,6 +1333,7 @@
         ...Object.fromEntries(
             [
                 ["eligible", "Mark eligible", ""],
+                ["probably_eligible", "Mark probably eligible", ""],
                 ["in_scope", "Mark in scope", ""],
                 ["requires_review", "Mark requires review", ""],
                 ["ineligible", "Mark not eligible", "Not eligible tenders are locked and hidden."],
@@ -1470,8 +1488,10 @@
             case "in_progress":
                 return (
                     status === "eligible" ||
+                    status === "probably_eligible" ||
                     status === "in_scope" ||
                     row.dataset.inScope === "1" ||
+                    row.dataset.probablyEligible === "1" ||
                     (PIPELINE_STAGES.has(status) && status !== "filed")
                 );
             case "ending_soon": {
@@ -1780,7 +1800,9 @@
                 assignmentMode === "touched" &&
                 matchesStatus &&
                 selectedPipelineStages.length &&
-                (rowStatusCategory === "eligible" || rowStatusCategory === "in_scope")
+                (rowStatusCategory === "eligible" ||
+                    rowStatusCategory === "probably_eligible" ||
+                    rowStatusCategory === "in_scope")
             ) {
                 matchesStatus = selectedPipelineStages.includes(rowStage);
             }

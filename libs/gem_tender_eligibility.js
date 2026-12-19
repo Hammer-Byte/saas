@@ -18,6 +18,7 @@ export function eligibilityLabel(choice) {
 export function eligibilityFlags(choice) {
     return {
         eligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE,
+        probably_eligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE,
         in_scope: choice === GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE,
         ineligible: choice === GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE,
         out_of_scope: choice === GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE,
@@ -25,10 +26,11 @@ export function eligibilityFlags(choice) {
     };
 }
 
-/** Eligible and In scope both allow stage / quote / docs / vendors. */
+/** Eligible, Probably eligible, and In scope all allow stage / quote / docs / vendors. */
 export function isWorkableEligibilityChoice(choice) {
     return (
         choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE ||
+        choice === GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE ||
         choice === GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE
     );
 }
@@ -37,7 +39,10 @@ export function isWorkableEligibilityChoice(choice) {
 export function eligibilityPatch({ choice }) {
     const patch = { ...eligibilityFlags(choice) };
     if (isWorkableEligibilityChoice(choice)) {
-        if (choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE) {
+        if (
+            choice === GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE ||
+            choice === GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE
+        ) {
             patch.stage = GEM_TENDER_STAGES.READY_TO_START;
         }
         return patch;

@@ -8,6 +8,8 @@ const ACTION_TYPES = [
     { key: "assignment", label: "Assignments", color: "#6c757d" },
     { key: "category", label: "Category changes", color: "#0dcaf0" },
     { key: "eligible", label: "Marked eligible", color: "#198754" },
+    { key: "probably_eligible", label: "Probably eligible", color: "#0f766e" },
+    { key: "in_scope", label: "In scope", color: "#0d6efd" },
     { key: "requires_review", label: "Requires review", color: "#6f42c1" },
     { key: "ineligible", label: "Not eligible", color: "#d63384" },
     { key: "out_of_scope", label: "Out of scope", color: "#b02a37" },
@@ -23,6 +25,8 @@ const ACTION_LABELS = Object.fromEntries(ACTION_TYPES.map((type) => [type.key, t
 
 const ELIGIBILITY_ACTIONS = {
     Eligible: "eligible",
+    "Probably eligible": "probably_eligible",
+    "In scope": "in_scope",
     "Requires review": "requires_review",
     "Not eligible": "ineligible",
     "Out of scope": "out_of_scope",
@@ -168,6 +172,8 @@ export async function buildGemTenderReport({ from, to }) {
         actions: 0,
         tenders_touched: 0,
         eligible: 0,
+        probably_eligible: 0,
+        in_scope: 0,
         requires_review: 0,
         filed: 0,
         missed: 0,
@@ -188,6 +194,8 @@ export async function buildGemTenderReport({ from, to }) {
         tendersTouched.add(gemTenderId);
         totals.actions += 1;
         if (actionKey === "eligible") totals.eligible += 1;
+        if (actionKey === "probably_eligible") totals.probably_eligible += 1;
+        if (actionKey === "in_scope") totals.in_scope += 1;
         if (actionKey === "requires_review") totals.requires_review += 1;
         if (actionKey === "filed") totals.filed += 1;
 

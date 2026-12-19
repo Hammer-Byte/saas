@@ -520,6 +520,7 @@ export async function getGemTenderAssigneeWorkload({ from, to }) {
                     GEM_TENDERS.assignee_user_id IS NOT NULL
                     AND GEM_TENDERS.locked = 0
                     AND GEM_TENDERS.eligible = FALSE
+                    AND GEM_TENDERS.probably_eligible = FALSE
                     AND GEM_TENDERS.in_scope = FALSE
                     AND GEM_TENDERS.ineligible = FALSE
                     AND GEM_TENDERS.out_of_scope = FALSE
@@ -527,7 +528,11 @@ export async function getGemTenderAssigneeWorkload({ from, to }) {
                 SUM(
                     GEM_TENDERS.assignee_user_id IS NOT NULL
                     AND GEM_TENDERS.locked = 0
-                    AND (GEM_TENDERS.eligible = TRUE OR GEM_TENDERS.in_scope = TRUE)
+                    AND (
+                        GEM_TENDERS.eligible = TRUE
+                        OR GEM_TENDERS.probably_eligible = TRUE
+                        OR GEM_TENDERS.in_scope = TRUE
+                    )
                     AND (GEM_TENDERS.stage IS NULL OR GEM_TENDERS.stage <> ${GEM_TENDER_STAGES.FILED})
                 ) AS open_in_progress,
                 SUM(
@@ -611,6 +616,7 @@ export async function updateGemTenderById(patch = {}) {
     }
     for (const flag of [
         "eligible",
+        "probably_eligible",
         "in_scope",
         "ineligible",
         "out_of_scope",
@@ -712,6 +718,8 @@ export async function updateGemTenderById(patch = {}) {
                         return sql`UPDATE GEM_TENDERS SET hidden = ${value} WHERE id = ${id}`;
                     case "eligible":
                         return sql`UPDATE GEM_TENDERS SET eligible = ${value} WHERE id = ${id}`;
+                    case "probably_eligible":
+                        return sql`UPDATE GEM_TENDERS SET probably_eligible = ${value} WHERE id = ${id}`;
                     case "in_scope":
                         return sql`UPDATE GEM_TENDERS SET in_scope = ${value} WHERE id = ${id}`;
                     case "ineligible":
@@ -830,6 +838,7 @@ export async function getGemTendersPendingEligibilityReminder({
                 ON USERS.id = GEM_TENDERS.assignee_user_id
             WHERE GEM_TENDERS.assignee_user_id IS NOT NULL
               AND GEM_TENDERS.eligible = FALSE
+              AND GEM_TENDERS.probably_eligible = FALSE
               AND GEM_TENDERS.in_scope = FALSE
               AND GEM_TENDERS.ineligible = FALSE
               AND GEM_TENDERS.out_of_scope = FALSE
@@ -954,8 +963,11 @@ export async function markUnattendedGemTenders({ as_of_datetime = null, lock_mes
               AND missed = FALSE
               AND unattended = FALSE
               AND eligible = FALSE
+              AND probably_eligible = FALSE
+              AND in_scope = FALSE
               AND ineligible = FALSE
               AND out_of_scope = FALSE
+              AND (requires_review IS NULL OR requires_review = 0)
               AND end_date_time IS NOT NULL
               AND end_date_time < ${cutoff}
         `,

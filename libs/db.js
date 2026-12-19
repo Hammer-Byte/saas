@@ -699,6 +699,7 @@ export async function generateDBTables() {
             emd_amount DECIMAL(14, 2) NOT NULL DEFAULT 0,
             eligibility_reminder_sent_on DATETIME NULL,
             eligible BOOLEAN NOT NULL DEFAULT FALSE,
+            probably_eligible BOOLEAN NOT NULL DEFAULT FALSE,
             in_scope BOOLEAN NOT NULL DEFAULT FALSE,
             ineligible BOOLEAN NOT NULL DEFAULT FALSE,
             out_of_scope BOOLEAN NOT NULL DEFAULT FALSE,
@@ -1718,6 +1719,7 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         `ALTER TABLE GEM_TENDERS ADD COLUMN vendor_match_phrases_json TEXT NULL`,
+        `ALTER TABLE GEM_TENDERS ADD COLUMN probably_eligible BOOLEAN NOT NULL DEFAULT FALSE`,
     ]) {
         try {
             await dbConnection.unsafe(statement);
