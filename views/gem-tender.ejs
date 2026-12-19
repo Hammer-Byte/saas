@@ -22,6 +22,15 @@
     const tenderTypeLabel = [tenderIsProduct ? "Product" : "", tenderIsService ? "Service" : ""]
         .filter(Boolean)
         .join(" · ");
+    const assignedCategoryIds = (tender.tender_category_ids || [])
+        .map(Number)
+        .filter(function (id) { return id >= 1; });
+    const assignedCategoryNames = (tender.tender_categories || [])
+        .map(function (row) { return row.name || ""; })
+        .filter(Boolean);
+    const assignedCategoryLabel = assignedCategoryNames.length
+        ? assignedCategoryNames.join(", ")
+        : (tender.tender_category_name || "-");
     const minFilingDocuments = Number(GEM_TENDER_FILING_MIN_DOCUMENTS || 2);
     const currentStage = stageLabels[tender.stage] ? tender.stage : null;
     const isFiled = currentStage === "filed";
@@ -147,8 +156,8 @@
                 ? '<a href="' + escapeHeaderHtml(bidOpenHref) + '" target="_blank" rel="noopener noreferrer">' + tenderIdSafe + '</a>'
                 : tenderIdSafe;
             let gemTenderSubtitleHtml =
-                '<p class="mb-1">Category: ' + escapeHeaderHtml(tender.tender_category_name || '-') +
-                (Number(tender.tender_category_quantity_applicable)
+                '<p class="mb-1">Category: ' + escapeHeaderHtml(assignedCategoryLabel) +
+                (assignedCategoryIds.length === 1 && Number(tender.tender_category_quantity_applicable)
                     ? ' · Qty ' + escapeHeaderHtml(tender.tender_category_quantity_min) + '–' + escapeHeaderHtml(tender.tender_category_quantity_max)
                     : '') +
                 (tenderTypeLabel ? ' · Type: ' + escapeHeaderHtml(tenderTypeLabel) : '') +
@@ -202,6 +211,7 @@
             data-requires-review="<%= Number(tender.requires_review) ? '1' : '0' %>"
             data-assignee-user-id="<%= assigneeUserId || '' %>"
             data-tender-category-id="<%= tender.tender_category_id != null ? tender.tender_category_id : '' %>"
+            data-tender-category-ids="<%= assignedCategoryIds.join(',') %>"
             data-is-product="<%= tenderIsProduct ? '1' : '0' %>"
             data-is-service="<%= tenderIsService ? '1' : '0' %>"
             data-current-user-id="<%= currentUserId %>"
@@ -354,29 +364,52 @@
                             </select>
                         </div>
                         <div class="col">
-                            <label for="gem-tender-category" class="form-label small mb-1">Category</label>
-                            <select
-                                class="form-select form-select-sm"
+                            <span class="form-label small d-block mb-1">Category</span>
+                            <div
+                                class="dropdown hb-multi-filter"
                                 id="gem-tender-category"
-                                autocomplete="off"
-                                <%= !canOperateAssigned ? "disabled" : "" %>
+                                data-empty-label="No category"
+                                data-chip-label="Category"
+                                data-max="10"
                             >
-                                <option value="">No category</option>
-                                <% (tenderCategories || []).forEach(function (category) {
-                                    const selected = Number(tender.tender_category_id) === Number(category.id);
-                                    const inactive = Number(category.active) === 0;
-                                    if (inactive && !selected) return;
-                                %>
-                                    <option
-                                        value="<%= category.id %>"
-                                        <%= selected ? 'selected' : '' %>
-                                    >
-                                        <%= category.name %><%= inactive ? ' (inactive)' : '' %>
-                                        <% if (category.kind) { %> · <%= category.kind === 'service' ? 'Service' : 'Product' %><% } %>
-                                        <% if (Number(category.quantity_applicable)) { %> · Qty <%= category.quantity_min %>–<%= category.quantity_max %><% } %>
-                                    </option>
-                                <% }) %>
-                            </select>
+                                <button
+                                    class="btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-start hb-multi-filter-toggle"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    data-bs-auto-close="outside"
+                                    data-bs-popper-config='{"strategy":"fixed"}'
+                                    aria-expanded="false"
+                                    <%= !canOperateAssigned ? "disabled" : "" %>
+                                >
+                                    <span class="gem-multi-filter-label">No category</span>
+                                </button>
+                                <div class="dropdown-menu p-2 shadow w-100" id="gem-tender-category-menu">
+                                    <%
+                                        const selectedCategoryIds = new Set(assignedCategoryIds);
+                                    %>
+                                    <% (tenderCategories || []).forEach(function (category) {
+                                        const selected = selectedCategoryIds.has(Number(category.id));
+                                        const inactive = Number(category.active) === 0;
+                                        if (inactive && !selected) return;
+                                    %>
+                                        <div class="form-check">
+                                            <input
+                                                class="form-check-input gem-multi-filter-option gem-tender-category-option"
+                                                type="checkbox"
+                                                value="<%= category.id %>"
+                                                id="gem-tender-category-<%= category.id %>"
+                                                data-label="<%= category.name %>"
+                                                <%= selected ? "checked" : "" %>
+                                                <%= !canOperateAssigned ? "disabled" : "" %>
+                                            />
+                                            <label class="form-check-label" for="gem-tender-category-<%= category.id %>">
+                                                <%= category.name %><%= inactive ? ' (inactive)' : '' %>
+                                                <% if (category.kind) { %> · <%= category.kind === 'service' ? 'Service' : 'Product' %><% } %>
+                                            </label>
+                                        </div>
+                                    <% }) %>
+                                </div>
+                            </div>
                         </div>
                         <div class="col">
                             <span class="form-label small d-block mb-1">Type</span>
@@ -440,7 +473,7 @@
                                     %>
                                     <% if (!vendorOptions.length) { %>
                                         <div class="small text-secondary px-1" id="gem-tender-vendors-empty">
-                                            No vendors for this category.
+                                            <%= assignedCategoryIds.length ? "No vendors for these categories." : "Set a category before choosing vendors." %>
                                         </div>
                                     <% } %>
                                     <% vendorOptions.forEach(function (vendor) { %>
@@ -994,7 +1027,7 @@
                         matchedVendorPhrases = [];
                     }
                     const extractedText = String(tender.extracted_text || "").trim();
-                    const analysisCategoryName = tender.tender_category_name || null;
+                    const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
                     const analysisTenderType = tenderTypeLabel || null;
                     const analysisVendorNames = (tenderVendors || [])
                         .map(function (row) { return row.vendor_name || ""; })
@@ -1002,7 +1035,7 @@
                 %>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                        <h2 class="h6 mb-2">Assigned category</h2>
+                        <h2 class="h6 mb-2">Assigned categories</h2>
                         <% if (!analysisCategoryName) { %>
                             <p class="text-secondary mb-0">None (uncategorized).</p>
                         <% } else { %>

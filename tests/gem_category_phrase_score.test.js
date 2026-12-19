@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { pickWinningCategoryByPhrases } from "../libs/gem_in_scope.js";
+import {
+    pickTopCategoriesByPhrases,
+    pickWinningCategoryByPhrases,
+} from "../libs/gem_in_scope.js";
+import { gemTenderTypeFlagsFromCategoryKinds } from "../constants.js";
 
 describe("pickWinningCategoryByPhrases", () => {
     const categories = [
@@ -82,5 +86,57 @@ describe("pickWinningCategoryByPhrases", () => {
                 categories,
             }),
         ).toBeNull();
+    });
+});
+
+describe("pickTopCategoriesByPhrases", () => {
+    test("returns ranked matches up to the limit", () => {
+        const ranked = pickTopCategoriesByPhrases({
+            pdfText: "hospital bed and operating table",
+            categories: [
+                { id: 1, kind: "product", phrases: [{ phrase: "hospital bed" }] },
+                { id: 2, kind: "service", phrases: [{ phrase: "operating table" }] },
+                { id: 3, kind: "product", phrases: [{ phrase: "office chair" }] },
+            ],
+            limit: 10,
+        });
+        expect(ranked.map((row) => row.categoryId)).toEqual([2, 1]);
+    });
+
+    test("caps at 10 categories", () => {
+        const many = Array.from({ length: 12 }, (_, index) => ({
+            id: index + 1,
+            kind: "product",
+            phrases: [{ phrase: "widget" }],
+        }));
+        const ranked = pickTopCategoriesByPhrases({
+            pdfText: "widget supply",
+            categories: many,
+            limit: 10,
+        });
+        expect(ranked).toHaveLength(10);
+        expect(ranked[0].categoryId).toBe(1);
+        expect(ranked[9].categoryId).toBe(10);
+    });
+});
+
+describe("gemTenderTypeFlagsFromCategoryKinds", () => {
+    test("unions product and service kinds", () => {
+        expect(gemTenderTypeFlagsFromCategoryKinds(["product", "service"])).toEqual({
+            is_product: true,
+            is_service: true,
+        });
+        expect(gemTenderTypeFlagsFromCategoryKinds(["product", "product"])).toEqual({
+            is_product: true,
+            is_service: false,
+        });
+        expect(gemTenderTypeFlagsFromCategoryKinds(["service"])).toEqual({
+            is_product: false,
+            is_service: true,
+        });
+        expect(gemTenderTypeFlagsFromCategoryKinds([])).toEqual({
+            is_product: false,
+            is_service: false,
+        });
     });
 });

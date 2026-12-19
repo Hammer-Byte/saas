@@ -117,7 +117,7 @@ import {
     attachCategoriesToVendors,
     getAllGemVendors,
     getGemVendorById,
-    getGemVendorsByTenderCategoryId,
+    getGemVendorsByTenderCategoryIds,
     getGemTenderVendorsByTenderId,
     getGemTenderVendorsByTenderIds,
 } from "../db/gem_vendors.js";
@@ -2020,9 +2020,9 @@ export const uiRoutes = new Elysia()
                     const tenderVendors = await getGemTenderVendorsByTenderId({
                         gem_tender_id: tender.id,
                     });
-                    const categoryVendors = tender.tender_category_id
-                        ? await getGemVendorsByTenderCategoryId({
-                              tender_category_id: tender.tender_category_id,
+                    const categoryVendors = (tender.tender_category_ids || []).length
+                        ? await getGemVendorsByTenderCategoryIds({
+                              tender_category_ids: tender.tender_category_ids,
                           })
                         : [];
                     const allVendors = await attachCategoriesToVendors(

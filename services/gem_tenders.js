@@ -3,10 +3,9 @@ import {
     AUTHORITIES,
     GEM_TENDER_ELIGIBILITY_CHOICES,
     GEM_TENDER_LOCK_MESSAGES,
+    GEM_TENDER_MAX_ASSIGNED_CATEGORIES,
     GEM_TENDER_PRIORITIES,
     GEM_TENDER_PRIORITY_LABELS,
-    gemTenderTypeFlagsFromCategoryKind,
-    gemTenderTypeIsUnset,
     gemTenderTypeLabel,
     GEM_TENDER_SCAN_TYPES,
     GEM_TENDER_STAGE_LABELS,
@@ -28,11 +27,12 @@ import {
     createGemTenderScanRun,
     getGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
+import { replaceGemTenderAssignedCategories } from "../db/gem_tender_assigned_categories.js";
 import {
-    getGemVendorIdsMappedToCategory,
+    getGemVendorIdsMappedToCategories,
     getGemTenderVendorsByTenderId,
     getGemTenderVendorsByTenderIds,
-    pruneGemTenderVendorsNotInCategory,
+    pruneGemTenderVendorsNotInCategories,
     replaceGemTenderVendors,
 } from "../db/gem_vendors.js";
 import { getUserById } from "../db/users.js";
@@ -274,6 +274,50 @@ function asCategoryId(value) {
     return id >= 1 ? id : null;
 }
 
+function assignedCategoryIdsOf(tender) {
+    const ids = [...new Set((tender?.tender_category_ids || []).map(Number).filter((id) => id >= 1))];
+    if (ids.length) return ids;
+    const primary = asCategoryId(tender?.tender_category_id);
+    return primary ? [primary] : [];
+}
+
+function parseAssignedCategoryIds(value) {
+    if (!Array.isArray(value)) return null;
+    const ids = [];
+    const seen = new Set();
+    for (const item of value) {
+        const id = asCategoryId(item);
+        if (id == null) return null;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        ids.push(id);
+    }
+    return ids;
+}
+
+function categoryIdsEqual(left, right) {
+    const a = [...new Set((left || []).map(Number).filter((id) => id >= 1))].sort((x, y) => x - y);
+    const b = [...new Set((right || []).map(Number).filter((id) => id >= 1))].sort((x, y) => x - y);
+    return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+function assignedCategoryNamesOf(tender) {
+    const names = (tender?.tender_categories || [])
+        .map((row) => String(row?.name || "").trim())
+        .filter(Boolean);
+    if (names.length) return names.join(", ");
+    return tender?.tender_category_name || "None";
+}
+
+async function assignedCategoryNamesFromIds(ids) {
+    const names = [];
+    for (const id of ids || []) {
+        const category = await getGemTenderCategoryById({ id });
+        names.push(category?.name || `Category #${id}`);
+    }
+    return names.length ? names.join(", ") : "None";
+}
+
 function parseIds(rawIds) {
     return Array.isArray(rawIds)
         ? [...new Set(rawIds.map((id) => Number(id)).filter((id) => id >= 1))]
@@ -367,7 +411,6 @@ export async function updateGemTender({ params, body, cookie, set }) {
     const previousStage = knownStageOrNull(gemTender.stage);
     const previousAssigneeUserId = asAssigneeId(gemTender.assignee_user_id);
     const previousCategoryGroupId = asCategoryId(gemTender.category_group_id);
-    const previousTenderCategoryId = asCategoryId(gemTender.tender_category_id);
     const previousLocked = isTenderLocked(gemTender);
     const previousChoice = eligibilityChoiceOf(gemTender);
 
@@ -435,6 +478,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
     const touchingWork =
         bodyHasField(body, "category_group_id") ||
         bodyHasField(body, "tender_category_id") ||
+        bodyHasField(body, "tender_category_ids") ||
         bodyHasField(body, "eligibility") ||
         bodyHasField(body, "requires_review") ||
         bodyHasField(body, "stage") ||
@@ -530,27 +574,45 @@ export async function updateGemTender({ params, body, cookie, set }) {
     }
     const categoryGroupChanging = nextCategoryGroupId !== previousCategoryGroupId;
 
-    let nextTenderCategoryId = previousTenderCategoryId;
-    if (bodyHasField(body, "tender_category_id")) {
-        nextTenderCategoryId = asCategoryId(body.tender_category_id);
-        if (body.tender_category_id != null && body.tender_category_id !== "" && nextTenderCategoryId == null) {
+    const previousTenderCategoryIds = assignedCategoryIdsOf(gemTender);
+    let nextTenderCategoryIds = previousTenderCategoryIds;
+    if (bodyHasField(body, "tender_category_ids") || bodyHasField(body, "tender_category_id")) {
+        let parsed;
+        if (bodyHasField(body, "tender_category_ids")) {
+            parsed = parseAssignedCategoryIds(body.tender_category_ids);
+        } else if (body.tender_category_id == null || body.tender_category_id === "") {
+            parsed = [];
+        } else {
+            const categoryId = asCategoryId(body.tender_category_id);
+            parsed = categoryId ? [categoryId] : null;
+        }
+        if (parsed == null) {
             set.status = 400;
             return { error: "Invalid category" };
         }
-        if (nextTenderCategoryId != null && !(await getGemTenderCategoryById({ id: nextTenderCategoryId }))) {
+        if (parsed.length > GEM_TENDER_MAX_ASSIGNED_CATEGORIES) {
             set.status = 400;
-            return { error: "Category not found" };
+            return { error: `Select at most ${GEM_TENDER_MAX_ASSIGNED_CATEGORIES} categories` };
         }
+        for (const categoryId of parsed) {
+            if (!(await getGemTenderCategoryById({ id: categoryId }))) {
+                set.status = 400;
+                return { error: "Category not found" };
+            }
+        }
+        nextTenderCategoryIds = parsed;
     }
-    const tenderCategoryChanging = nextTenderCategoryId !== previousTenderCategoryId;
+    const nextTenderCategoryId = nextTenderCategoryIds[0] || null;
+    const tenderCategoryChanging = !categoryIdsEqual(
+        previousTenderCategoryIds,
+        nextTenderCategoryIds,
+    );
     const previousIsProduct = !!Number(gemTender.is_product) || gemTender.is_product === true;
     const previousIsService = !!Number(gemTender.is_service) || gemTender.is_service === true;
     let nextIsProduct = previousIsProduct;
     let nextIsService = previousIsService;
     if (bodyHasField(body, "is_product")) nextIsProduct = !!body.is_product;
     if (bodyHasField(body, "is_service")) nextIsService = !!body.is_service;
-    const tenderTypeProvided =
-        bodyHasField(body, "is_product") || bodyHasField(body, "is_service");
 
     // ---- Eligibility ----
     let nextChoice = previousChoice;
@@ -706,24 +768,9 @@ export async function updateGemTender({ params, body, cookie, set }) {
 
     if (tenderCategoryChanging) {
         patch.tender_category_id = nextTenderCategoryId;
-        const previousCategory = previousTenderCategoryId
-            ? await getGemTenderCategoryById({ id: previousTenderCategoryId })
-            : null;
-        const nextCategory = nextTenderCategoryId
-            ? await getGemTenderCategoryById({ id: nextTenderCategoryId })
-            : null;
         activities.push(
-            `Changed category from ${previousCategory?.name || "None"} to ${nextCategory?.name || "None"}`,
+            `Changed category from ${assignedCategoryNamesOf(gemTender)} to ${await assignedCategoryNamesFromIds(nextTenderCategoryIds)}`,
         );
-        if (
-            !tenderTypeProvided &&
-            gemTenderTypeIsUnset({ is_product: nextIsProduct, is_service: nextIsService }) &&
-            nextCategory
-        ) {
-            const defaults = gemTenderTypeFlagsFromCategoryKind(nextCategory.kind);
-            nextIsProduct = defaults.is_product;
-            nextIsService = defaults.is_service;
-        }
     }
 
     const tenderTypeChanging =
@@ -793,7 +840,7 @@ export async function updateGemTender({ params, body, cookie, set }) {
             set.status = 400;
             return { error: "Vendors can only be set when the tender is eligible" };
         }
-        if (!(nextTenderCategoryId >= 1)) {
+        if (!nextTenderCategoryIds.length) {
             set.status = 400;
             return { error: "Set a category before choosing vendors" };
         }
@@ -802,9 +849,9 @@ export async function updateGemTender({ params, body, cookie, set }) {
             ? [...new Set(body.vendor_ids.map(Number).filter((id) => id >= 1))]
             : [];
         if (nextVendorIds.length) {
-            const allowedIds = await getGemVendorIdsMappedToCategory({
+            const allowedIds = await getGemVendorIdsMappedToCategories({
                 vendor_ids: nextVendorIds,
-                tender_category_id: nextTenderCategoryId,
+                tender_category_ids: nextTenderCategoryIds,
             });
             const allowedSet = new Set(allowedIds);
             if (nextVendorIds.some((id) => !allowedSet.has(id))) {
@@ -859,9 +906,19 @@ export async function updateGemTender({ params, body, cookie, set }) {
             );
         }
     } else if (tenderCategoryChanging) {
-        await pruneGemTenderVendorsNotInCategory({
+        await pruneGemTenderVendorsNotInCategories({
             gem_tender_id: gemTender.id,
-            tender_category_id: nextTenderCategoryId,
+            tender_category_ids: nextTenderCategoryIds,
+        });
+    }
+
+    if (tenderCategoryChanging) {
+        await replaceGemTenderAssignedCategories({
+            gem_tender_id: gemTender.id,
+            categories: nextTenderCategoryIds.map((categoryId, index) => ({
+                tender_category_id: categoryId,
+                rank_order: index + 1,
+            })),
         });
     }
 
@@ -1140,23 +1197,28 @@ export async function bulkSetGemTenderCategory({ body, cookie, set }) {
         verb: "Changed category on",
         set,
         handle: async (gemTender) => {
-            if (asCategoryId(gemTender.tender_category_id) === nextCategoryId) return { skip: true };
+            const previousIds = assignedCategoryIdsOf(gemTender);
+            const nextIds = nextCategoryId ? [nextCategoryId] : [];
+            if (categoryIdsEqual(previousIds, nextIds)) return { skip: true };
             const blocker = bulkWorkBlocker(currentUser, gemTender);
             if (blocker) return { error: blocker };
 
             const patch = { id: gemTender.id, tender_category_id: nextCategoryId };
             const activities = [
-                `Changed category from ${gemTender.tender_category_name || "None"} to ${nextCategory?.name || "None"}`,
+                `Changed category from ${assignedCategoryNamesOf(gemTender)} to ${nextCategory?.name || "None"}`,
             ];
-            if (gemTenderTypeIsUnset(gemTender) && nextCategory) {
-                const defaults = gemTenderTypeFlagsFromCategoryKind(nextCategory.kind);
-                patch.is_product = defaults.is_product;
-                patch.is_service = defaults.is_service;
-                activities.push(
-                    `Changed tender type from None to ${gemTenderTypeLabel(defaults) || "None"}`,
-                );
-            }
             await updateGemTenderById(patch);
+            await replaceGemTenderAssignedCategories({
+                gem_tender_id: gemTender.id,
+                categories: nextIds.map((categoryId, index) => ({
+                    tender_category_id: categoryId,
+                    rank_order: index + 1,
+                })),
+            });
+            await pruneGemTenderVendorsNotInCategories({
+                gem_tender_id: gemTender.id,
+                tender_category_ids: nextIds,
+            });
             return { activities };
         },
     });

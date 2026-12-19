@@ -932,6 +932,7 @@
                                         data-id="<%= tender.id %>"
                                         data-priority="<%= priority %>"
                                         data-tender-category-id="<%= tender.tender_category_id != null ? tender.tender_category_id : '' %>"
+                                        data-tender-category-ids="<%= (tender.tender_category_ids || (tender.tender_category_id != null ? [tender.tender_category_id] : [])).join(',') %>"
                                         data-tender-category-name="<%= tender.tender_category_name || '' %>"
                                         data-locked="<%= isLocked ? '1' : '0' %>"
                                         data-hidden="<%= isHidden ? '1' : '0' %>"

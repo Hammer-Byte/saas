@@ -86,11 +86,39 @@ export function pickWinningCategoryByPhrases({
     categories = [],
     quantity = null,
 }) {
-    const haystack = normalizePhraseText(pdfText);
-    if (!haystack) return null;
-    const padded = ` ${haystack} `;
+    const [best] = pickTopCategoriesByPhrases({
+        pdfText,
+        categories,
+        quantity,
+        limit: 1,
+    });
+    if (!best) return null;
+    return {
+        categoryId: best.categoryId,
+        matchedPhrases: best.matchedPhrases,
+        hitCount: best.hitCount,
+    };
+}
 
-    let best = null;
+/**
+ * Rank active categories by phrase hits. Same order as the single winner:
+ * hit count, then matched-phrase length, then lower category id.
+ * Quantity-gated categories that fail the range are skipped.
+ *
+ * @returns {{ categoryId: number, matchedPhrases: string[], hitCount: number, lengthScore: number, kind: string|null }[]}
+ */
+export function pickTopCategoriesByPhrases({
+    pdfText,
+    categories = [],
+    quantity = null,
+    limit = 10,
+}) {
+    const haystack = normalizePhraseText(pdfText);
+    if (!haystack) return [];
+    const padded = ` ${haystack} `;
+    const cap = Number(limit) >= 1 ? Math.round(Number(limit)) : 10;
+    const ranked = [];
+
     for (const category of categories || []) {
         const categoryId = Number(category.id);
         if (!(categoryId >= 1)) continue;
@@ -102,34 +130,22 @@ export function pickWinningCategoryByPhrases({
         const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
         if (!matched.length) continue;
 
-        const hitCount = matched.length;
-        const lengthScore = matched.reduce((sum, item) => sum + item.needle.length, 0);
-        const candidate = {
+        ranked.push({
             categoryId,
             matchedPhrases: matched.map((item) => item.phrase),
-            hitCount,
-            lengthScore,
-        };
-
-        if (
-            !best ||
-            candidate.hitCount > best.hitCount ||
-            (candidate.hitCount === best.hitCount &&
-                candidate.lengthScore > best.lengthScore) ||
-            (candidate.hitCount === best.hitCount &&
-                candidate.lengthScore === best.lengthScore &&
-                candidate.categoryId < best.categoryId)
-        ) {
-            best = candidate;
-        }
+            hitCount: matched.length,
+            lengthScore: matched.reduce((sum, item) => sum + item.needle.length, 0),
+            kind: category.kind || null,
+        });
     }
 
-    if (!best) return null;
-    return {
-        categoryId: best.categoryId,
-        matchedPhrases: best.matchedPhrases,
-        hitCount: best.hitCount,
-    };
+    ranked.sort((left, right) => {
+        if (right.hitCount !== left.hitCount) return right.hitCount - left.hitCount;
+        if (right.lengthScore !== left.lengthScore) return right.lengthScore - left.lengthScore;
+        return left.categoryId - right.categoryId;
+    });
+
+    return ranked.slice(0, cap);
 }
 
 /**

@@ -871,6 +871,11 @@
                     tender.tender_category_id != null
                         ? String(tender.tender_category_id)
                         : "";
+                const tenderCategoryIds = Array.isArray(tender.tender_category_ids) && tender.tender_category_ids.length
+                    ? tender.tender_category_ids.map(String)
+                    : tenderCategoryId
+                      ? [tenderCategoryId]
+                      : [];
                 const tenderCategoryName = tender.tender_category_name || "";
                 const isLocked = !!Number(tender.locked);
                 const isHidden =
@@ -897,6 +902,7 @@
                     data-id="${escapeHtml(rowId)}"
                     data-priority="${escapeHtml(priority)}"
                     data-tender-category-id="${escapeHtml(tenderCategoryId)}"
+                    data-tender-category-ids="${escapeHtml(tenderCategoryIds.join(","))}"
                     data-tender-category-name="${escapeHtml(tenderCategoryName)}"
                     data-locked="${isLocked ? "1" : "0"}"
                     data-hidden="${isHidden ? "1" : "0"}"
@@ -1231,6 +1237,10 @@
             status,
             assigneeId: Number(row.dataset.assigneeUserId || 0),
             categoryId: String(row.dataset.tenderCategoryId || ""),
+            categoryIds: String(row.dataset.tenderCategoryIds || row.dataset.tenderCategoryId || "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean),
             locked: row.dataset.locked === "1",
             filed: status === "filed",
             eligible:
@@ -1318,8 +1328,16 @@
                 `Set category to ${bulkCategorySelect?.selectedOptions?.[0]?.textContent?.trim() || "category"}`,
             ready: () => !!bulkCategorySelect?.value,
             check: (info) => {
-                const value = bulkCategorySelect?.value === "none" ? "" : bulkCategorySelect?.value;
-                if (info.categoryId === value) return "skip";
+                const value = bulkCategorySelect?.value === "none" ? "" : String(bulkCategorySelect?.value || "");
+                const nextIds = value ? [value] : [];
+                const currentIds = [...(info.categoryIds || [])].sort();
+                const sortedNext = [...nextIds].sort();
+                if (
+                    currentIds.length === sortedNext.length &&
+                    currentIds.every((id, index) => id === sortedNext[index])
+                ) {
+                    return "skip";
+                }
                 return workBlocker(info);
             },
             request: () => ({
@@ -1771,11 +1789,14 @@
             const matchesAssignment =
                 assignmentMode === "touched" ? isAssignedRow : !isAssignedRow;
 
-            const rowCategoryId = String(row.dataset.tenderCategoryId || "");
+            const rowCategoryIds = String(row.dataset.tenderCategoryIds || row.dataset.tenderCategoryId || "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean);
             const matchesCategory =
                 !selectedCategories.length ||
                 selectedCategories.some((value) =>
-                    value === "none" ? !rowCategoryId : rowCategoryId === value,
+                    value === "none" ? !rowCategoryIds.length : rowCategoryIds.includes(value),
                 );
 
             const rowVendorIds = String(row.dataset.vendorIds || "")

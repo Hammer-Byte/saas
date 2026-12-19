@@ -280,6 +280,8 @@ export const GEM_TENDER_CATEGORY_KIND_LABELS = {
     [GEM_TENDER_CATEGORY_KINDS.SERVICE]: "Service",
 };
 
+export const GEM_TENDER_MAX_ASSIGNED_CATEGORIES = 10;
+
 function gemTenderFlagOn(value) {
     return value === true || value === 1 || value === "1";
 }
@@ -293,6 +295,18 @@ export function gemTenderTypeFlagsFromCategoryKind(kind) {
         return { is_product: false, is_service: true };
     }
     return { is_product: true, is_service: false };
+}
+
+/** Union of category Kinds. Mixed Product and Service checks both flags. */
+export function gemTenderTypeFlagsFromCategoryKinds(kinds = []) {
+    let is_product = false;
+    let is_service = false;
+    for (const kind of kinds || []) {
+        const flags = gemTenderTypeFlagsFromCategoryKind(kind);
+        if (flags.is_product) is_product = true;
+        if (flags.is_service) is_service = true;
+    }
+    return { is_product, is_service };
 }
 
 export function gemTenderTypeIsUnset(tender = {}) {

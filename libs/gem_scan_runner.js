@@ -1,7 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
 import { getActiveGemTenderCategoriesWithPhrases } from "../db/gem_tender_categories.js";
-import { getActiveVendorsWithProductPhrasesByCategoryIds } from "../db/gem_vendor_product_phrases.js";
 import {
     getGemTenderScanRunById,
     getUnfinishedGemTenderScanRunIds,
@@ -126,7 +125,7 @@ function scanItemDetailsPayload(result) {
 
 async function loadScanPhraseCatalogs(scanUserId, runId) {
     if (!scanUserId) {
-        return { categoryPhraseCatalog: null, vendorsByCategory: null };
+        return { categoryPhraseCatalog: null };
     }
     const catalog = await getActiveGemTenderCategoriesWithPhrases();
     if (catalog === null) {
@@ -144,15 +143,7 @@ async function loadScanPhraseCatalogs(scanUserId, runId) {
             "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
         );
     }
-    const categoryIds = catalog.map((row) => Number(row.id)).filter((id) => id >= 1);
-    const vendorsByCategory =
-        await getActiveVendorsWithProductPhrasesByCategoryIds(categoryIds);
-    let vendorCount = 0;
-    for (const list of vendorsByCategory.values()) vendorCount += list.length;
-    if (vendorCount) {
-        logger.info(`gem scan: ${vendorCount} active vendor link(s) across categories`);
-    }
-    return { categoryPhraseCatalog: catalog, vendorsByCategory };
+    return { categoryPhraseCatalog: catalog };
 }
 
 async function runGemScan({ runId, keywords, createdBy = null }) {
@@ -199,7 +190,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
         }
         throw new Error(catalogs.error);
     }
-    const { categoryPhraseCatalog, vendorsByCategory } = catalogs;
+    const { categoryPhraseCatalog } = catalogs;
 
     if (trackRun) {
         await updateGemTenderScanRunById({
@@ -254,7 +245,6 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
                 result = await searchTendersByKeyword(driver, {
                     ...entry,
                     categoryPhraseCatalog,
-                    vendorsByCategory,
                     scanUserId,
                     shouldStop: stopRequested,
                 });
@@ -413,7 +403,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
         }
         return;
     }
-    const { categoryPhraseCatalog, vendorsByCategory } = catalogs;
+    const { categoryPhraseCatalog } = catalogs;
 
     if (trackRun) {
         await updateGemTenderScanRunById({
@@ -457,7 +447,6 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
                 start,
                 end,
                 categoryPhraseCatalog,
-                vendorsByCategory,
                 scanUserId,
                 shouldStop: stopRequested,
             });

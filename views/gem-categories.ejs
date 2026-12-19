@@ -167,8 +167,8 @@
                         <ol class="mb-0 ps-3">
                             <li>Bid document and scope-of-work / specification PDFs are converted to text and combined.</li>
                             <li>Each <em>active</em> category’s linked phrases are matched as whole phrases in that text. Quantity-gated categories only compete when quantity is in range.</li>
-                            <li>The category with the highest phrase hit count is assigned; ties prefer longer matched phrases, then the older category. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
-                            <li>When a category wins, vendors mapped to that category are considered: one vendor is assigned immediately; multiple vendors compete on their product phrases (highest wins). No product-phrase hits among many vendors leaves the tender without a vendor.</li>
+                            <li>Categories with at least one phrase hit are ranked by hit count; ties prefer longer matched phrases, then the older category. The top 10 are assigned. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
+                            <li>Tender type is set from those categories: Product, Service, or both. Vendors are not assigned at scan; pick them later on the tender.</li>
                         </ol>
                     </div>
                 </div>

@@ -2,7 +2,8 @@
     const detail = document.getElementById("gem-tender-detail");
     const alertElement = document.getElementById("gem-tender-alert");
     const stageSelect = document.getElementById("gem-tender-stage");
-    const tenderCategorySelect = document.getElementById("gem-tender-category");
+    const tenderCategoryFilter = document.getElementById("gem-tender-category");
+    const tenderCategoryMax = Number(tenderCategoryFilter?.dataset.max || 10);
     const tenderProductCheckbox = document.getElementById("gem-tender-is-product");
     const tenderServiceCheckbox = document.getElementById("gem-tender-is-service");
     const eligibilityFieldset = document.getElementById("gem-tender-eligibility");
@@ -125,6 +126,58 @@
         }
     }
 
+    function selectedCategoryIds() {
+        if (!tenderCategoryFilter) return [];
+        const selected = new Set(
+            [...tenderCategoryFilter.querySelectorAll(".gem-tender-category-option:checked")]
+                .map((input) => String(input.value))
+                .filter(Boolean),
+        );
+        const ordered = [];
+        for (const id of baseline.tenderCategoryIds) {
+            if (selected.has(String(id))) ordered.push(String(id));
+        }
+        for (const id of selected) {
+            if (!ordered.includes(id)) ordered.push(id);
+        }
+        return ordered;
+    }
+
+    function selectedCategoryLabels() {
+        if (!tenderCategoryFilter) return [];
+        const selected = new Set(selectedCategoryIds());
+        return [...tenderCategoryFilter.querySelectorAll(".gem-tender-category-option:checked")]
+            .filter((input) => selected.has(String(input.value)))
+            .map((input) => input.dataset.label || input.value)
+            .filter(Boolean);
+    }
+
+    function updateCategoriesLabel() {
+        if (!tenderCategoryFilter) return;
+        const labelEl = tenderCategoryFilter.querySelector(".gem-multi-filter-label");
+        if (!labelEl) return;
+        const emptyLabel = tenderCategoryFilter.dataset.emptyLabel || "No category";
+        const labels = selectedCategoryLabels();
+        if (!labels.length) {
+            labelEl.textContent = emptyLabel;
+            return;
+        }
+        if (labels.length <= 2) {
+            labelEl.textContent = labels.join(", ");
+            return;
+        }
+        labelEl.textContent = `${labels.slice(0, 2).join(", ")} +${labels.length - 2}`;
+    }
+
+    function setSelectedCategoryIds(ids) {
+        if (!tenderCategoryFilter) return;
+        const wanted = new Set((ids || []).map(String));
+        for (const input of tenderCategoryFilter.querySelectorAll(".gem-tender-category-option")) {
+            input.checked = wanted.has(String(input.value));
+        }
+        updateCategoriesLabel();
+    }
+
     function selectedVendorIds() {
         if (!vendorsFilter) return [];
         return [...vendorsFilter.querySelectorAll(".gem-multi-filter-option:checked")]
@@ -166,13 +219,18 @@
         updateVendorsLabel();
     }
 
-    function renderVendorOptions(categoryId, keepSelectedIds) {
+    function renderVendorOptions(categoryIds, keepSelectedIds) {
         if (!vendorsMenu) return;
-        const categoryNum = Number(categoryId || 0);
+        const selectedCategories = new Set(
+            (Array.isArray(categoryIds) ? categoryIds : [categoryIds])
+                .map(Number)
+                .filter((id) => id >= 1),
+        );
         const keep = new Set((keepSelectedIds || []).map(String));
         const options = vendorsCatalog.filter((vendor) => {
-            if (!(categoryNum >= 1)) return false;
-            if (!(vendor.category_ids || []).map(Number).includes(categoryNum)) return false;
+            if (!selectedCategories.size) return false;
+            const mapped = (vendor.category_ids || []).map(Number);
+            if (!mapped.some((id) => selectedCategories.has(id))) return false;
             const isActive = vendor.active === undefined || vendor.active === null
                 ? true
                 : !!vendor.active;
@@ -184,8 +242,8 @@
             const empty = document.createElement("div");
             empty.className = "small text-secondary px-1";
             empty.id = "gem-tender-vendors-empty";
-            empty.textContent = categoryNum >= 1
-                ? "No active vendors for this category."
+            empty.textContent = selectedCategories.size
+                ? "No active vendors for these categories."
                 : "Set a category before choosing vendors.";
             vendorsMenu.appendChild(empty);
             updateVendorsLabel();
@@ -214,7 +272,10 @@
 
     const baseline = {
         assigneeUserId: detail.dataset.assigneeUserId || "",
-        tenderCategoryId: detail.dataset.tenderCategoryId || "",
+        tenderCategoryIds: String(detail.dataset.tenderCategoryIds || detail.dataset.tenderCategoryId || "")
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean),
         isProduct: detail.dataset.isProduct === "1",
         isService: detail.dataset.isService === "1",
         eligibility: detail.dataset.eligibility || "",
@@ -230,7 +291,7 @@
     function currentDraft() {
         return {
             assigneeUserId: assigneeSelect ? assigneeSelect.value : baseline.assigneeUserId,
-            tenderCategoryId: tenderCategorySelect ? tenderCategorySelect.value : baseline.tenderCategoryId,
+            tenderCategoryIds: tenderCategoryFilter ? selectedCategoryIds() : baseline.tenderCategoryIds,
             isProduct: tenderProductCheckbox ? tenderProductCheckbox.checked : baseline.isProduct,
             isService: tenderServiceCheckbox ? tenderServiceCheckbox.checked : baseline.isService,
             eligibility: eligibilityFieldset ? selectedEligibility() : baseline.eligibility,
@@ -251,7 +312,7 @@
         const draft = currentDraft();
         return (
             draft.assigneeUserId !== baseline.assigneeUserId ||
-            draft.tenderCategoryId !== baseline.tenderCategoryId ||
+            !vendorIdsEqual(draft.tenderCategoryIds, baseline.tenderCategoryIds) ||
             draft.isProduct !== baseline.isProduct ||
             draft.isService !== baseline.isService ||
             draft.eligibility !== baseline.eligibility ||
@@ -279,14 +340,14 @@
 
     function restoreBaseline() {
         if (assigneeSelect) assigneeSelect.value = baseline.assigneeUserId;
-        if (tenderCategorySelect) tenderCategorySelect.value = baseline.tenderCategoryId;
+        if (tenderCategoryFilter) setSelectedCategoryIds(baseline.tenderCategoryIds);
         if (tenderProductCheckbox) tenderProductCheckbox.checked = baseline.isProduct;
         if (tenderServiceCheckbox) tenderServiceCheckbox.checked = baseline.isService;
         setEligibilityChecked(baseline.eligibility);
         if (prioritySelect) prioritySelect.value = baseline.priority;
         if (stageSelect) stageSelect.value = baseline.stage;
         if (vendorsFilter) {
-            renderVendorOptions(baseline.tenderCategoryId, baseline.vendorIds);
+            renderVendorOptions(baseline.tenderCategoryIds, baseline.vendorIds);
         }
         pendingEligibilityComment = null;
         syncSaveBar();
@@ -298,10 +359,10 @@
         if (draft.assigneeUserId !== baseline.assigneeUserId) {
             payload.assignee_user_id = draft.assigneeUserId ? Number(draft.assigneeUserId) : null;
         }
-        if (draft.tenderCategoryId !== baseline.tenderCategoryId) {
-            payload.tender_category_id = draft.tenderCategoryId
-                ? Number(draft.tenderCategoryId)
-                : null;
+        if (!vendorIdsEqual(draft.tenderCategoryIds, baseline.tenderCategoryIds)) {
+            payload.tender_category_ids = draft.tenderCategoryIds
+                .map(Number)
+                .filter((id) => id >= 1);
         }
         if (draft.isProduct !== baseline.isProduct) {
             payload.is_product = draft.isProduct;
@@ -393,20 +454,35 @@
         syncSaveBar();
     });
 
-    tenderCategorySelect?.addEventListener("change", () => {
+    tenderCategoryFilter?.addEventListener("change", (event) => {
+        if (!event.target?.classList?.contains("gem-tender-category-option")) return;
+        const selected = selectedCategoryIds();
+        if (selected.length > tenderCategoryMax) {
+            event.target.checked = false;
+            updateCategoriesLabel();
+            showAlert(alertElement, `Select at most ${tenderCategoryMax} categories.`);
+            return;
+        }
+        updateCategoriesLabel();
         if (vendorsFilter) {
+            const selectedSet = new Set(selected.map(Number));
             const keep = selectedVendorIds().filter((id) => {
                 const vendor = vendorsCatalog.find(
                     (row) => String(row.id) === String(id),
                 );
                 return (vendor?.category_ids || [])
                     .map(Number)
-                    .includes(Number(tenderCategorySelect.value || 0));
+                    .some((categoryId) => selectedSet.has(categoryId));
             });
-            renderVendorOptions(tenderCategorySelect.value, keep);
+            renderVendorOptions(selected, keep);
         }
         syncSaveBar();
     });
+
+    updateCategoriesLabel();
+    if (vendorsFilter) {
+        renderVendorOptions(baseline.tenderCategoryIds, baseline.vendorIds);
+    }
 
     vendorsFilter?.addEventListener("change", (event) => {
         if (event.target?.classList?.contains("gem-multi-filter-option")) {

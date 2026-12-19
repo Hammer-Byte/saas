@@ -899,6 +899,24 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_ASSIGNED_CATEGORIES (
+            gem_tender_id INT NOT NULL,
+            tender_category_id INT NOT NULL,
+            rank_order INT NOT NULL,
+            hit_count INT NOT NULL DEFAULT 0,
+            matched_phrases_json TEXT NULL,
+            PRIMARY KEY (gem_tender_id, tender_category_id),
+            CONSTRAINT fk_gem_tender_assigned_categories_tender
+                FOREIGN KEY (gem_tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_assigned_categories_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_PUBLIC_TEXTS (
             id INT PRIMARY KEY,
             scope_text TEXT NOT NULL,

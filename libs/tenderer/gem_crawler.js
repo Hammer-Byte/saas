@@ -6,8 +6,7 @@ import {
     NO_IN_SCOPE_PHRASE_REASON,
     findAllInScopePhrases,
     markTenderOutOfScopeFromScan,
-    pickWinningCategoryByPhrases,
-    resolveVendorForCategory,
+    pickTopCategoriesByPhrases,
 } from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
@@ -19,10 +18,11 @@ import {
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
 import {
-    gemTenderTypeFlagsFromCategoryKind,
+    GEM_TENDER_MAX_ASSIGNED_CATEGORIES,
+    gemTenderTypeFlagsFromCategoryKinds,
     gemTenderTypeIsUnset,
 } from "../../constants.js";
-import { replaceGemTenderVendors } from "../../db/gem_vendors.js";
+import { replaceGemTenderAssignedCategories } from "../../db/gem_tender_assigned_categories.js";
 import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
     buildCombinedExtractedText,
@@ -1387,20 +1387,33 @@ function resolveCategoryPhraseMatch({
 }) {
     // Category is assigned only from a phrase win — never from a keyword/scan default.
     if (Array.isArray(categoryPhraseCatalog)) {
-        const win = pickWinningCategoryByPhrases({
+        const matches = pickTopCategoriesByPhrases({
             pdfText: extractedText,
             categories: categoryPhraseCatalog,
             quantity,
+            limit: GEM_TENDER_MAX_ASSIGNED_CATEGORIES,
         });
-        if (win) {
+        if (matches.length) {
+            const matchedPhrases = [];
+            const seen = new Set();
+            for (const match of matches) {
+                for (const phrase of match.matchedPhrases || []) {
+                    const key = String(phrase || "").trim().toLowerCase();
+                    if (!key || seen.has(key)) continue;
+                    seen.add(key);
+                    matchedPhrases.push(phrase);
+                }
+            }
             return {
-                categoryId: win.categoryId,
-                matchedPhrases: win.matchedPhrases,
-                phrase: win.matchedPhrases[0] || null,
+                categoryId: matches[0].categoryId,
+                matches,
+                matchedPhrases,
+                phrase: matchedPhrases[0] || null,
             };
         }
         return {
             categoryId: null,
+            matches: [],
             matchedPhrases: [],
             phrase: null,
         };
@@ -1408,9 +1421,47 @@ function resolveCategoryPhraseMatch({
     const matchedPhrases = findAllInScopePhrases(extractedText, inScopePhrases);
     return {
         categoryId: null,
+        matches: [],
         matchedPhrases,
         phrase: matchedPhrases.length ? matchedPhrases[0] : null,
     };
+}
+
+async function persistAssignedCategoriesFromMatch({ tenderRowId, match }) {
+    const matches = Array.isArray(match?.matches) ? match.matches : [];
+    await replaceGemTenderAssignedCategories({
+        gem_tender_id: tenderRowId,
+        categories: matches.map((row, index) => ({
+            tender_category_id: row.categoryId,
+            rank_order: index + 1,
+            hit_count: row.hitCount || 0,
+            matched_phrases: row.matchedPhrases || [],
+        })),
+    });
+}
+
+function typeFlagsFromMatch(match, categoryPhraseCatalog) {
+    const matches = Array.isArray(match?.matches) ? match.matches : [];
+    const kinds = matches.map((row) => {
+        if (row.kind) return row.kind;
+        const catalogRow = Array.isArray(categoryPhraseCatalog)
+            ? categoryPhraseCatalog.find((item) => Number(item.id) === Number(row.categoryId))
+            : null;
+        return catalogRow?.kind || null;
+    });
+    return gemTenderTypeFlagsFromCategoryKinds(kinds);
+}
+
+function assignedCategoryNamesFromMatch(match, categoryPhraseCatalog) {
+    const matches = Array.isArray(match?.matches) ? match.matches : [];
+    return matches
+        .map((row) => {
+            const catalogRow = Array.isArray(categoryPhraseCatalog)
+                ? categoryPhraseCatalog.find((item) => Number(item.id) === Number(row.categoryId))
+                : null;
+            return catalogRow?.name || (row.categoryId ? `Category #${row.categoryId}` : "");
+        })
+        .filter(Boolean);
 }
 
 async function backfillExtractedTextFromCachedMedia({
@@ -1454,7 +1505,7 @@ async function backfillExtractedTextFromCachedMedia({
               categoryPhraseCatalog,
               inScopePhrases,
           })
-        : { categoryId: null, matchedPhrases: [], phrase: null };
+        : { categoryId: null, matches: [], matchedPhrases: [], phrase: null };
     const phrase = match.phrase;
     const matchedPhrases = match.matchedPhrases;
 
@@ -1472,20 +1523,18 @@ async function backfillExtractedTextFromCachedMedia({
             : {}),
     });
 
-    if (
-        scopeChecked &&
-        match.categoryId >= 1 &&
-        gemTenderTypeIsUnset(tenderRow)
-    ) {
-        const matchedCategory = Array.isArray(categoryPhraseCatalog)
-            ? categoryPhraseCatalog.find((row) => Number(row.id) === Number(match.categoryId))
-            : null;
-        if (matchedCategory) {
-            await updateGemTenderById({
-                id: tenderRow.id,
-                ...gemTenderTypeFlagsFromCategoryKind(matchedCategory.kind),
-            });
-        }
+    if (scopeChecked) {
+        await persistAssignedCategoriesFromMatch({
+            tenderRowId: tenderRow.id,
+            match,
+        });
+    }
+
+    if (scopeChecked && match.matches?.length && gemTenderTypeIsUnset(tenderRow)) {
+        await updateGemTenderById({
+            id: tenderRow.id,
+            ...typeFlagsFromMatch(match, categoryPhraseCatalog),
+        });
     }
 
     logger.info(
@@ -1597,31 +1646,18 @@ export const processTender = async ({
                   })
                 : {
                       categoryId: null,
+                      matches: [],
                       matchedPhrases: [],
                       phrase: null,
                   };
             const matchedPhrases = match.matchedPhrases;
             const phrase = match.phrase;
             const assignedCategoryId = match.categoryId;
-            const assignedCategory =
-                assignedCategoryId >= 1 && Array.isArray(categoryPhraseCatalog)
-                    ? categoryPhraseCatalog.find((row) => Number(row.id) === assignedCategoryId)
-                    : null;
-            const assignedTypeFlags = assignedCategory
-                ? gemTenderTypeFlagsFromCategoryKind(assignedCategory.kind)
-                : { is_product: false, is_service: false };
-
-            let assignedVendorId = null;
-            let vendorMatchPhrases = [];
-            if (assignedCategoryId >= 1 && vendorsByCategory instanceof Map) {
-                const vendors = vendorsByCategory.get(assignedCategoryId) || [];
-                const vendorPick = resolveVendorForCategory({
-                    pdfText: extractedText,
-                    vendors,
-                });
-                assignedVendorId = vendorPick.vendorId;
-                vendorMatchPhrases = vendorPick.matchedPhrases || [];
-            }
+            const assignedTypeFlags = typeFlagsFromMatch(match, categoryPhraseCatalog);
+            const assignedCategoryNames = assignedCategoryNamesFromMatch(
+                match,
+                categoryPhraseCatalog,
+            );
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
@@ -1636,11 +1672,6 @@ export const processTender = async ({
                     : scopeChecked
                       ? "[]"
                       : null,
-                vendor_match_phrases_json: vendorMatchPhrases.length
-                    ? JSON.stringify(vendorMatchPhrases)
-                    : assignedVendorId
-                      ? "[]"
-                      : null,
                 extracted_text: extractedText,
                 is_product: assignedTypeFlags.is_product,
                 is_service: assignedTypeFlags.is_service,
@@ -1651,24 +1682,18 @@ export const processTender = async ({
                 return false;
             }
 
-            if (assignedVendorId >= 1) {
-                await replaceGemTenderVendors({
-                    gem_tender_id: tenderRowId,
-                    vendor_ids: [assignedVendorId],
-                });
-            }
+            await persistAssignedCategoriesFromMatch({
+                tenderRowId,
+                match,
+            });
 
             logger.info(`Stored tender details: ${tender_id}`);
 
             if (report) {
                 report.tender_category_id = assignedCategoryId;
-                report.vendor_id = assignedVendorId;
-                if (assignedCategoryId >= 1) {
-                    const cat = Array.isArray(categoryPhraseCatalog)
-                        ? categoryPhraseCatalog.find((c) => Number(c.id) === assignedCategoryId)
-                        : null;
-                    report.tender_category_name =
-                        cat?.name || `Category #${assignedCategoryId}`;
+                report.tender_category_names = assignedCategoryNames;
+                if (assignedCategoryNames.length) {
+                    report.tender_category_name = assignedCategoryNames[0];
                 }
             }
 
@@ -1678,7 +1703,6 @@ export const processTender = async ({
                     logger.info(
                         `In scope (phrase "${phrase}"` +
                             (assignedCategoryId ? `, category #${assignedCategoryId}` : "") +
-                            (assignedVendorId ? `, vendor #${assignedVendorId}` : "") +
                             `): ${tender_id}`,
                     );
                 } else {
@@ -2204,13 +2228,19 @@ async function crawlSearchResultPages({
                         knownTenderIds.add(tenderId);
                         result.inserted += 1;
                         recordScanTender(result, "inserted", { tender_id: tenderId });
-                        bumpCategoryCount(
-                            result,
-                            report.tender_category_name ||
-                                (report.tender_category_id ? null : "Uncategorized"),
-                        );
-                        if (Number(report.vendor_id) >= 1) {
-                            result.vendors_assigned += 1;
+                        const assignedNames = Array.isArray(report.tender_category_names)
+                            ? report.tender_category_names.filter(Boolean)
+                            : [];
+                        if (assignedNames.length) {
+                            for (const categoryName of assignedNames) {
+                                bumpCategoryCount(result, categoryName);
+                            }
+                        } else {
+                            bumpCategoryCount(
+                                result,
+                                report.tender_category_name ||
+                                    (report.tender_category_id ? null : "Uncategorized"),
+                            );
                         }
                         if (report.in_scope_phrase) {
                             result.in_scope += 1;

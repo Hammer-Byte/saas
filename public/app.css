@@ -52,6 +52,11 @@
     padding-bottom: var(--hb-page-pad-y);
 }
 
+.gem-category-scroll-list {
+    max-height: 420px;
+    overflow: auto;
+}
+
 .hb-page--narrow {
     max-width: 720px;
 }

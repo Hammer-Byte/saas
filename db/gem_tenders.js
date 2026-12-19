@@ -2,6 +2,10 @@ import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_STAGES } from "../constants.js";
 import { executeSQLQuery } from "../libs/db.js";
 import { getIstDateTime, toDbDateTime } from "../libs/date.js";
+import {
+    attachAssignedCategoriesToTender,
+    attachAssignedCategoriesToTenders,
+} from "./gem_tender_assigned_categories.js";
 
 function serializeSpecificationLinks(specification_links) {
     if (specification_links == null) {
@@ -453,7 +457,7 @@ export async function getAllGemTenders({ from, to }) {
             ORDER BY GEM_TENDERS.end_date_time ASC, GEM_TENDERS.id DESC
         `,
     )
-        .then((result) => Array.from(result ?? []))
+        .then((result) => attachAssignedCategoriesToTenders(Array.from(result ?? [])))
         .catch((error) => {
             logger.error(`getAllGemTenders: ${error}`);
             return [];
@@ -492,12 +496,20 @@ export async function searchGemTenders({ search }) {
                OR GEM_TENDERS.office LIKE ${like}
                OR GEM_TENDERS.buyer_name LIKE ${like}
                OR GEM_TENDER_CATEGORIES.name LIKE ${like}
+               OR EXISTS (
+                    SELECT 1
+                    FROM GEM_TENDER_ASSIGNED_CATEGORIES
+                    INNER JOIN GEM_TENDER_CATEGORIES AS assigned_categories
+                        ON assigned_categories.id = GEM_TENDER_ASSIGNED_CATEGORIES.tender_category_id
+                    WHERE GEM_TENDER_ASSIGNED_CATEGORIES.gem_tender_id = GEM_TENDERS.id
+                      AND assigned_categories.name LIKE ${like}
+               )
                OR USERS.full_name LIKE ${like}
             ORDER BY GEM_TENDERS.end_date_time DESC, GEM_TENDERS.id DESC
             LIMIT 300
         `,
     )
-        .then((result) => Array.from(result ?? []))
+        .then((result) => attachAssignedCategoriesToTenders(Array.from(result ?? [])))
         .catch((error) => {
             logger.error(`searchGemTenders: ${error}`);
             return [];
@@ -596,7 +608,9 @@ export async function getGemTenderById({ id }) {
             WHERE GEM_TENDERS.id = ${id}
         `,
     )
-        .then((result) => (result.length ? result[0] : null))
+        .then((result) =>
+            result.length ? attachAssignedCategoriesToTender(result[0]) : null,
+        )
         .catch((error) => {
             logger.error(`getGemTenderById: ${error}`);
             return null;

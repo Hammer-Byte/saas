@@ -224,22 +224,29 @@ export async function replaceGemVendorCategories({ vendor_id, tender_category_id
 }
 
 export async function getGemVendorsByTenderCategoryId({ tender_category_id }) {
-    if (!(Number(tender_category_id) >= 1)) {
+    return await getGemVendorsByTenderCategoryIds({
+        tender_category_ids: [tender_category_id],
+    });
+}
+
+export async function getGemVendorsByTenderCategoryIds({ tender_category_ids }) {
+    const ids = [...new Set((tender_category_ids || []).map(Number).filter((id) => id >= 1))];
+    if (!ids.length) {
         return [];
     }
     return await executeSQLQuery(
         (sql) => sql`
-            SELECT GEM_VENDORS.*
+            SELECT DISTINCT GEM_VENDORS.*
             FROM GEM_VENDORS
             INNER JOIN GEM_VENDOR_CATEGORIES
                 ON GEM_VENDOR_CATEGORIES.vendor_id = GEM_VENDORS.id
-            WHERE GEM_VENDOR_CATEGORIES.tender_category_id = ${tender_category_id}
+            WHERE GEM_VENDOR_CATEGORIES.tender_category_id IN ${sql(ids)}
             ORDER BY GEM_VENDORS.name ASC, GEM_VENDORS.id ASC
         `,
     )
         .then((result) => mapVendorRows(result))
         .catch((error) => {
-            logger.error(`getGemVendorsByTenderCategoryId: ${error}`);
+            logger.error(`getGemVendorsByTenderCategoryIds: ${error}`);
             return [];
         });
 }
@@ -248,15 +255,28 @@ export async function getGemVendorIdsMappedToCategory({
     vendor_ids,
     tender_category_id,
 }) {
+    return await getGemVendorIdsMappedToCategories({
+        vendor_ids,
+        tender_category_ids: [tender_category_id],
+    });
+}
+
+export async function getGemVendorIdsMappedToCategories({
+    vendor_ids,
+    tender_category_ids,
+}) {
     const ids = [...new Set((vendor_ids || []).map(Number).filter((id) => id >= 1))];
-    if (!ids.length || !(Number(tender_category_id) >= 1)) {
+    const categoryIds = [
+        ...new Set((tender_category_ids || []).map(Number).filter((id) => id >= 1)),
+    ];
+    if (!ids.length || !categoryIds.length) {
         return [];
     }
     return await executeSQLQuery(
         (sql) => sql`
             SELECT DISTINCT vendor_id
             FROM GEM_VENDOR_CATEGORIES
-            WHERE tender_category_id = ${tender_category_id}
+            WHERE tender_category_id IN ${sql(categoryIds)}
               AND vendor_id IN ${sql(ids)}
         `,
     )
@@ -266,7 +286,7 @@ export async function getGemVendorIdsMappedToCategory({
                 .filter((id) => id >= 1),
         )
         .catch((error) => {
-            logger.error(`getGemVendorIdsMappedToCategory: ${error}`);
+            logger.error(`getGemVendorIdsMappedToCategories: ${error}`);
             return [];
         });
 }
@@ -353,10 +373,23 @@ export async function pruneGemTenderVendorsNotInCategory({
     gem_tender_id,
     tender_category_id,
 }) {
+    return await pruneGemTenderVendorsNotInCategories({
+        gem_tender_id,
+        tender_category_ids: tender_category_id != null ? [tender_category_id] : [],
+    });
+}
+
+export async function pruneGemTenderVendorsNotInCategories({
+    gem_tender_id,
+    tender_category_ids,
+}) {
     if (!(Number(gem_tender_id) >= 1)) {
         return;
     }
-    if (!(Number(tender_category_id) >= 1)) {
+    const categoryIds = [
+        ...new Set((tender_category_ids || []).map(Number).filter((id) => id >= 1)),
+    ];
+    if (!categoryIds.length) {
         await deleteGemTenderVendorsByTenderId({ gem_tender_id });
         return;
     }
@@ -367,11 +400,11 @@ export async function pruneGemTenderVendorsNotInCategory({
               AND vendor_id NOT IN (
                     SELECT vendor_id
                     FROM GEM_VENDOR_CATEGORIES
-                    WHERE tender_category_id = ${tender_category_id}
+                    WHERE tender_category_id IN ${sql(categoryIds)}
               )
         `,
     ).catch((error) => {
-        logger.error(`pruneGemTenderVendorsNotInCategory: ${error}`);
+        logger.error(`pruneGemTenderVendorsNotInCategories: ${error}`);
     });
 }
 
