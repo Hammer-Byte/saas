@@ -358,12 +358,14 @@ export const INQUIRY_SOURCES = {
     WEBSITE: "website",
     MANUAL: "manual",
     YOUR_INSTITUTE: "your-institute",
+    AI: "ai",
 };
 
 export const INQUIRY_SOURCE_LABELS = {
     [INQUIRY_SOURCES.WEBSITE]: "Website",
     [INQUIRY_SOURCES.MANUAL]: "Manual",
     [INQUIRY_SOURCES.YOUR_INSTITUTE]: "Your Institute",
+    [INQUIRY_SOURCES.AI]: "AI Assistant",
 };
 
 /** Day offsets after potential_entered_on for follow-up slots 1–3. */

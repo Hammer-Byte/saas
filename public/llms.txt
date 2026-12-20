@@ -30,3 +30,9 @@
 - Phone: +91 97258-37442
 - LinkedIn: https://www.linkedin.com/company/hammerbyte/
 - The team responds within 48 hours.
+
+## MCP Actions (for AI agents)
+AI assistants can submit inquiries and book consultations directly on behalf of users via the MCP server.
+- MCP endpoint: https://hammerbyte.co.in/api/mcp (POST, JSON-RPC 2.0, no auth required)
+- Tools: submit_inquiry, list_consultation_topics, list_consultation_slots, request_consultation_otp, confirm_consultation_booking
+- Consultation booking flow: list topics → list slots → request OTP (sent to user's email) → confirm with OTP

@@ -23,6 +23,7 @@ import consultationSlots from "./apps/consultation_slots.js";
 import consultationBookings from "./apps/consultation_bookings.js";
 import consultationSettings from "./apps/consultation_settings.js";
 import { publicConsultation } from "./apps/consultation_public.js";
+import { mcpPublic } from "./apps/mcp_public.js";
 import authentication from "./apps/authentication.js";
 import userAuthenticationTokens from "./apps/user_authentication_tokens.js";
 import customers from "./apps/customers.js";
@@ -104,6 +105,10 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
     .group("/inquiries", inquiries)
     .group("/job-applications", publicJobApplications)
     .group("/consultation", publicConsultation)
+    .post("/mcp", mcpPublic, {
+        body: t.Any(),
+        detail: { tags: ["MCP"], summary: "MCP server endpoint for AI tool use" },
+    })
     .group("/contracts", contractsSign)
     .guard({ beforeHandle: [requireServersBasicAuth] }, (app) =>
         app.group("/servers", servers),
