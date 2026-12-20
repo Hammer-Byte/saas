@@ -21,11 +21,6 @@ import { getAllInquiryFollowupsByInquiryId } from "../db/inquiry_followups.js";
 import { getAllInquiryNotesByInquiryId } from "../db/inquiry_notes.js";
 import { buildInquiryReport } from "../services/inquiry_report.js";
 import { getMailsByApplicationServiceId } from "../db/mails.js";
-import {
-    getFilesByApplicationServiceId,
-    getTotalFileSizeByApplicationServiceId,
-} from "../db/files.js";
-import { updateFileSizesByApplicationServiceId } from "../services/bucketizer.js";
 import { getAllCustomers, getCustomerById } from "../db/customers.js";
 import { getCustomerEmailsByCustomerId } from "../db/customer_emails.js";
 import { getCustomerPhonesByCustomerId } from "../db/customer_phones.js";
@@ -498,26 +493,10 @@ export const uiRoutes = new Elysia()
 
                     let usage = [];
                     let usageKind = null;
-                    let totalSize = 0;
 
                     if (applicationService.title === SERVICES.MAILER) {
                         usageKind = SERVICES.MAILER;
                         usage = await getMailsByApplicationServiceId({
-                            application_service_id: applicationService.id,
-                            month,
-                            year,
-                        });
-                    } else if (applicationService.title === SERVICES.BUCKETIZER) {
-                        usageKind = SERVICES.BUCKETIZER;
-                        await updateFileSizesByApplicationServiceId({
-                            application_service_id: applicationService.id,
-                        });
-                        usage = await getFilesByApplicationServiceId({
-                            application_service_id: applicationService.id,
-                            month,
-                            year,
-                        });
-                        totalSize = await getTotalFileSizeByApplicationServiceId({
                             application_service_id: applicationService.id,
                             month,
                             year,
@@ -530,7 +509,6 @@ export const uiRoutes = new Elysia()
                         applicationService,
                         usage,
                         usageKind,
-                        totalSize,
                         month,
                         year,
                     }));

@@ -36,8 +36,6 @@ import { getAllApplicationServicesByApplicationId } from "../db/application_serv
 import {
     getMailsByApplicationServiceIdForInvoice,
 } from "../db/mails.js";
-import { getTotalFileSizeByApplicationServiceId } from "../db/files.js";
-import { updateFileSizesByApplicationServiceId } from "./bucketizer.js";
 import { getServiceById } from "../db/services.js";
 import { getCurrentUser } from "./authentication.js";
 
@@ -427,30 +425,6 @@ export async function addCustomerInvoiceServiceUsage({ params, cookie, set }) {
                     application_service_id: applicationService.id,
                     start_date,
                     end_date,
-                });
-
-                if (usageQuantity <= 0) {
-                    continue;
-                }
-
-                const unitPrice = Number(service.cost);
-                await createInvoiceItem({
-                    customer_invoice_id: existingInvoice.id,
-                    item: `Service Usage - ${service.title.toUpperCase()}`,
-                    cost: unitPrice,
-                    quantity: Number(usageQuantity),
-                });
-
-                added += 1;
-            } else if (applicationService.title === SERVICES.BUCKETIZER) {
-                await updateFileSizesByApplicationServiceId({
-                    application_service_id: applicationService.id,
-                });
-
-                const usageQuantity = await getTotalFileSizeByApplicationServiceId({
-                    application_service_id: applicationService.id,
-                    month,
-                    year,
                 });
 
                 if (usageQuantity <= 0) {

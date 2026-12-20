@@ -1663,7 +1663,6 @@ export async function generateDBTables() {
         )`,
         `INSERT IGNORE INTO CONSULTATION_SETTINGS (id, meeting_link, whatsapp_number, whatsapp_message) VALUES (1, NULL, '919725837442', 'Hi HammerByte, I would like a free consultation.');`,
         `INSERT IGNORE INTO SERVICES (title, description, cost) VALUES ('${CONSTANTS.SAAS.SERVICES.MAILER}', 'allows to send emails', 0.00);`,
-        `INSERT IGNORE INTO SERVICES (title, description, cost) VALUES ('${CONSTANTS.SAAS.SERVICES.BUCKETIZER}', 'object storage uploads', 0.00);`,
         `INSERT IGNORE INTO USERS (full_name, email, personal_email, phone, super_admin) VALUES ('Admin', 'support@hammerbyte.co.in', 'support@hammerbyte.co.in', '0000000000', TRUE);`,
         `INSERT IGNORE INTO CONTRACT_ATTACHMENTS (title) VALUES ('Signature'), ('Selfie'), ('Aadhar'), ('PAN'), ('Passport');`,
         `INSERT IGNORE INTO ROLES (title) VALUES ('ADMIN');`,

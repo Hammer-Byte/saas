@@ -2,7 +2,6 @@ import { filer, logger } from "@hammerbyte/utils";
 import { generateDBTables } from "./libs/db.js";
 import { initGemScanRunner } from "./libs/gem_scan_runner.js";
 import transporter from "./libs/transporter.js";
-import bucketizer from "./libs/bucketizer.js";
 import { allowTraffic } from "./server.js";
 import { startGemTenderEligibilityReminderWatcher } from "./libs/gem_tender_eligibility_remind.js";
 import { startGemTenderUnattendedWatcher } from "./libs/gem_tender_unattended.js";
@@ -20,8 +19,6 @@ logger.init({
 try {
     await transporter.init();
     logger.success("Email Transporter Ready");
-    //await bucketizer.init();
-    logger.success("Bucketizer Ready");
     filer.prepareDirectories([Bun.env.DIRECTORY_MEDIA]);
     logger.success("Required Directories Ready");
     await generateDBTables();
