@@ -129,6 +129,7 @@ export function pickTopCategoriesByPhrases({
 
         const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
         if (!matched.length) continue;
+        if (matched.length / prepared.length <= 0.5) continue;
 
         ranked.push({
             categoryId,
