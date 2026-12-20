@@ -9,7 +9,7 @@ import {
     addUser,
     deleteUser,
     deleteUserProjectRate,
-    listUserProjectRates,
+    getUserProjectRates,
     updateUser,
     updateUserLoginActive,
     upsertUserProjectRate,
@@ -20,16 +20,7 @@ import {
     updateUserNotificationPreferences,
 } from "../../services/user_notification_preferences.js";
 
-const loginMethodSchema = t.Union([
-    t.Literal(USER_LOGIN_METHODS.OTP),
-    t.Literal(USER_LOGIN_METHODS.PASSWORD),
-    t.Literal(USER_LOGIN_METHODS.BOTH),
-]);
 
-const loginEmailSchema = t.Union([
-    t.Literal(USER_LOGIN_EMAILS.PROFESSIONAL),
-    t.Literal(USER_LOGIN_EMAILS.PERSONAL),
-]);
 
 export default function (app) {
     return app
@@ -56,8 +47,15 @@ export default function (app) {
                     pattern: USER_PHONE_PATTERN,
                     error: "Valid phone is required",
                 }),
-                login_method: loginMethodSchema,
-                login_email: loginEmailSchema,
+                login_method: t.Union([
+                    t.Literal(USER_LOGIN_METHODS.OTP),
+                    t.Literal(USER_LOGIN_METHODS.PASSWORD),
+                    t.Literal(USER_LOGIN_METHODS.BOTH),
+                ]),
+                login_email: t.Union([
+                    t.Literal(USER_LOGIN_EMAILS.PROFESSIONAL),
+                    t.Literal(USER_LOGIN_EMAILS.PERSONAL),
+                ]),
                 password: t.Optional(t.String({ maxLength: 128 })),
                 hourly_rate: t.Optional(t.Union([t.Numeric({ minimum: 0 }), t.Null()])),
             }),
@@ -90,8 +88,15 @@ export default function (app) {
                     pattern: USER_PHONE_PATTERN,
                     error: "Valid phone is required",
                 }),
-                login_method: loginMethodSchema,
-                login_email: loginEmailSchema,
+                login_method: t.Union([
+                    t.Literal(USER_LOGIN_METHODS.OTP),
+                    t.Literal(USER_LOGIN_METHODS.PASSWORD),
+                    t.Literal(USER_LOGIN_METHODS.BOTH),
+                ]),
+                login_email: t.Union([
+                    t.Literal(USER_LOGIN_EMAILS.PROFESSIONAL),
+                    t.Literal(USER_LOGIN_EMAILS.PERSONAL),
+                ]),
                 password: t.Optional(t.String({ maxLength: 128 })),
                 hourly_rate: t.Optional(t.Union([t.Numeric({ minimum: 0 }), t.Null()])),
                 login_active: t.Optional(t.Boolean()),
@@ -138,7 +143,7 @@ export default function (app) {
                 summary: "Save notification preferences for a user",
             },
         })
-        .get("/:id/project-rates", listUserProjectRates, {
+        .get("/:id/project-rates", getUserProjectRates, {
             params: t.Object({
                 id: t.Numeric(),
             }),

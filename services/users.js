@@ -94,7 +94,7 @@ function normalizePhone(value) {
     return { phone };
 }
 
-export async function createUserFromInput({
+export async function addUserFromInput({
     full_name,
     email,
     personal_email,
@@ -181,7 +181,7 @@ export async function createUserFromInput({
 }
 
 export async function addUser({ body, set }) {
-    const result = await createUserFromInput({
+    const result = await addUserFromInput({
         full_name: body.full_name,
         email: body.email,
         personal_email: body.personal_email,
@@ -378,7 +378,7 @@ export async function resolveAssigneeHourlyRate({ userId, projectId = null }) {
     };
 }
 
-export async function listUserProjectRates({ params, set }) {
+export async function getUserProjectRates({ params, set }) {
     const userId = Number(params.id || 0);
     const existingUser = await getUserById({ id: userId });
     if (!existingUser) {

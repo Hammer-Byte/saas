@@ -11,46 +11,16 @@ import {
     bulkSetGemTenderCategory,
     bulkSetGemTenderEligibility,
     bulkSetGemTenderLock,
-    listGemTenders,
+    getGemTenders,
     searchGemTenderList,
     startGemAdhocTenderScan,
     updateGemTender,
 } from "../../services/gem_tenders.js";
 import { fileGemTender } from "../../services/gem_tender_documents.js";
 
-/** Filed is excluded: it goes through POST /:id/file with documents. */
-const gemTenderManualStageLiteral = t.Union([
-    t.Literal(GEM_TENDER_STAGES.READY_TO_START),
-    t.Literal(GEM_TENDER_STAGES.VENDORS_ASSIGNED),
-    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS),
-    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS),
-    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_GEM),
-    t.Literal(GEM_TENDER_STAGES.QUOTE_REQUESTED),
-    t.Literal(GEM_TENDER_STAGES.QUOTE_READY),
-    t.Literal(GEM_TENDER_STAGES.PREPARING_DOCS),
-    t.Literal(GEM_TENDER_STAGES.DOCUMENTS_READY),
-]);
-
-const gemTenderEligibilityLiteral = t.Union([
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE),
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE),
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE),
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE),
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE),
-    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW),
-]);
-
-const gemTenderPriorityLiteral = t.Union([
-    t.Literal(GEM_TENDER_PRIORITIES.P1),
-    t.Literal(GEM_TENDER_PRIORITIES.P2),
-    t.Literal(GEM_TENDER_PRIORITIES.P3),
-    t.Literal(GEM_TENDER_PRIORITIES.P4),
-    t.Literal(GEM_TENDER_PRIORITIES.P5),
-]);
-
 export default function (app) {
     return app
-        .get("/", listGemTenders, {
+        .get("/", getGemTenders, {
             query: t.Object({
                 from: t.String({ minLength: 10, maxLength: 10 }),
                 to: t.String({ minLength: 10, maxLength: 10 }),
@@ -72,7 +42,17 @@ export default function (app) {
         .post("/bulk-change-stage", bulkChangeGemTenderStages, {
             body: t.Object({
                 ids: t.Array(t.Numeric({ minimum: 1 }), { minItems: 1 }),
-                stage: gemTenderManualStageLiteral,
+                stage: t.Union([
+                    t.Literal(GEM_TENDER_STAGES.READY_TO_START),
+                    t.Literal(GEM_TENDER_STAGES.VENDORS_ASSIGNED),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_GEM),
+                    t.Literal(GEM_TENDER_STAGES.QUOTE_REQUESTED),
+                    t.Literal(GEM_TENDER_STAGES.QUOTE_READY),
+                    t.Literal(GEM_TENDER_STAGES.PREPARING_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.DOCUMENTS_READY),
+                ]),
                 comment: t.String({ minLength: 1 }),
             }),
             detail: {
@@ -83,7 +63,14 @@ export default function (app) {
         .post("/bulk-eligibility", bulkSetGemTenderEligibility, {
             body: t.Object({
                 ids: t.Array(t.Numeric({ minimum: 1 }), { minItems: 1 }),
-                eligibility: gemTenderEligibilityLiteral,
+                eligibility: t.Union([
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW),
+                ]),
                 comment: t.String({ minLength: 1 }),
             }),
             detail: {
@@ -159,10 +146,33 @@ export default function (app) {
             body: t.Object({
                 quote: t.Optional(t.String()),
                 buyer_phone: t.Optional(t.String({ maxLength: 64 })),
-                stage: t.Optional(gemTenderManualStageLiteral),
-                eligibility: t.Optional(gemTenderEligibilityLiteral),
+                stage: t.Optional(t.Union([
+                    t.Literal(GEM_TENDER_STAGES.READY_TO_START),
+                    t.Literal(GEM_TENDER_STAGES.VENDORS_ASSIGNED),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_OEM_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_HAMMERBYTE_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.WAITING_FOR_GEM),
+                    t.Literal(GEM_TENDER_STAGES.QUOTE_REQUESTED),
+                    t.Literal(GEM_TENDER_STAGES.QUOTE_READY),
+                    t.Literal(GEM_TENDER_STAGES.PREPARING_DOCS),
+                    t.Literal(GEM_TENDER_STAGES.DOCUMENTS_READY),
+                ])),
+                eligibility: t.Optional(t.Union([
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.ELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.PROBABLY_ELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.IN_SCOPE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.INELIGIBLE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.OUT_OF_SCOPE),
+                    t.Literal(GEM_TENDER_ELIGIBILITY_CHOICES.REQUIRES_REVIEW),
+                ])),
                 comment: t.Optional(t.String({ maxLength: 10000 })),
-                priority: t.Optional(gemTenderPriorityLiteral),
+                priority: t.Optional(t.Union([
+                    t.Literal(GEM_TENDER_PRIORITIES.P1),
+                    t.Literal(GEM_TENDER_PRIORITIES.P2),
+                    t.Literal(GEM_TENDER_PRIORITIES.P3),
+                    t.Literal(GEM_TENDER_PRIORITIES.P4),
+                    t.Literal(GEM_TENDER_PRIORITIES.P5),
+                ])),
                 requires_review: t.Optional(t.Boolean()),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 assign_to_me: t.Optional(t.Boolean()),

@@ -79,7 +79,7 @@ export async function updateConsultationBookingStatus({
         return { error: "Booking not found" };
     }
 
-    const status = String(body.status || "").trim();
+    const status = body.status;
     const allowed = Object.values(CONSULTATION_STATUSES);
     if (!allowed.includes(status)) {
         set.status = 400;
@@ -137,7 +137,7 @@ export async function rescheduleConsultationBooking({
         return { error: "Only the slot owner can reschedule this booking" };
     }
 
-    let newSlotId = body.slot_id != null ? Number(body.slot_id) : null;
+    let newSlotId = body.slot_id ?? null;
     if (!newSlotId && body.starts_at) {
         const starts_at = toDbDateTime(body.starts_at);
         if (!starts_at) {
@@ -188,15 +188,15 @@ export async function rescheduleConsultationBooking({
         slot_id: newSlotId,
     });
 
-    const updated = await getConsultationBookingById({ id: booking.id });
+    const updatedBooking = await getConsultationBookingById({ id: booking.id });
     const settings = await getConsultationSettings();
     sendConsultationRescheduledGuestEmail({
-        booking: updated,
+        booking: updatedBooking,
         meeting_link: settings?.meeting_link || "",
     });
 
     set.status = 200;
-    return { message: "Booking rescheduled", booking: updated, currentUser };
+    return { message: "Booking rescheduled", booking: updatedBooking, currentUser };
 }
 
 export async function getPublicConsultationTopics({ set }) {

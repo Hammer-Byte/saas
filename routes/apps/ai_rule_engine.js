@@ -5,8 +5,8 @@ import {
     deleteAiRule,
     deleteAiRuleTab,
     getAiRule,
-    listAiRules,
-    listAiRuleTabs,
+    getAiRules,
+    getAiRuleTabs,
     updateAiRule,
     updateAiRuleTab,
 } from "../../services/ai_rule_engine.js";
@@ -15,7 +15,7 @@ export default function (app) {
     return app
         .group("/tabs", (tabs) =>
             tabs
-                .get("/", listAiRuleTabs, {
+                .get("/", getAiRuleTabs, {
                     detail: {
                         tags: ["AI Rule Engine"],
                         summary: "List AI rule tabs",
@@ -54,7 +54,7 @@ export default function (app) {
         )
         .group("/rules", (rules) =>
             rules
-                .get("/", listAiRules, {
+                .get("/", getAiRules, {
                     query: t.Object({
                         tab_id: t.Optional(t.Numeric({ minimum: 1 })),
                     }),

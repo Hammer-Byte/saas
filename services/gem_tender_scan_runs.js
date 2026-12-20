@@ -54,7 +54,7 @@ function parseGemScanIncludeIds(value) {
 }
 
 /** Scan history is part of the Scanner page (USE_PAGE_GEM_CATEGORIES). */
-export async function listGemTenderScanRuns({ cookie, set, query }) {
+export async function getGemTenderScanRuns({ cookie, set, query }) {
     if (!(await requireGemScannerAuthority({ cookie, set }))) return scannerAuthError(set);
     const range = resolveGemScanHistoryRange(query);
     set.status = 200;

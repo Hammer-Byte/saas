@@ -6,10 +6,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const whatsappNumberInput = document.getElementById("whatsapp-number");
     const whatsappMessageInput = document.getElementById("whatsapp-message");
 
-    function showAlert(element, message, type) {
-        window.showAlert?.(element, message, type);
-    }
-
     form?.addEventListener("submit", async (event) => {
         event.preventDefault();
         submitButton.disabled = true;

@@ -19,11 +19,11 @@ export async function addRoleAuthority({ body, set }) {
         return { error: "Authority not found" };
     }
 
-    const existing = await getRoleAuthorityByRoleAndAuthority({
+    const existingRoleAuthority = await getRoleAuthorityByRoleAndAuthority({
         role_id: role.id,
         authority_id: authority.id,
     });
-    if (existing) {
+    if (existingRoleAuthority) {
         set.status = 409;
         return { error: "Role already has this authority" };
     }

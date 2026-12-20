@@ -57,7 +57,7 @@ export async function updateCustomerInvoiceTotalById({ id, total, gst }) {
     });
 }
 
-export async function assignNextHbtSequence({ id, legacyMaxId = 0 }) {
+export async function assignNextHbtSequence({ id }) {
     const maxRow = await executeSQLQuery(
         (sql) => sql`
             SELECT COALESCE(MAX(hbt_sequence), 0) AS max_seq
@@ -73,7 +73,7 @@ export async function assignNextHbtSequence({ id, legacyMaxId = 0 }) {
         return;
     }
 
-    const nextSequence = Math.max(Number(maxRow.max_seq ?? 0), Number(legacyMaxId)) + 1;
+    const nextSequence = Number(maxRow.max_seq ?? 0) + 1;
 
     await executeSQLQuery(
         (sql) => sql`

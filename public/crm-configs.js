@@ -15,14 +15,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const submitButton = document.getElementById("crm-name-submit-btn");
     const modal = modalElement ? bootstrap.Modal.getOrCreateInstance(modalElement) : null;
 
-    function showAlert(element, message, type) {
-        window.showAlert?.(element, message, type);
-    }
-
-    function hideAlert(element) {
-        window.hideAlert?.(element);
-    }
-
     function openModal({
         kind,
         title,

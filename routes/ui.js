@@ -138,8 +138,8 @@ import {
     attachViewersToServers,
     canAdvanceServers,
     canUseServers,
-    listLoginActiveUsersForViewerPicker,
-    listServersForUser,
+    getLoginActiveUsersForViewerPicker,
+    getServersForUser,
     userCanAccessServerDetail,
     userCanConfigureServerAlerts,
 } from "../services/servers.js";
@@ -148,18 +148,14 @@ import { canUseCrm } from "../services/crm.js";
 import {
     canUseSuppliers,
     getSupplierDetail,
-    listSuppliersForPage,
+    getSuppliersForPage,
 } from "../services/suppliers.js";
 import { getAllSupplierCategories } from "../db/supplier_categories.js";
 import { getAllSupplierSubcategories } from "../db/supplier_subcategories.js";
-import {
-    canUseWhatsapp,
-    getWhatsappTestPageData,
-} from "../services/whatsapp.js";
 import { getAllLeads } from "../db/leads.js";
 import { getLeadDetail } from "../services/leads.js";
 import { getAllLeadNotesByLeadId } from "../db/lead_notes.js";
-import { listLeadCommunicationsWithAttachments } from "../services/lead_communications.js";
+import { getLeadCommunicationsWithAttachments } from "../services/lead_communications.js";
 import { getAllConsultationTopics } from "../db/consultation_topics.js";
 import { getAllConsultationSlots } from "../db/consultation_slots.js";
 import { getAllConsultationBookings } from "../db/consultation_bookings.js";
@@ -251,7 +247,7 @@ function defaultDateRangeLookingBack({ daysBack = 30 } = {}) {
 }
 import { formatContractCreatedOn } from "../libs/contractor.js";
 import { isContractSigned } from "../services/contracts.js";
-import { listEntityComments } from "../services/entity_comments.js";
+import { getEntityComments } from "../services/entity_comments.js";
 
 const { SERVICES } = CONSTANTS.SAAS;
 const sharedAssetsDirectory = join(import.meta.dir, "../templates/assets");
@@ -596,7 +592,7 @@ export const uiRoutes = new Elysia()
                     end: rangeEnd,
                     canManageInvoices: canManageInvoices(session),
                     TASK_STATE_LABELS,
-                    entityComments: await listEntityComments({
+                    entityComments: await getEntityComments({
                         entity_type: "project",
                         entity_id: customerProject.id,
                     }),
@@ -846,23 +842,10 @@ export const uiRoutes = new Elysia()
                             job_applicant_id: applicant.id,
                         }),
                         users: await getAllUsers(),
-                        entityComments: await listEntityComments({
+                        entityComments: await getEntityComments({
                             entity_type: "job_application",
                             entity_id: applicant.id,
                         }),
-                    }),
-                );
-            })
-            .get("/app/whatsapp", async ({ render, session, redirect }) => {
-                if (!canUseWhatsapp(session)) {
-                    return redirect("/app");
-                }
-                const pageData = await getWhatsappTestPageData({ session });
-                return render(
-                    "whatsapp",
-                    appPage(session, {
-                        title: "WhatsApp test — HammerByte",
-                        whatsappConfigured: pageData.configured,
                     }),
                 );
             })
@@ -871,13 +854,13 @@ export const uiRoutes = new Elysia()
                     return redirect("/app");
                 }
                 const advance = canAdvanceServers(session);
-                const servers = await attachViewersToServers(await listServersForUser(session));
+                const servers = await attachViewersToServers(await getServersForUser(session));
                 return render("servers", appPage(session, {
                     title: "Servers — HammerByte",
                     servers,
                     projects: await getAllCustomerProjects(),
                     canAdvanceServers: advance,
-                    viewerUsers: advance ? await listLoginActiveUsersForViewerPicker() : [],
+                    viewerUsers: advance ? await getLoginActiveUsersForViewerPicker() : [],
                 }));
             })
             .get("/app/servers/:id", async ({ render, session, params, redirect, query }) => {
@@ -907,7 +890,7 @@ export const uiRoutes = new Elysia()
                     title: `${server.name} — Servers — HammerByte`,
                     projects: await getAllCustomerProjects(),
                     ...(await buildServerPageData(server, { alertLogStart, alertLogEnd })),
-                    entityComments: await listEntityComments({
+                    entityComments: await getEntityComments({
                         entity_type: "server",
                         entity_id: server.id,
                     }),
@@ -1028,7 +1011,7 @@ export const uiRoutes = new Elysia()
                     customerPhones,
                     customerEmails,
                     customerProjects,
-                    entityComments: await listEntityComments({
+                    entityComments: await getEntityComments({
                         entity_type: "customer",
                         entity_id: customer.id,
                     }),
@@ -1095,7 +1078,7 @@ export const uiRoutes = new Elysia()
                         hbt_sequence: invoice.hbt_sequence,
                         id: invoice.id,
                     })}`,
-                    entityComments: await listEntityComments({
+                    entityComments: await getEntityComments({
                         entity_type: "invoice",
                         entity_id: invoice.id,
                     }),
@@ -1259,7 +1242,7 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
-                const communications = await listLeadCommunicationsWithAttachments({
+                const communications = await getLeadCommunicationsWithAttachments({
                     lead_id: lead.id,
                 });
                 const smsCommunications = communications.filter(
@@ -1268,10 +1251,6 @@ export const uiRoutes = new Elysia()
                 const emailCommunications = communications.filter(
                     (row) => row.channel === LEAD_COMMUNICATION_CHANNELS.EMAIL,
                 );
-                const whatsappCommunications = communications.filter(
-                    (row) => row.channel === LEAD_COMMUNICATION_CHANNELS.WHATSAPP,
-                );
-
                 return render(
                     "crm-lead",
                     appPage(session, {
@@ -1280,7 +1259,6 @@ export const uiRoutes = new Elysia()
                         notes: await getAllLeadNotesByLeadId({ lead_id: lead.id }),
                         smsCommunications,
                         emailCommunications,
-                        whatsappCommunications,
                         LEAD_EMAIL_KINDS,
                         LEAD_EMAIL_KIND_LABELS,
                         LEAD_COMMUNICATION_CHANNEL_LABELS,
@@ -1415,7 +1393,7 @@ export const uiRoutes = new Elysia()
                 }
 
                 const [suppliers, categories, subcategories] = await Promise.all([
-                    listSuppliersForPage(),
+                    getSuppliersForPage(),
                     getAllSupplierCategories(),
                     getAllSupplierSubcategories(),
                 ]);
@@ -1577,7 +1555,7 @@ export const uiRoutes = new Elysia()
                             (subclause) => subclause.clause_id === clause.id,
                         ),
                     })),
-                    entityComments: await listEntityComments({
+                    entityComments: await getEntityComments({
                         entity_type: "contract",
                         entity_id: contract.id,
                     }),

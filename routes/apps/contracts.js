@@ -8,18 +8,14 @@ import {
 import {
     addContract,
     breakContract,
-    createContractInvite,
+    addContractInvite,
     deleteContract,
     deleteContractSigned,
-    listContractAttachments,
+    getContractAttachments,
     transferContractToUser,
     updateContract,
 } from "../../services/contracts.js";
 
-const requiredAttachmentsBody = t.Array(t.Numeric({ minimum: 1 }), {
-    minItems: 1,
-    error: "At least one required attachment is required",
-});
 
 const contractPartyBody = {
     company: t.Optional(t.Union([t.String({ maxLength: 128 }), t.Literal(""), t.Null()])),
@@ -47,12 +43,15 @@ const contractPartyBody = {
         minLength: 1,
         error: "Signable till is required",
     }),
-    required_attachments: requiredAttachmentsBody,
+    required_attachments: t.Array(t.Numeric({ minimum: 1 }), {
+        minItems: 1,
+        error: "At least one required attachment is required",
+    }),
 };
 
 export default function (app) {
     return app
-        .get("/attachments", listContractAttachments, {
+        .get("/attachments", getContractAttachments, {
             detail: {
                 tags: ["Contracts"],
                 summary: "List contract attachment catalog",
@@ -65,7 +64,7 @@ export default function (app) {
                 summary: "Create contract",
             },
         })
-        .post("/:id/invite", createContractInvite, {
+        .post("/:id/invite", addContractInvite, {
             params: t.Object({
                 id: t.Numeric(),
             }),

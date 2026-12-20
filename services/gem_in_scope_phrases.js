@@ -33,7 +33,7 @@ async function findDuplicate(phrase, exceptId = null) {
     );
 }
 
-export async function listGemInScopePhrases({ cookie, set }) {
+export async function getGemInScopePhrases({ cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
     const phrases = (await getAllGemInScopePhrases()) ?? [];
     const links = await getPhraseCategoryLinks();
@@ -85,8 +85,8 @@ export async function addGemInScopePhrase({ body, cookie, set }) {
 export async function updateGemInScopePhrase({ params, body, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
 
-    const existing = await getGemInScopePhraseById({ id: params.id });
-    if (!existing) {
+    const existingPhrase = await getGemInScopePhraseById({ id: params.id });
+    if (!existingPhrase) {
         set.status = 404;
         return { error: "Phrase not found" };
     }
@@ -96,12 +96,12 @@ export async function updateGemInScopePhrase({ params, body, cookie, set }) {
         set.status = 400;
         return { error: "Phrase is required" };
     }
-    if (await findDuplicate(phrase, existing.id)) {
+    if (await findDuplicate(phrase, existingPhrase.id)) {
         set.status = 409;
         return { error: "This phrase already exists" };
     }
 
-    const ok = await updateGemInScopePhraseById({ id: existing.id, phrase });
+    const ok = await updateGemInScopePhraseById({ id: existingPhrase.id, phrase });
     if (!ok) {
         set.status = 409;
         return { error: "Failed to update phrase (duplicate?)" };
@@ -110,19 +110,19 @@ export async function updateGemInScopePhrase({ params, body, cookie, set }) {
     set.status = 200;
     return {
         message: "Phrase updated",
-        phrase: await getGemInScopePhraseById({ id: existing.id }),
+        phrase: await getGemInScopePhraseById({ id: existingPhrase.id }),
     };
 }
 
 export async function deleteGemInScopePhrase({ params, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) return authError(set);
 
-    const existing = await getGemInScopePhraseById({ id: params.id });
-    if (!existing) {
+    const existingPhrase = await getGemInScopePhraseById({ id: params.id });
+    if (!existingPhrase) {
         set.status = 404;
         return { error: "Phrase not found" };
     }
 
-    await deleteGemInScopePhraseById({ id: existing.id });
+    await deleteGemInScopePhraseById({ id: existingPhrase.id });
     set.status = 204;
 }

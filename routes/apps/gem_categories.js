@@ -2,14 +2,14 @@ import { t } from "elysia";
 import {
     addGemCategory,
     deleteGemCategory,
-    listGemCategories,
+    getGemCategories,
     startGemCategoryScan,
     updateGemCategory,
 } from "../../services/gem_categories.js";
 
 export default function (app) {
     return app
-        .get("/", listGemCategories, {
+        .get("/", getGemCategories, {
             query: t.Object({
                 group_id: t.Optional(t.Numeric({ minimum: 1 })),
             }),

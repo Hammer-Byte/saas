@@ -213,10 +213,10 @@ export async function updateGemVendorDocument({ params, body, cookie, set }) {
             description: body.description?.trim() || null,
         });
 
-        const updated = await getGemVendorDocumentById({ id: document.id });
+        const updatedDocument = await getGemVendorDocumentById({ id: document.id });
         logger.success(`updateGemVendorDocument success | id=${document.id}`);
         set.status = 200;
-        return { message: "Vendor document updated", document: updated };
+        return { message: "Vendor document updated", document: updatedDocument };
     } catch (error) {
         logger.error(`updateGemVendorDocument failed: ${error?.message || error}`);
         if (error?.stack) logger.error(error.stack);

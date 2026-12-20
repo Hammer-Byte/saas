@@ -4,25 +4,21 @@ import {
     addCrmDomain,
     addCrmProduct,
     addCrmState,
-    listCrmConfigOptions,
-    listCrmCountries,
-    listCrmDomains,
-    listCrmProducts,
-    listCrmStates,
+    getCrmConfigOptions,
+    getCrmCountries,
+    getCrmDomains,
+    getCrmProducts,
+    getCrmStates,
     updateCrmCountry,
     updateCrmDomain,
     updateCrmProduct,
     updateCrmState,
 } from "../../services/crm_configs.js";
 
-const nameBody = t.Object({
-    name: t.String({ minLength: 1, maxLength: 128 }),
-    active: t.Optional(t.Boolean()),
-});
 
 export default function (app) {
     return app
-        .get("/options", listCrmConfigOptions, {
+        .get("/options", getCrmConfigOptions, {
             query: t.Object({
                 active_only: t.Optional(t.String()),
             }),
@@ -31,7 +27,7 @@ export default function (app) {
                 summary: "List countries, states, domains, and products",
             },
         })
-        .get("/countries", listCrmCountries, {
+        .get("/countries", getCrmCountries, {
             query: t.Object({
                 active_only: t.Optional(t.String()),
             }),
@@ -41,7 +37,10 @@ export default function (app) {
             },
         })
         .post("/countries", addCrmCountry, {
-            body: nameBody,
+            body: t.Object({
+                name: t.String({ minLength: 1, maxLength: 128 }),
+                active: t.Optional(t.Boolean()),
+            }),
             detail: {
                 tags: ["CRM Configs"],
                 summary: "Create country",
@@ -58,7 +57,7 @@ export default function (app) {
                 summary: "Update country",
             },
         })
-        .get("/states", listCrmStates, {
+        .get("/states", getCrmStates, {
             query: t.Object({
                 country_id: t.Optional(t.String()),
                 active_only: t.Optional(t.String()),
@@ -89,7 +88,7 @@ export default function (app) {
                 summary: "Update state",
             },
         })
-        .get("/domains", listCrmDomains, {
+        .get("/domains", getCrmDomains, {
             query: t.Object({
                 active_only: t.Optional(t.String()),
             }),
@@ -99,7 +98,10 @@ export default function (app) {
             },
         })
         .post("/domains", addCrmDomain, {
-            body: nameBody,
+            body: t.Object({
+                name: t.String({ minLength: 1, maxLength: 128 }),
+                active: t.Optional(t.Boolean()),
+            }),
             detail: {
                 tags: ["CRM Configs"],
                 summary: "Create domain",
@@ -116,7 +118,7 @@ export default function (app) {
                 summary: "Update domain",
             },
         })
-        .get("/products", listCrmProducts, {
+        .get("/products", getCrmProducts, {
             query: t.Object({
                 active_only: t.Optional(t.String()),
             }),
@@ -126,7 +128,10 @@ export default function (app) {
             },
         })
         .post("/products", addCrmProduct, {
-            body: nameBody,
+            body: t.Object({
+                name: t.String({ minLength: 1, maxLength: 128 }),
+                active: t.Optional(t.Boolean()),
+            }),
             detail: {
                 tags: ["CRM Configs"],
                 summary: "Create product",

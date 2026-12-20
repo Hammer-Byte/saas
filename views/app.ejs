@@ -216,19 +216,6 @@
             </div>
             <% } %>
 
-            <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_WHATSAPP) || super_admin) { %>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <a href="/app/whatsapp" class="text-decoration-none">
-                    <div class="card border-0 shadow-sm h-100 app-section-card">
-                        <div class="card-body p-4">
-                            <div class="app-section-icon mb-3">W</div>
-                            <h2 class="h5 text-dark mb-2">WhatsApp test</h2>
-                            <p class="text-secondary small mb-0">Send a Cloud API template message to one phone number.</p>
-                        </div>
-                    </div>
-                </a>
-            </div>
-            <% } %>
 
             <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_GEM_TENDERS) || super_admin) { %>
             <div class="col-12 col-sm-6 col-lg-3">

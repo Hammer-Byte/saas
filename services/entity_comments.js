@@ -134,7 +134,7 @@ export async function deleteEntityComment({ params, cookie, set }) {
     return { ok: true };
 }
 
-export async function listEntityComments({ entity_type, entity_id }) {
+export async function getEntityComments({ entity_type, entity_id }) {
     if (!Object.values(ENTITY_COMMENT_TYPES).includes(entity_type)) {
         return [];
     }

@@ -57,7 +57,7 @@ async function ensureTextsRow() {
 export {
     getPublicScopeText,
     getPublicRulesText,
-} from "./gem_ai_rules.js";
+} from "./ai_rule_engine.js";
 
 export async function getGemPublicTextsApi({ cookie, set }) {
     const currentUser = await requireGemScannerAuthority({

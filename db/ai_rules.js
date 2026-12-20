@@ -123,3 +123,13 @@ export async function getAllAiRules() {
             return [];
         });
 }
+
+export async function insertIgnoreAiRule({ id, tab_id, title }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            INSERT IGNORE INTO AI_RULES (id, tab_id, title, body)
+            VALUES (${id}, ${tab_id}, ${title}, ${""})`
+    ).catch((error) => {
+        logger.error(`insertIgnoreAiRule: ${error}`);
+    });
+}

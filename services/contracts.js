@@ -29,7 +29,7 @@ import { getUserByEmail, getUserByPersonalEmail, updateUserLoginActiveById } fro
 import { deactivateUserAuthenticationTokensByUserId } from "../db/user_authentication_tokens.js";
 import { createUserRole, getUserRoleByUserAndRole } from "../db/user_roles.js";
 import { getRoleById } from "../db/roles.js";
-import { createUserFromInput } from "./users.js";
+import { addUserFromInput } from "./users.js";
 import {
     getAllContractAttachments,
     getContractAttachmentsByIds,
@@ -172,7 +172,7 @@ async function removeSignedMedia({ id }) {
     await deleteMediaById({ id: media.id });
 }
 
-export async function listContractAttachments({ set }) {
+export async function getContractAttachments({ set }) {
     const attachments = await getAllContractAttachments();
     set.status = 200;
     return { attachments };
@@ -329,9 +329,9 @@ export async function updateContractRequiredAttachmentMedia({ params, body, set 
         await removeSignedMedia({ id: previousMediaId });
     }
 
-    const updated = await getContractRequiredAttachmentById({ id: requiredAttachment.id });
+    const updatedAttachment = await getContractRequiredAttachmentById({ id: requiredAttachment.id });
     set.status = 200;
-    return { message: "Attachment media saved", required_attachment: updated };
+    return { message: "Attachment media saved", required_attachment: updatedAttachment };
 }
 
 export async function addContract({ body, set }) {
@@ -428,7 +428,7 @@ export async function updateContract({ params, body, set }) {
     return { message: "Contract updated", contract, required_attachments };
 }
 
-export async function createContractInvite({ params, request, set }) {
+export async function addContractInvite({ params, request, set }) {
     const contract = await getContractById({ id: params.id });
     if (!contract) {
         set.status = 404;
@@ -595,7 +595,7 @@ export async function transferContractToUser({ params, body, set }) {
         return { error: ERRORS.PHONE_REQUIRED };
     }
 
-    const result = await createUserFromInput({
+    const result = await addUserFromInput({
         full_name: existingContract.full_name,
         email: body.email,
         personal_email: body.personal_email,

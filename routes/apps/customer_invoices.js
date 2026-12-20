@@ -4,7 +4,7 @@ import {
     addCustomerInvoiceServiceUsage,
     deleteCustomerInvoice,
     getCustomerInvoicePdf,
-    createCustomerInvoiceReminder,
+    addCustomerInvoiceReminder,
     updateCustomerInvoice,
 } from "../../services/customer_invoices.js";
 
@@ -45,7 +45,7 @@ export default function (app) {
                 summary: "Download customer invoice PDF",
             },
         })
-        .post("/:id/reminder", createCustomerInvoiceReminder, {
+        .post("/:id/reminder", addCustomerInvoiceReminder, {
             params: t.Object({
                 id: t.Numeric(),
             }),

@@ -25,7 +25,7 @@ function asKeyword(value) {
         .replace(/\s+/g, " ");
 }
 
-export async function listGemScanKeywords({ cookie, set }) {
+export async function getGemScanKeywords({ cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
@@ -77,8 +77,8 @@ export async function updateGemScanKeyword({ params, body, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemScanKeywordById({ id: params.id });
-    if (!existing) {
+    const existingKeyword = await getGemScanKeywordById({ id: params.id });
+    if (!existingKeyword) {
         set.status = 404;
         return { error: "Keyword not found" };
     }
@@ -101,7 +101,7 @@ export async function updateGemScanKeyword({ params, body, cookie, set }) {
     }
 
     await updateGemScanKeywordById({
-        id: existing.id,
+        id: existingKeyword.id,
         keyword,
         exact_search: !!body?.exact_search,
         tender_category_id: tenderCategoryId,
@@ -110,7 +110,7 @@ export async function updateGemScanKeyword({ params, body, cookie, set }) {
     set.status = 200;
     return {
         message: "Keyword updated",
-        keyword: await getGemScanKeywordById({ id: existing.id }),
+        keyword: await getGemScanKeywordById({ id: existingKeyword.id }),
     };
 }
 
@@ -119,13 +119,13 @@ export async function deleteGemScanKeyword({ params, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemScanKeywordById({ id: params.id });
-    if (!existing) {
+    const existingKeyword = await getGemScanKeywordById({ id: params.id });
+    if (!existingKeyword) {
         set.status = 404;
         return { error: "Keyword not found" };
     }
 
-    await deleteGemScanKeywordById({ id: existing.id });
+    await deleteGemScanKeywordById({ id: existingKeyword.id });
     set.status = 204;
 }
 

@@ -25,10 +25,6 @@ export const ERRORS = {
     CONTRACT_ALREADY_BROKEN: "Contract is already broken",
     CONTRACT_NOT_SIGNED: "Contract must be signed before transferring to a user",
     CONTRACT_USER_EXISTS: "A user with this contract email already exists",
-    WHATSAPP_PHONE_REQUIRED: "Phone number is required",
-    WHATSAPP_TEMPLATE_REQUIRED: "Template name is required",
-    WHATSAPP_LANGUAGE_REQUIRED: "Template language is required",
-    WHATSAPP_NOT_CONFIGURED: "WhatsApp Cloud API is not configured",
 };
 
 export const USER_PROFESSIONAL_EMAIL_DOMAIN = "@hammerbyte.co.in";
@@ -88,7 +84,6 @@ export const AUTHORITIES = {
     ADD_SERVER: "ADD_SERVER",
     MANAGE_SERVERS: "MANAGE_SERVERS",
     MANAGE_SERVER_MAPPING: "MANAGE_SERVER_MAPPING",
-    USE_PAGE_WHATSAPP: "USE_PAGE_WHATSAPP",
     USE_PAGE_TASKS: "USE_PAGE_TASKS",
     USE_PAGE_GEM_TENDERS: "USE_PAGE_GEM_TENDERS",
     USE_PAGE_GEM_CATEGORIES: "USE_PAGE_GEM_CATEGORIES",
@@ -391,13 +386,11 @@ export const LEAD_EMAIL_KIND_LABELS = {
 export const LEAD_COMMUNICATION_CHANNELS = {
     SMS: "sms",
     EMAIL: "email",
-    WHATSAPP: "whatsapp",
 };
 
 export const LEAD_COMMUNICATION_CHANNEL_LABELS = {
     [LEAD_COMMUNICATION_CHANNELS.SMS]: "SMS",
     [LEAD_COMMUNICATION_CHANNELS.EMAIL]: "Emails",
-    [LEAD_COMMUNICATION_CHANNELS.WHATSAPP]: "WhatsApp",
 };
 
 export const CONSULTATION_DURATION_MINUTES = 30;
@@ -430,7 +423,6 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_PAGE_CONTRACTS: "View Contracts page",
     USE_PAGE_JOBS: "View and manage Jobs openings and applications",
     USE_PAGE_SERVERS: "View Servers page",
-    USE_PAGE_WHATSAPP: "View WhatsApp test page and send Cloud API template messages",
     ADD_SERVER: "Add monitored servers",
     MANAGE_SERVERS: "Edit and delete monitored servers",
     MANAGE_SERVER_MAPPING: "Change server project assignment and mapped tag",

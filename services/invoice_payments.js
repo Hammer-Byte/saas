@@ -9,10 +9,6 @@ import {
     getInvoicePaymentsTotalByCustomerInvoiceId,
     updateInvoicePaymentById,
 } from "../db/invoice_payments.js";
-import {
-    getHbtLegacyMaxInvoiceId,
-    isLegacyInvoice,
-} from "../libs/invoicer.js";
 import { requireInvoiceManager } from "./customer_invoices.js";
 
 function rejectIfInvoiceFullyPaid({ invoice, set }) {
@@ -29,20 +25,13 @@ async function maybeAssignHbtSequence({ invoiceId }) {
         return;
     }
 
-    if (isLegacyInvoice({ id: invoice.id })) {
-        return;
-    }
-
     const amountPaid = await getInvoicePaymentsTotalByCustomerInvoiceId({
         customer_invoice_id: invoiceId,
     });
     const grandTotal = Number(invoice.total || 0) + Number(invoice.gst || 0);
 
     if (grandTotal > 0 && amountPaid >= grandTotal) {
-        await assignNextHbtSequence({
-            id: invoiceId,
-            legacyMaxId: getHbtLegacyMaxInvoiceId(),
-        });
+        await assignNextHbtSequence({ id: invoiceId });
     }
 }
 

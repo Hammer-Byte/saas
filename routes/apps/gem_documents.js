@@ -3,14 +3,14 @@ import {
     addGemDocument,
     deleteGemDocument,
     getGemDocument,
-    listGemDocuments,
+    getGemDocuments,
     updateGemDocument,
 } from "../../services/gem_documents.js";
 import { ERRORS } from "../../constants.js";
 
 export default function (app) {
     return app
-        .get("/", listGemDocuments, {
+        .get("/", getGemDocuments, {
             detail: {
                 tags: ["GEM Documents"],
                 summary: "List GEM section documents",

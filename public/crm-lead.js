@@ -15,14 +15,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const domainSelect = document.getElementById("lead-edit-domain");
     const productSelect = document.getElementById("lead-edit-product");
 
-    function showAlert(element, message, type) {
-        window.showAlert?.(element, message, type);
-    }
-
-    function hideAlert(element) {
-        window.hideAlert?.(element);
-    }
-
     function optionalSelectValue(select) {
         const value = String(select?.value || "").trim();
         return value ? Number(value) : null;

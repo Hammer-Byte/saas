@@ -120,7 +120,6 @@ export async function replaceGemTenderAssignedCategories({
         `,
     ).catch((error) => {
         logger.error(`replaceGemTenderAssignedCategories delete: ${error}`);
-        throw error;
     });
 
     const rows = [];
@@ -157,7 +156,6 @@ export async function replaceGemTenderAssignedCategories({
             `,
         ).catch((error) => {
             logger.error(`replaceGemTenderAssignedCategories insert: ${error}`);
-            throw error;
         });
     }
 }

@@ -1,6 +1,5 @@
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
-import { executeSQLQuery } from "../libs/db.js";
 import {
     countAiRulesByTabId,
     createAiRuleTab,
@@ -16,6 +15,7 @@ import {
     getAiRuleById,
     getAiRulesByTabId,
     getAllAiRules,
+    insertIgnoreAiRule,
     updateAiRuleById,
 } from "../db/ai_rules.js";
 import { getCurrentUser } from "./authentication.js";
@@ -77,12 +77,7 @@ function slugify(value) {
 async function ensurePublicRule({ id, title, tab_id }) {
     let rule = await getAiRuleById({ id });
     if (rule) return rule;
-    await executeSQLQuery(
-        (sql) => sql`
-            INSERT IGNORE INTO AI_RULES (id, tab_id, title, body)
-            VALUES (${id}, ${tab_id}, ${title}, ${""})
-        `,
-    ).catch(() => {});
+    await insertIgnoreAiRule({ id, tab_id, title });
     return await getAiRuleById({ id });
 }
 
@@ -136,7 +131,7 @@ export async function getPublicRulesText({ set }) {
 
 // ---------- Tabs ----------
 
-export async function listAiRuleTabs({ cookie, set }) {
+export async function getAiRuleTabs({ cookie, set }) {
     const gate = await requireManager({ cookie, set });
     if (gate.error) return { error: gate.error };
     set.status = 200;
@@ -179,8 +174,8 @@ export async function updateAiRuleTab({ params, body, cookie, set }) {
     const gate = await requireManager({ cookie, set });
     if (gate.error) return { error: gate.error };
 
-    const existing = await getAiRuleTabById({ id: params.id });
-    if (!existing) {
+    const existingTab = await getAiRuleTabById({ id: params.id });
+    if (!existingTab) {
         set.status = 404;
         return { error: "Tab not found" };
     }
@@ -196,52 +191,52 @@ export async function updateAiRuleTab({ params, body, cookie, set }) {
         set.status = 400;
         return { error: "Tab slug is required" };
     }
-    if (existing.slug === AI_RULE_TAB_GEM_SLUG && slug !== AI_RULE_TAB_GEM_SLUG) {
+    if (existingTab.slug === AI_RULE_TAB_GEM_SLUG && slug !== AI_RULE_TAB_GEM_SLUG) {
         set.status = 400;
         return { error: "The GEM tab slug cannot be changed" };
     }
     const clash = await getAiRuleTabBySlug({ slug });
-    if (clash && Number(clash.id) !== Number(existing.id)) {
+    if (clash && Number(clash.id) !== Number(existingTab.id)) {
         set.status = 400;
         return { error: "A tab with this slug already exists" };
     }
 
     await updateAiRuleTabById({
-        id: existing.id,
+        id: existingTab.id,
         name,
         slug,
         sort_order: Number(body?.sort_order) || 0,
     });
     set.status = 200;
-    return { message: "Tab updated", tab: await getAiRuleTabById({ id: existing.id }) };
+    return { message: "Tab updated", tab: await getAiRuleTabById({ id: existingTab.id }) };
 }
 
 export async function deleteAiRuleTab({ params, cookie, set }) {
     const gate = await requireManager({ cookie, set });
     if (gate.error) return { error: gate.error };
 
-    const existing = await getAiRuleTabById({ id: params.id });
-    if (!existing) {
+    const existingTab = await getAiRuleTabById({ id: params.id });
+    if (!existingTab) {
         set.status = 404;
         return { error: "Tab not found" };
     }
-    if (existing.slug === AI_RULE_TAB_GEM_SLUG) {
+    if (existingTab.slug === AI_RULE_TAB_GEM_SLUG) {
         set.status = 400;
         return { error: "The GEM tab cannot be deleted" };
     }
-    const ruleCount = await countAiRulesByTabId({ tab_id: existing.id });
+    const ruleCount = await countAiRulesByTabId({ tab_id: existingTab.id });
     if (ruleCount > 0) {
         set.status = 400;
         return { error: "Move or delete rules in this tab before deleting it" };
     }
-    await deleteAiRuleTabById({ id: existing.id });
+    await deleteAiRuleTabById({ id: existingTab.id });
     set.status = 200;
     return { message: "Tab deleted" };
 }
 
 // ---------- Rules ----------
 
-export async function listAiRules({ cookie, set, query }) {
+export async function getAiRules({ cookie, set, query }) {
     const gate = await requireManager({ cookie, set });
     if (gate.error) return { error: gate.error };
 
@@ -308,13 +303,13 @@ export async function updateAiRule({ params, body, cookie, set }) {
     const gate = await requireManager({ cookie, set });
     if (gate.error) return { error: gate.error };
 
-    const existing = await getAiRuleById({ id: params.id });
-    if (!existing) {
+    const existingRule = await getAiRuleById({ id: params.id });
+    if (!existingRule) {
         set.status = 404;
         return { error: "AI rule not found" };
     }
 
-    const tabId = Number(body?.tab_id || existing.tab_id || 0);
+    const tabId = Number(body?.tab_id || existingRule.tab_id || 0);
     if (!(tabId >= 1)) {
         set.status = 400;
         return { error: "Tab is required" };
@@ -337,7 +332,7 @@ export async function updateAiRule({ params, body, cookie, set }) {
     }
 
     await updateAiRuleById({
-        id: existing.id,
+        id: existingRule.id,
         tab_id: tabId,
         title,
         body: text,
@@ -346,7 +341,7 @@ export async function updateAiRule({ params, body, cookie, set }) {
     set.status = 200;
     return {
         message: "AI rule updated",
-        rule: await getAiRuleById({ id: existing.id }),
+        rule: await getAiRuleById({ id: existingRule.id }),
     };
 }
 
@@ -355,8 +350,8 @@ export async function deleteAiRule({ params, cookie, set }) {
     if (gate.error) return { error: gate.error };
 
     const id = Number(params.id);
-    const existing = await getAiRuleById({ id });
-    if (!existing) {
+    const existingRule = await getAiRuleById({ id });
+    if (!existingRule) {
         set.status = 404;
         return { error: "AI rule not found" };
     }

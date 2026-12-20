@@ -26,8 +26,8 @@ export async function addAuthority({ body, set }) {
         return { error: "Authority description is required" };
     }
 
-    const existing = await getAuthorityByTitle({ title });
-    if (existing) {
+    const existingAuthority = await getAuthorityByTitle({ title });
+    if (existingAuthority) {
         set.status = 409;
         return { error: "Authority already exists" };
     }
@@ -52,12 +52,12 @@ export async function addAuthority({ body, set }) {
 }
 
 export async function deleteAuthority({ params, set }) {
-    const existing = await getAuthorityById({ id: params.id });
-    if (!existing) {
+    const existingAuthority = await getAuthorityById({ id: params.id });
+    if (!existingAuthority) {
         set.status = 404;
         return { error: "Authority not found" };
     }
 
-    await deleteAuthorityById({ id: existing.id });
+    await deleteAuthorityById({ id: existingAuthority.id });
     set.status = 204;
 }

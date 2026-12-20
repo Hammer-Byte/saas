@@ -38,10 +38,10 @@ async function removeMediaFile(fileName) {
 
 function parseExpenseFields(body) {
     return {
-        title: String(body.title || "").trim(),
-        description: String(body.description || "").trim() || null,
+        title: body.title.trim(),
+        description: body.description?.trim() || null,
         amount: Number(body.amount),
-        expense_date: String(body.expense_date || "").trim(),
+        expense_date: body.expense_date.trim(),
         loaned: parseTruthy(body.loaned),
         non_gst_purchase: parseTruthy(body.non_gst_purchase),
     };

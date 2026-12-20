@@ -208,7 +208,7 @@ export async function buildCustomerInvoiceReminderEmail({ invoice }) {
     };
 }
 
-export async function createCustomerInvoiceReminder({ params, body, cookie, set }) {
+export async function addCustomerInvoiceReminder({ params, body, cookie, set }) {
     const gate = await requireInvoiceManager({ cookie, set });
     if (gate.error) {
         return { error: gate.error };

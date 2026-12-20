@@ -182,10 +182,10 @@ export async function updateInternalDocument({ params, body, cookie, set }) {
             description: body.description?.trim() || null,
         });
 
-        const updated = await getInternalDocumentById({ id: internalDocument.id });
+        const updatedDocument = await getInternalDocumentById({ id: internalDocument.id });
         logger.success(`updateInternalDocument success | id=${internalDocument.id}`);
         set.status = 200;
-        return { message: "Internal document updated", internalDocument: updated };
+        return { message: "Internal document updated", internalDocument: updatedDocument };
     } catch (error) {
         logger.error(`updateInternalDocument failed: ${error?.message || error}`);
         if (error?.stack) {

@@ -179,7 +179,7 @@ function contactsFromBody(body) {
     };
 }
 
-export async function listGemVendors({ cookie, set, query }) {
+export async function getGemVendors({ cookie, set, query }) {
     if (!(await requireVendorList({ cookie, set }))) {
         return scannerAuthError(set);
     }
@@ -271,8 +271,8 @@ export async function updateGemVendor({ params, body, cookie, set }) {
         return scannerAuthError(set);
     }
 
-    const existing = await getGemVendorById({ id: params.id });
-    if (!existing) {
+    const existingVendor = await getGemVendorById({ id: params.id });
+    if (!existingVendor) {
         set.status = 404;
         return { error: "Vendor not found" };
     }
@@ -301,7 +301,7 @@ export async function updateGemVendor({ params, body, cookie, set }) {
     }
 
     await updateGemVendorById({
-        id: existing.id,
+        id: existingVendor.id,
         name,
         website: contacts.website,
         description: asDescription(body?.description),
@@ -312,13 +312,13 @@ export async function updateGemVendor({ params, body, cookie, set }) {
     });
     if (hasCategoryField) {
         await replaceGemVendorCategories({
-            vendor_id: existing.id,
+            vendor_id: existingVendor.id,
             tender_category_ids: categoryIds,
         });
     }
 
     const [vendor] = await attachCategoriesToVendors([
-        await getGemVendorById({ id: existing.id }),
+        await getGemVendorById({ id: existingVendor.id }),
     ]);
     set.status = 200;
     return { message: "Vendor updated", vendor };
@@ -329,13 +329,13 @@ export async function deleteGemVendor({ params, cookie, set }) {
         return scannerAuthError(set);
     }
 
-    const existing = await getGemVendorById({ id: params.id });
-    if (!existing) {
+    const existingVendor = await getGemVendorById({ id: params.id });
+    if (!existingVendor) {
         set.status = 404;
         return { error: "Vendor not found" };
     }
 
-    await deleteGemVendorById({ id: existing.id });
+    await deleteGemVendorById({ id: existingVendor.id });
     set.status = 200;
     return { message: "Vendor deleted" };
 }
@@ -390,8 +390,8 @@ export async function setVendorCategories({ params, body, cookie, set }) {
         return { error: "Invalid vendor" };
     }
 
-    const existing = await getGemVendorById({ id: vendorId });
-    if (!existing) {
+    const existingVendor = await getGemVendorById({ id: vendorId });
+    if (!existingVendor) {
         set.status = 404;
         return { error: "Vendor not found" };
     }
@@ -415,7 +415,7 @@ export async function setVendorCategories({ params, body, cookie, set }) {
     return { message: "Vendor categories updated", vendor };
 }
 
-export async function listGemVendorProductPhrases({ params, cookie, set }) {
+export async function getGemVendorProductPhrases({ params, cookie, set }) {
     if (!(await requireVendorCatalog({ cookie, set }))) return scannerAuthError(set);
 
     const vendorId = Number(params.id || 0);

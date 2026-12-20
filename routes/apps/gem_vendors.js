@@ -4,8 +4,8 @@ import {
     addGemVendorProductPhrase,
     deleteGemVendor,
     getGemVendor,
-    listGemVendorProductPhrases,
-    listGemVendors,
+    getGemVendorProductPhrases,
+    getGemVendors,
     removeGemVendorProductPhrase,
     setCategoryVendors,
     setVendorCategories,
@@ -14,7 +14,7 @@ import {
 
 export default function (app) {
     return app
-        .get("/", listGemVendors, {
+        .get("/", getGemVendors, {
             query: t.Object({
                 tender_category_id: t.Optional(t.Numeric({ minimum: 1 })),
             }),
@@ -56,7 +56,7 @@ export default function (app) {
                 summary: "Get a GEM vendor",
             },
         })
-        .get("/:id/product-phrases", listGemVendorProductPhrases, {
+        .get("/:id/product-phrases", getGemVendorProductPhrases, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
             }),

@@ -360,7 +360,7 @@ export async function logActivities({ gem_tender_id, user_id, activities }) {
     return logged;
 }
 
-export async function listGemTenders({ query, cookie, set }) {
+export async function getGemTenders({ query, cookie, set }) {
     const auth = await requireGemTendersUser({ cookie, set });
     if (auth.error) {
         return { error: auth.error };

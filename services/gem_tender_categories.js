@@ -85,7 +85,7 @@ function parseQuantityFields(body) {
     return { quantity_applicable: true, quantity_min, quantity_max };
 }
 
-export async function listGemTenderCategories({ cookie, set, query }) {
+export async function getGemTenderCategories({ cookie, set, query }) {
     const currentUser = await requireCategoryListAuthority({ cookie, set });
     if (!currentUser) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
@@ -141,8 +141,8 @@ export async function addGemTenderCategory({ body, cookie, set }) {
         return { error: "Category name is required" };
     }
 
-    const existing = await getGemTenderCategoryByName({ name });
-    if (existing) {
+    const existingCategory = await getGemTenderCategoryByName({ name });
+    if (existingCategory) {
         set.status = 409;
         return { error: "Category already exists" };
     }
@@ -178,20 +178,20 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemTenderCategoryById({ id: params.id });
-    if (!existing) {
+    const existingCategory = await getGemTenderCategoryById({ id: params.id });
+    if (!existingCategory) {
         set.status = 404;
         return { error: "Category not found" };
     }
 
-    const name = asName(body?.name ?? existing.name);
+    const name = asName(body?.name ?? existingCategory.name);
     if (!name) {
         set.status = 400;
         return { error: "Category name is required" };
     }
 
     const duplicate = await getGemTenderCategoryByName({ name });
-    if (duplicate && Number(duplicate.id) !== Number(existing.id)) {
+    if (duplicate && Number(duplicate.id) !== Number(existingCategory.id)) {
         set.status = 409;
         return { error: "Category already exists" };
     }
@@ -199,10 +199,10 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
     const quantity = parseQuantityFields({
         quantity_applicable:
             body?.quantity_applicable === undefined
-                ? existing.quantity_applicable
+                ? existingCategory.quantity_applicable
                 : body.quantity_applicable,
-        quantity_min: body?.quantity_min === undefined ? existing.quantity_min : body.quantity_min,
-        quantity_max: body?.quantity_max === undefined ? existing.quantity_max : body.quantity_max,
+        quantity_min: body?.quantity_min === undefined ? existingCategory.quantity_min : body.quantity_min,
+        quantity_max: body?.quantity_max === undefined ? existingCategory.quantity_max : body.quantity_max,
     });
     if (quantity.error) {
         set.status = 400;
@@ -210,10 +210,10 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
     }
 
     await updateGemTenderCategoryById({
-        id: existing.id,
+        id: existingCategory.id,
         name,
-        kind: body?.kind === undefined ? existing.kind : normalizeKind(body.kind),
-        active: body?.active === undefined ? !!Number(existing.active) : !!body.active,
+        kind: body?.kind === undefined ? existingCategory.kind : normalizeKind(body.kind),
+        active: body?.active === undefined ? !!Number(existingCategory.active) : !!body.active,
         quantity_applicable: quantity.quantity_applicable,
         quantity_min: quantity.quantity_min,
         quantity_max: quantity.quantity_max,
@@ -221,7 +221,7 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
 
     if (Array.isArray(body?.phrase_ids)) {
         const ok = await setPhrasesForTenderCategory({
-            tender_category_id: existing.id,
+            tender_category_id: existingCategory.id,
             phrase_ids: body.phrase_ids,
         });
         if (!ok) {
@@ -233,8 +233,8 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
     set.status = 200;
     return {
         message: "Category updated",
-        category: await getGemTenderCategoryById({ id: existing.id }),
-        phrases: await getPhrasesForTenderCategory({ tender_category_id: existing.id }),
+        category: await getGemTenderCategoryById({ id: existingCategory.id }),
+        phrases: await getPhrasesForTenderCategory({ tender_category_id: existingCategory.id }),
     };
 }
 
@@ -243,13 +243,13 @@ export async function deleteGemTenderCategory({ params, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemTenderCategoryById({ id: params.id });
-    if (!existing) {
+    const existingCategory = await getGemTenderCategoryById({ id: params.id });
+    if (!existingCategory) {
         set.status = 404;
         return { error: "Category not found" };
     }
 
-    await deleteGemTenderCategoryById({ id: existing.id });
+    await deleteGemTenderCategoryById({ id: existingCategory.id });
     set.status = 204;
 }
 

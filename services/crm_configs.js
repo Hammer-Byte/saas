@@ -51,7 +51,7 @@ function parseOptionalId(value) {
     return id;
 }
 
-export async function listCrmConfigOptions({ cookie, set, query }) {
+export async function getCrmConfigOptions({ cookie, set, query }) {
     const access = await requireCrmUser({ cookie, set });
     if (access.error) {
         return { error: access.error };
@@ -67,7 +67,7 @@ export async function listCrmConfigOptions({ cookie, set, query }) {
     return { countries, states, domains, products };
 }
 
-export async function listCrmCountries({ cookie, set, query }) {
+export async function getCrmCountries({ cookie, set, query }) {
     const access = await requireCrmUser({ cookie, set });
     if (access.error) {
         return { error: access.error };
@@ -103,12 +103,12 @@ export async function updateCrmCountry({ params, body, cookie, set }) {
     if (access.error) {
         return { error: access.error };
     }
-    const existing = await getCrmCountryById({ id: params.id });
-    if (!existing) {
+    const existingCountry = await getCrmCountryById({ id: params.id });
+    if (!existingCountry) {
         set.status = 404;
         return { error: "Country not found" };
     }
-    const parsed = parseName({ name: body.name ?? existing.name });
+    const parsed = parseName({ name: body.name ?? existingCountry.name });
     if (parsed.error) {
         set.status = 400;
         return { error: parsed.error };
@@ -116,13 +116,13 @@ export async function updateCrmCountry({ params, body, cookie, set }) {
     await updateCrmCountryById({
         id: params.id,
         name: parsed.name,
-        active: body.active == null ? existing.active : !!body.active,
+        active: body.active == null ? existingCountry.active : !!body.active,
     });
     set.status = 200;
     return { message: "Country updated" };
 }
 
-export async function listCrmStates({ cookie, set, query }) {
+export async function getCrmStates({ cookie, set, query }) {
     const access = await requireCrmUser({ cookie, set });
     if (access.error) {
         return { error: access.error };
@@ -180,12 +180,12 @@ export async function updateCrmState({ params, body, cookie, set }) {
     if (access.error) {
         return { error: access.error };
     }
-    const existing = await getCrmStateById({ id: params.id });
-    if (!existing) {
+    const existingState = await getCrmStateById({ id: params.id });
+    if (!existingState) {
         set.status = 404;
         return { error: "State not found" };
     }
-    const parsed = parseName({ name: body.name ?? existing.name });
+    const parsed = parseName({ name: body.name ?? existingState.name });
     if (parsed.error) {
         set.status = 400;
         return { error: parsed.error };
@@ -193,13 +193,13 @@ export async function updateCrmState({ params, body, cookie, set }) {
     await updateCrmStateById({
         id: params.id,
         name: parsed.name,
-        active: body.active == null ? existing.active : !!body.active,
+        active: body.active == null ? existingState.active : !!body.active,
     });
     set.status = 200;
     return { message: "State updated" };
 }
 
-export async function listCrmDomains({ cookie, set, query }) {
+export async function getCrmDomains({ cookie, set, query }) {
     const access = await requireCrmUser({ cookie, set });
     if (access.error) {
         return { error: access.error };
@@ -233,12 +233,12 @@ export async function updateCrmDomain({ params, body, cookie, set }) {
     if (access.error) {
         return { error: access.error };
     }
-    const existing = await getCrmDomainById({ id: params.id });
-    if (!existing) {
+    const existingDomain = await getCrmDomainById({ id: params.id });
+    if (!existingDomain) {
         set.status = 404;
         return { error: "Domain not found" };
     }
-    const parsed = parseName({ name: body.name ?? existing.name });
+    const parsed = parseName({ name: body.name ?? existingDomain.name });
     if (parsed.error) {
         set.status = 400;
         return { error: parsed.error };
@@ -246,13 +246,13 @@ export async function updateCrmDomain({ params, body, cookie, set }) {
     await updateCrmDomainById({
         id: params.id,
         name: parsed.name,
-        active: body.active == null ? existing.active : !!body.active,
+        active: body.active == null ? existingDomain.active : !!body.active,
     });
     set.status = 200;
     return { message: "Domain updated" };
 }
 
-export async function listCrmProducts({ cookie, set, query }) {
+export async function getCrmProducts({ cookie, set, query }) {
     const access = await requireCrmUser({ cookie, set });
     if (access.error) {
         return { error: access.error };
@@ -286,12 +286,12 @@ export async function updateCrmProduct({ params, body, cookie, set }) {
     if (access.error) {
         return { error: access.error };
     }
-    const existing = await getCrmProductById({ id: params.id });
-    if (!existing) {
+    const existingProduct = await getCrmProductById({ id: params.id });
+    if (!existingProduct) {
         set.status = 404;
         return { error: "Product not found" };
     }
-    const parsed = parseName({ name: body.name ?? existing.name });
+    const parsed = parseName({ name: body.name ?? existingProduct.name });
     if (parsed.error) {
         set.status = 400;
         return { error: parsed.error };
@@ -299,7 +299,7 @@ export async function updateCrmProduct({ params, body, cookie, set }) {
     await updateCrmProductById({
         id: params.id,
         name: parsed.name,
-        active: body.active == null ? existing.active : !!body.active,
+        active: body.active == null ? existingProduct.active : !!body.active,
     });
     set.status = 200;
     return { message: "Product updated" };

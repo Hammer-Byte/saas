@@ -106,7 +106,7 @@ async function storeUploadedFile(uploadedFile) {
     return { name, file, size, type };
 }
 
-export async function listGemDocuments({ cookie, set }) {
+export async function getGemDocuments({ cookie, set }) {
     const gate = await requireGemSectionUser({ cookie, set });
     if (gate.error) {
         return { error: gate.error };
@@ -240,10 +240,10 @@ export async function updateGemDocument({ params, body, cookie, set }) {
             description: body.description?.trim() || null,
         });
 
-        const updated = await getGemDocumentById({ id: document.id });
+        const updatedDocument = await getGemDocumentById({ id: document.id });
         logger.success(`updateGemDocument success | id=${document.id}`);
         set.status = 200;
-        return { message: "GEM document updated", document: updated };
+        return { message: "GEM document updated", document: updatedDocument };
     } catch (error) {
         logger.error(`updateGemDocument failed: ${error?.message || error}`);
         if (error?.stack) {

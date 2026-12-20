@@ -2,27 +2,28 @@ import { t } from "elysia";
 import {
     addGemInScopePhrase,
     deleteGemInScopePhrase,
-    listGemInScopePhrases,
+    getGemInScopePhrases,
     updateGemInScopePhrase,
 } from "../../services/gem_in_scope_phrases.js";
 
 const TAGS = ["GEM In Scope Phrases"];
-const phraseBody = t.Object({
-    phrase: t.String({ minLength: 1, maxLength: 255, error: "Phrase is required" }),
-});
 
 export default function (app) {
     return app
-        .get("/", listGemInScopePhrases, {
+        .get("/", getGemInScopePhrases, {
             detail: { tags: TAGS, summary: "List in scope phrases" },
         })
         .post("/", addGemInScopePhrase, {
-            body: phraseBody,
+            body: t.Object({
+                phrase: t.String({ minLength: 1, maxLength: 255, error: "Phrase is required" }),
+            }),
             detail: { tags: TAGS, summary: "Create in scope phrase" },
         })
         .patch("/:id", updateGemInScopePhrase, {
             params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
-            body: phraseBody,
+            body: t.Object({
+                phrase: t.String({ minLength: 1, maxLength: 255, error: "Phrase is required" }),
+            }),
             detail: { tags: TAGS, summary: "Update in scope phrase" },
         })
         .delete("/:id", deleteGemInScopePhrase, {

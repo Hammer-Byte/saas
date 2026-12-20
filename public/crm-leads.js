@@ -74,14 +74,6 @@ document.addEventListener("DOMContentLoaded", () => {
         fillStateOptions(countrySelect.value);
     });
 
-    function showAlert(element, message, type) {
-        window.showAlert?.(element, message, type);
-    }
-
-    function hideAlert(element) {
-        window.hideAlert?.(element);
-    }
-
     function applyClientFilters() {
         const query = (searchInput?.value || "").trim().toLowerCase();
         const organization = (organizationInput?.value || "").trim().toLowerCase();

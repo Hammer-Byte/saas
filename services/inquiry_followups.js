@@ -44,7 +44,7 @@ export async function addInquiryFollowup({ body, cookie, set }) {
         return { error: "Follow-ups are only allowed when state is Potential" };
     }
 
-    const slot = Number(body.slot);
+    const slot = body.slot;
     if (!(slot >= 1 && slot <= 3) || !INQUIRY_FOLLOWUP_DAY_OFFSETS[slot]) {
         set.status = 400;
         return { error: "Invalid follow-up slot" };
@@ -73,7 +73,7 @@ export async function addInquiryFollowup({ body, cookie, set }) {
         };
     }
 
-    const note = String(body.note || "").trim();
+    const note = body.note.trim();
     if (!note) {
         set.status = 400;
         return { error: "Note is required" };

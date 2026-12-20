@@ -44,7 +44,7 @@ function asName(value) {
         .replace(/\s+/g, " ");
 }
 
-export async function listGemCategoryGroups({ cookie, set }) {
+export async function getGemCategoryGroups({ cookie, set }) {
     if (!(await requireGemCategoriesAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
@@ -77,8 +77,8 @@ export async function addGemCategoryGroup({ body, cookie, set }) {
         }
     }
 
-    const existing = await getGemCategoryGroupByName({ name });
-    if (existing) {
+    const existingGroup = await getGemCategoryGroupByName({ name });
+    if (existingGroup) {
         set.status = 409;
         return { error: "Group already exists" };
     }
@@ -102,8 +102,8 @@ export async function updateGemCategoryGroup({ params, body, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemCategoryGroupById({ id: params.id });
-    if (!existing) {
+    const existingGroup = await getGemCategoryGroupById({ id: params.id });
+    if (!existingGroup) {
         set.status = 404;
         return { error: "Group not found" };
     }
@@ -114,8 +114,8 @@ export async function updateGemCategoryGroup({ params, body, cookie, set }) {
         return { error: "Group name is required" };
     }
 
-    let tenderCategoryId = existing.tender_category_id
-        ? Number(existing.tender_category_id)
+    let tenderCategoryId = existingGroup.tender_category_id
+        ? Number(existingGroup.tender_category_id)
         : null;
     if (body?.tender_category_id !== undefined) {
         if (body.tender_category_id == null) {
@@ -135,17 +135,17 @@ export async function updateGemCategoryGroup({ params, body, cookie, set }) {
     }
 
     const duplicate = await getGemCategoryGroupByName({ name });
-    if (duplicate && Number(duplicate.id) !== Number(existing.id)) {
+    if (duplicate && Number(duplicate.id) !== Number(existingGroup.id)) {
         set.status = 409;
         return { error: "Group already exists" };
     }
 
     await updateGemCategoryGroupById({
-        id: existing.id,
+        id: existingGroup.id,
         name,
         tender_category_id: tenderCategoryId,
     });
-    const group = await getGemCategoryGroupById({ id: existing.id });
+    const group = await getGemCategoryGroupById({ id: existingGroup.id });
     set.status = 200;
     return { message: "Group updated", group };
 }
@@ -155,17 +155,17 @@ export async function deleteGemCategoryGroup({ params, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemCategoryGroupById({ id: params.id });
-    if (!existing) {
+    const existingGroup = await getGemCategoryGroupById({ id: params.id });
+    if (!existingGroup) {
         set.status = 404;
         return { error: "Group not found" };
     }
 
-    await deleteGemCategoryGroupById({ id: existing.id });
+    await deleteGemCategoryGroupById({ id: existingGroup.id });
     set.status = 204;
 }
 
-export async function listGemCategories({ query, cookie, set }) {
+export async function getGemCategories({ query, cookie, set }) {
     if (!(await requireGemCategoriesAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
@@ -202,8 +202,8 @@ export async function addGemCategory({ body, cookie, set }) {
         return { error: "Group not found" };
     }
 
-    const existing = await getGemCategoryByGroupIdAndName({ group_id, name });
-    if (existing) {
+    const existingCategory = await getGemCategoryByGroupIdAndName({ group_id, name });
+    if (existingCategory) {
         set.status = 409;
         return { error: "Category already exists in this group" };
     }
@@ -224,13 +224,13 @@ export async function updateGemCategory({ params, body, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemCategoryById({ id: params.id });
-    if (!existing) {
+    const existingCategory = await getGemCategoryById({ id: params.id });
+    if (!existingCategory) {
         set.status = 404;
         return { error: "Category not found" };
     }
 
-    const group_id = Number(body?.group_id || existing.group_id || 0);
+    const group_id = Number(body?.group_id || existingCategory.group_id || 0);
     const name = asName(body?.name);
     if (!(group_id >= 1)) {
         set.status = 400;
@@ -248,13 +248,13 @@ export async function updateGemCategory({ params, body, cookie, set }) {
     }
 
     const duplicate = await getGemCategoryByGroupIdAndName({ group_id, name });
-    if (duplicate && Number(duplicate.id) !== Number(existing.id)) {
+    if (duplicate && Number(duplicate.id) !== Number(existingCategory.id)) {
         set.status = 409;
         return { error: "Category already exists in this group" };
     }
 
-    await updateGemCategoryById({ id: existing.id, group_id, name });
-    const category = await getGemCategoryById({ id: existing.id });
+    await updateGemCategoryById({ id: existingCategory.id, group_id, name });
+    const category = await getGemCategoryById({ id: existingCategory.id });
     set.status = 200;
     return { message: "Category updated", category };
 }
@@ -264,13 +264,13 @@ export async function deleteGemCategory({ params, cookie, set }) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
 
-    const existing = await getGemCategoryById({ id: params.id });
-    if (!existing) {
+    const existingCategory = await getGemCategoryById({ id: params.id });
+    if (!existingCategory) {
         set.status = 404;
         return { error: "Category not found" };
     }
 
-    await deleteGemCategoryById({ id: existing.id });
+    await deleteGemCategoryById({ id: existingCategory.id });
     set.status = 204;
 }
 

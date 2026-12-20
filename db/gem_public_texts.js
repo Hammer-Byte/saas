@@ -61,7 +61,6 @@ export async function upsertGemPublicTexts({
         `,
     ).catch((error) => {
         logger.error(`upsertGemPublicTexts: ${error}`);
-        throw error;
     });
 
     return await getGemPublicTexts();

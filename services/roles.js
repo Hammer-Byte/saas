@@ -22,8 +22,8 @@ export async function addRole({ body, set }) {
         return { error: "Role title is required" };
     }
 
-    const existing = await getRoleByTitle({ title });
-    if (existing) {
+    const existingRole = await getRoleByTitle({ title });
+    if (existingRole) {
         set.status = 409;
         return { error: "Role already exists" };
     }
@@ -42,8 +42,8 @@ export async function addRole({ body, set }) {
 }
 
 export async function updateRole({ params, body, set }) {
-    const existing = await getRoleById({ id: params.id });
-    if (!existing) {
+    const existingRole = await getRoleById({ id: params.id });
+    if (!existingRole) {
         set.status = 404;
         return { error: "Role not found" };
     }
@@ -55,41 +55,41 @@ export async function updateRole({ params, body, set }) {
     }
 
     const duplicate = await getRoleByTitle({ title });
-    if (duplicate && Number(duplicate.id) !== Number(existing.id)) {
+    if (duplicate && Number(duplicate.id) !== Number(existingRole.id)) {
         set.status = 409;
         return { error: "Role already exists" };
     }
 
     await updateRoleById({
-        id: existing.id,
+        id: existingRole.id,
         title,
         active: !!body.active,
     });
 
-    const role = await getRoleById({ id: existing.id });
+    const role = await getRoleById({ id: existingRole.id });
     set.status = 200;
     return { message: "Role updated", role };
 }
 
 export async function deleteRole({ params, set }) {
-    const existing = await getRoleById({ id: params.id });
-    if (!existing) {
+    const existingRole = await getRoleById({ id: params.id });
+    if (!existingRole) {
         set.status = 404;
         return { error: "Role not found" };
     }
 
-    await deleteRoleById({ id: existing.id });
+    await deleteRoleById({ id: existingRole.id });
     set.status = 204;
 }
 
 export async function getRoleAuthorities({ params, set }) {
-    const existing = await getRoleById({ id: params.id });
-    if (!existing) {
+    const existingRole = await getRoleById({ id: params.id });
+    if (!existingRole) {
         set.status = 404;
         return { error: "Role not found" };
     }
 
-    const roleAuthorities = await getRoleAuthoritiesByRoleId({ role_id: existing.id });
+    const roleAuthorities = await getRoleAuthoritiesByRoleId({ role_id: existingRole.id });
     set.status = 200;
-    return { role: existing, roleAuthorities };
+    return { role: existingRole, roleAuthorities };
 }

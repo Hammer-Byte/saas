@@ -198,9 +198,6 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#lead-email-comm-pane" type="button" role="tab">Emails</button>
                     </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#lead-whatsapp-pane" type="button" role="tab">WhatsApp</button>
-                    </li>
                 </ul>
 
                 <div class="tab-content">
@@ -293,34 +290,6 @@
                         <% } %>
                     </div>
 
-                    <div class="tab-pane fade" id="lead-whatsapp-pane" role="tabpanel">
-                        <% if (!(whatsappCommunications || []).length) { %>
-                            <p class="text-secondary mb-0">No WhatsApp messages yet.</p>
-                        <% } else { %>
-                            <div class="accordion" id="lead-whatsapp-accordion">
-                                <% (whatsappCommunications || []).forEach(function (item, index) { %>
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button <%= index === 0 ? '' : 'collapsed' %>" type="button" data-bs-toggle="collapse" data-bs-target="#lead-whatsapp-item-<%= item.id %>">
-                                                <span class="me-2"><%= item.to_address %></span>
-                                                <span class="text-secondary small">
-                                                    <% if (item.created_on) { %>
-                                                        <span data-readable-date="<%= item.created_on %>" data-date-format="DD/MM/YYYY HH:mm"><%= item.created_on %></span>
-                                                    <% } %>
-                                                </span>
-                                            </button>
-                                        </h2>
-                                        <div id="lead-whatsapp-item-<%= item.id %>" class="accordion-collapse collapse <%= index === 0 ? 'show' : '' %>" data-bs-parent="#lead-whatsapp-accordion">
-                                            <div class="accordion-body">
-                                                <% if (item.from_address) { %><div class="small text-secondary mb-2">From: <%= item.from_address %></div><% } %>
-                                                <div style="white-space: pre-wrap;"><%= item.body %></div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                <% }) %>
-                            </div>
-                        <% } %>
-                    </div>
                 </div>
             </div>
         </div>

@@ -417,7 +417,6 @@ export async function updateGemTenderExtractedScopeById({
         `;
     }).catch((error) => {
         logger.error(`updateGemTenderExtractedScopeById: ${error}`);
-        throw error;
     });
 }
 
@@ -798,7 +797,6 @@ export async function updateGemTenderById(patch = {}) {
         return true;
     } catch (error) {
         logger.error(`updateGemTenderById: ${error}`);
-        throw error;
     }
 }
 
@@ -822,7 +820,6 @@ export async function unlockGemTenderById({ id }) {
         return true;
     } catch (error) {
         logger.error(`unlockGemTenderById: ${error}`);
-        throw error;
     }
 }
 
@@ -1082,6 +1079,5 @@ export async function updateGemTenderAutoPriorityById({ id, priority }) {
         return true;
     } catch (error) {
         logger.error(`updateGemTenderAutoPriorityById: ${error}`);
-        throw error;
     }
 }

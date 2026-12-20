@@ -79,16 +79,16 @@ export async function updateConsultationTopic({ params, body, cookie, set }) {
         return { error };
     }
 
-    const existing = await getConsultationTopicById({ id: params.id });
-    if (!existing) {
+    const existingTopic = await getConsultationTopicById({ id: params.id });
+    if (!existingTopic) {
         set.status = 404;
         return { error: "Topic not found" };
     }
 
     const parsed = parseTopicPayload({
-        title: body.title ?? existing.title,
-        description: body.description ?? existing.description,
-        active: body.active ?? existing.active,
+        title: body.title ?? existingTopic.title,
+        description: body.description ?? existingTopic.description,
+        active: body.active ?? existingTopic.active,
     });
     if (parsed.error) {
         set.status = 400;

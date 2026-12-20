@@ -25,7 +25,7 @@ function asName(value) {
         .replace(/\s+/g, " ");
 }
 
-export async function listSupplierCategories({ cookie, set }) {
+export async function getSupplierCategories({ cookie, set }) {
     const access = await requireSuppliersUser({ cookie, set });
     if (access.error) {
         return { error: access.error };

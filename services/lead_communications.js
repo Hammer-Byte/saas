@@ -59,7 +59,7 @@ export async function attachCommunicationsAttachments(communications) {
     }));
 }
 
-export async function listLeadCommunicationsWithAttachments({ lead_id }) {
+export async function getLeadCommunicationsWithAttachments({ lead_id }) {
     const communications = await getLeadCommunicationsByLeadId({ lead_id });
     return attachCommunicationsAttachments(communications);
 }

@@ -89,9 +89,9 @@ export async function updateProjectDocument({ params, body, set }) {
         description: body.description?.trim() || null,
     });
 
-    const updated = await getProjectDocumentById({ id: projectDocument.id });
+    const updatedDocument = await getProjectDocumentById({ id: projectDocument.id });
     set.status = 200;
-    return { message: "Project document updated", projectDocument: updated };
+    return { message: "Project document updated", projectDocument: updatedDocument };
 }
 
 export async function deleteProjectDocument({ params, set }) {

@@ -2,13 +2,13 @@ import { t } from "elysia";
 import {
     addSupplierCategory,
     deleteSupplierCategory,
-    listSupplierCategories,
+    getSupplierCategories,
     updateSupplierCategory,
 } from "../../services/supplier_categories.js";
 
 export default function (app) {
     return app
-        .get("/", listSupplierCategories, {
+        .get("/", getSupplierCategories, {
             detail: {
                 tags: ["Supplier Categories"],
                 summary: "List supplier categories and subcategories",

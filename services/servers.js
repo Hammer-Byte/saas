@@ -93,7 +93,7 @@ export async function userCanConfigureServerAlerts({ currentUser, server }) {
     return userCanViewServer({ server_id: server.id, user_id: currentUser.id });
 }
 
-export async function listServersForUser(currentUser) {
+export async function getServersForUser(currentUser) {
     if (!currentUser?.id) {
         return [];
     }
@@ -103,7 +103,7 @@ export async function listServersForUser(currentUser) {
     return getActiveServersForViewer({ user_id: currentUser.id });
 }
 
-export async function listLoginActiveUsersForViewerPicker() {
+export async function getLoginActiveUsersForViewerPicker() {
     const users = await getAllUsers();
     return users
         .filter((user) => user.login_active)

@@ -32,11 +32,11 @@ export async function addUserRole({ body, set }) {
         return { error: "Role not found" };
     }
 
-    const existing = await getUserRoleByUserAndRole({
+    const existingUserRole = await getUserRoleByUserAndRole({
         user_id: user.id,
         role_id: role.id,
     });
-    if (existing) {
+    if (existingUserRole) {
         set.status = 409;
         return { error: "User already has this role" };
     }

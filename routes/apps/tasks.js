@@ -11,21 +11,7 @@ import {
     updateTaskState,
 } from "../../services/tasks.js";
 
-const taskStateSchema = t.Union([
-    t.Literal(TASK_STATES.BACKLOG),
-    t.Literal(TASK_STATES.ANALYZING),
-    t.Literal(TASK_STATES.IN_PROGRESS),
-    t.Literal(TASK_STATES.UNDER_REVIEW),
-    t.Literal(TASK_STATES.DONE),
-]);
 
-const taskPrioritySchema = t.Union([
-    t.Literal(TASK_PRIORITIES.P1),
-    t.Literal(TASK_PRIORITIES.P2),
-    t.Literal(TASK_PRIORITIES.P3),
-    t.Literal(TASK_PRIORITIES.P4),
-    t.Literal(TASK_PRIORITIES.P5),
-]);
 
 export default function (app) {
     return app
@@ -37,8 +23,20 @@ export default function (app) {
                 actual_hours: t.Optional(t.Union([t.Numeric(), t.Null()])),
                 start_at: t.Optional(t.Union([t.String(), t.Null()])),
                 end_at: t.Optional(t.Union([t.String(), t.Null()])),
-                state: t.Optional(taskStateSchema),
-                priority: t.Optional(taskPrioritySchema),
+                state: t.Optional(t.Union([
+                    t.Literal(TASK_STATES.BACKLOG),
+                    t.Literal(TASK_STATES.ANALYZING),
+                    t.Literal(TASK_STATES.IN_PROGRESS),
+                    t.Literal(TASK_STATES.UNDER_REVIEW),
+                    t.Literal(TASK_STATES.DONE),
+                ])),
+                priority: t.Optional(t.Union([
+                    t.Literal(TASK_PRIORITIES.P1),
+                    t.Literal(TASK_PRIORITIES.P2),
+                    t.Literal(TASK_PRIORITIES.P3),
+                    t.Literal(TASK_PRIORITIES.P4),
+                    t.Literal(TASK_PRIORITIES.P5),
+                ])),
                 project_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 reviewer_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
@@ -58,8 +56,20 @@ export default function (app) {
                 actual_hours: t.Optional(t.Union([t.Numeric(), t.Null()])),
                 start_at: t.Optional(t.Union([t.String(), t.Null()])),
                 end_at: t.Optional(t.Union([t.String(), t.Null()])),
-                state: taskStateSchema,
-                priority: taskPrioritySchema,
+                state: t.Union([
+                    t.Literal(TASK_STATES.BACKLOG),
+                    t.Literal(TASK_STATES.ANALYZING),
+                    t.Literal(TASK_STATES.IN_PROGRESS),
+                    t.Literal(TASK_STATES.UNDER_REVIEW),
+                    t.Literal(TASK_STATES.DONE),
+                ]),
+                priority: t.Union([
+                    t.Literal(TASK_PRIORITIES.P1),
+                    t.Literal(TASK_PRIORITIES.P2),
+                    t.Literal(TASK_PRIORITIES.P3),
+                    t.Literal(TASK_PRIORITIES.P4),
+                    t.Literal(TASK_PRIORITIES.P5),
+                ]),
                 project_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 reviewer_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
@@ -76,7 +86,13 @@ export default function (app) {
                 id: t.Numeric({ minimum: 1 }),
             }),
             body: t.Object({
-                state: taskStateSchema,
+                state: t.Union([
+                    t.Literal(TASK_STATES.BACKLOG),
+                    t.Literal(TASK_STATES.ANALYZING),
+                    t.Literal(TASK_STATES.IN_PROGRESS),
+                    t.Literal(TASK_STATES.UNDER_REVIEW),
+                    t.Literal(TASK_STATES.DONE),
+                ]),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 reviewer_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 comment: t.Optional(t.Union([t.String(), t.Null()])),
@@ -90,7 +106,13 @@ export default function (app) {
         .post("/bulk-state", bulkUpdateTaskState, {
             body: t.Object({
                 ids: t.Array(t.Numeric({ minimum: 1 }), { minItems: 1 }),
-                state: taskStateSchema,
+                state: t.Union([
+                    t.Literal(TASK_STATES.BACKLOG),
+                    t.Literal(TASK_STATES.ANALYZING),
+                    t.Literal(TASK_STATES.IN_PROGRESS),
+                    t.Literal(TASK_STATES.UNDER_REVIEW),
+                    t.Literal(TASK_STATES.DONE),
+                ]),
                 assignee_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 reviewer_user_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Null()])),
                 comment: t.Optional(t.Union([t.String(), t.Null()])),

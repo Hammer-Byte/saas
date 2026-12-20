@@ -336,7 +336,7 @@ function supplierMatchesFilters(supplier, { categoryIds, subcategoryIds }) {
     return true;
 }
 
-export async function listSuppliersForPage({ categoryIds = [], subcategoryIds = [] } = {}) {
+export async function getSuppliersForPage({ categoryIds = [], subcategoryIds = [] } = {}) {
     const suppliers = await enrichSuppliers(await getAllSuppliers());
     if (!categoryIds.length && !subcategoryIds.length) {
         return suppliers;
@@ -354,7 +354,7 @@ export async function getSuppliers({ cookie, set, query }) {
 
     const categoryIds = parseQueryIdList(query?.category_ids);
     const subcategoryIds = parseQueryIdList(query?.subcategory_ids);
-    const suppliers = await listSuppliersForPage({ categoryIds, subcategoryIds });
+    const suppliers = await getSuppliersForPage({ categoryIds, subcategoryIds });
     set.status = 200;
     return { suppliers };
 }

@@ -14,13 +14,6 @@
 
     let pendingAssign = null;
 
-    function showAlert(message, type) {
-        if (!pageAlert) return;
-        pageAlert.textContent = message;
-        pageAlert.className = `alert alert-${type}`;
-        pageAlert.classList.remove("d-none");
-    }
-
     function rows() {
         return tableBody
             ? Array.from(tableBody.querySelectorAll("tr.backlog-item"))
@@ -120,7 +113,7 @@
         const sprintSelect = row?.querySelector(".backlog-sprint-select");
         const week = sprintSelect?.value || "";
         if (!(taskId >= 1) || !week) {
-            showAlert("Select a sprint week first.", "warning");
+            showAlert(pageAlert, "Select a sprint week first.", "warning");
             return;
         }
 
@@ -128,7 +121,7 @@
         if (!(assigneeId >= 1)) {
             assigneeId = await promptAssignee();
             if (!(assigneeId >= 1)) {
-                showAlert("Assignee is required to leave backlog.", "warning");
+                showAlert(pageAlert, "Assignee is required to leave backlog.", "warning");
                 return;
             }
         }
@@ -147,13 +140,13 @@
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                showAlert(data.error || "Failed to assign sprint.", "danger");
+                showAlert(pageAlert, data.error || "Failed to assign sprint.", "danger");
                 return;
             }
             window.location.href = "/app/tasks";
         } catch (error) {
             console.error(error);
-            showAlert("Failed to assign sprint.", "danger");
+            showAlert(pageAlert, "Failed to assign sprint.", "danger");
         } finally {
             button.disabled = false;
         }
