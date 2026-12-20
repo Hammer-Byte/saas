@@ -36,3 +36,6 @@ media/content-publish-screenshots/
 
 # Finder (MacOS) folder config
 .DS_Store
+
+# GEM crawler runtime directory (created on demand)
+downloaded_tenders/
