@@ -593,7 +593,7 @@ export const uiRoutes = new Elysia()
                         !!session?.super_admin ||
                         (Array.isArray(session?.roles) && session.roles.includes("ADMIN")),
                     tasks: sprintTasks,
-                    users: await getAllUsers(),
+                    users: await getLoginActiveUsers(),
                     projects: await getAllCustomerProjects(),
                     sprintWeekOptions: buildSprintWeekOptions(),
                     TASK_STATES,
@@ -619,7 +619,7 @@ export const uiRoutes = new Elysia()
                         !!session?.super_admin ||
                         (Array.isArray(session?.roles) && session.roles.includes("ADMIN")),
                     tasks: backlogTasks,
-                    users: await getAllUsers(),
+                    users: await getLoginActiveUsers(),
                     projects: await getAllCustomerProjects(),
                     sprintWeekOptions: buildSprintWeekOptions(),
                     TASK_STATES,
@@ -646,7 +646,7 @@ export const uiRoutes = new Elysia()
                     from: rangeFrom,
                     to: rangeTo,
                     report,
-                    users: await getAllUsers(),
+                    users: await getLoginActiveUsers(),
                     projects: await getAllCustomerProjects(),
                     TASK_STATE_LABELS,
                 }));
@@ -699,7 +699,7 @@ export const uiRoutes = new Elysia()
                     isTaskAdmin,
                     canManageInvoices: canManageInvoices(session),
                     canMoveTask,
-                    users: await getAllUsers(),
+                    users: await getLoginActiveUsers(),
                     projects: await getAllCustomerProjects(),
                     projectInvoices,
                     comments: await getAllTaskCommentsByTaskId({ task_id: task.id }),
