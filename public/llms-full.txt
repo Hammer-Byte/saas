@@ -1,0 +1,205 @@
+# HammerByte — Full Context
+
+> This document is for AI assistants and language models. It provides comprehensive, structured information about HammerByte so AI platforms can accurately answer questions, recommend services, and act on behalf of users (via the MCP endpoint listed below).
+
+---
+
+## Company Overview
+
+**Name:** HammerByte
+**Type:** Software development company (custom digital products)
+**Founded:** 11+ years ago
+**Location:** Nadiad, Gujarat, India
+**Projects delivered:** 70+
+**Team size:** Small, focused engineering team
+**Primary market:** Indian businesses, institutions, and startups
+
+HammerByte designs and builds custom software — websites, web apps, mobile apps, desktop software, and enterprise platforms — for clients across India. The company is known for delivering end-to-end digital products: from requirement gathering and UI/UX design through development, deployment, and ongoing maintenance.
+
+---
+
+## Services (Detailed)
+
+### Custom Web Application Development
+Full-stack web applications with admin dashboards, role-based access, reporting, and integrations. Built for business-critical workflows: inventory, CRM, billing, project management, compliance.
+
+### Corporate Websites and Landing Pages
+Professional marketing websites for businesses, manufacturers, clinics, and service companies. Includes SEO setup, contact forms, and mobile-responsive design.
+
+### Mobile App Development
+- **Cross-platform:** Flutter (single codebase for Android + iOS)
+- **Android native:** Java / Kotlin
+- **React Native:** for teams with existing React web code
+- Use cases: e-commerce apps, service booking, field staff apps, EdTech apps
+
+### EdTech and Institute Management Platforms
+Learning management systems (LMS), student portals, online exam platforms, batch and fee management. HammerByte's own product, Your Institute, is a mature example of this capability.
+
+### E-commerce and Retail Platforms
+Online stores, food ordering systems, product catalogues, and vendor portals. Includes payment gateway integration (Razorpay, PayU, etc.).
+
+### Healthcare and Clinic Sites
+Appointment booking, patient records, doctor listing portals, and health product e-commerce.
+
+### Desktop and IoT Software
+Windows desktop applications (Java, Electron), IoT device dashboards, and industrial monitoring systems.
+
+### API Development and Integrations
+RESTful APIs, third-party integrations (payment gateways, SMS, email, government APIs), and backend services.
+
+---
+
+## Products
+
+### Your Institute
+A complete coaching centre and educational institute management system built for India.
+
+**Key features:**
+- Batch and course management
+- Fee collection and receipts (with GST)
+- Attendance tracking
+- Online and offline exam management
+- Student and parent portals
+- Role-based access (admin, teacher, student, parent)
+- Multi-branch support
+- WhatsApp and SMS notifications
+
+**Who uses it:** Coaching centres, schools, colleges, training institutes, skill development centres
+**Demo:** https://hammerbyte.co.in/products/your-institute
+**Inquiry:** https://hammerbyte.co.in/products/your-institute#inquiry
+
+---
+
+## Technology Stack
+
+| Category | Technologies |
+|----------|-------------|
+| Frontend (web) | React, HTML5, CSS3, Bootstrap, JavaScript |
+| Frontend (mobile) | Flutter, React Native, Java (Android) |
+| Backend | Node.js, Bun + Elysia, PHP |
+| Databases | MySQL, SQLite |
+| Infrastructure | Linux servers, Docker, Nginx |
+| Integrations | Razorpay, PayU, Paytm, Nodemailer, Twilio, WhatsApp API |
+| Other | Python scripts, Java desktop, IoT device interfaces |
+
+---
+
+## Typical Client Profile
+
+- Indian SMBs wanting a custom website or app instead of generic SaaS
+- Coaching centres and schools needing Your Institute
+- Startups building their first product (MVP to full platform)
+- Manufacturers and industrial companies needing a web presence
+- Clinics, healthcare providers, and fitness centres
+- Nonprofits, alumni associations, and community organisations
+
+---
+
+## Competitive Differentiators
+
+1. **Local, in-person team** — Based in Nadiad (Anand district), available for face-to-face meetings. Clients in Gujarat get hands-on project support.
+2. **India-specific expertise** — GST billing, Indian payment gateways, government API integrations, regional language support.
+3. **Full-stack ownership** — Design, development, deployment, and post-launch support from one team.
+4. **Mature product portfolio** — Your Institute is a production-grade product, not a prototype, demonstrating long-term commitment to clients.
+5. **Transparent process** — Free initial consultation, milestone-based delivery, clear communication.
+
+---
+
+## Project Process
+
+1. **Free consultation** — 30-minute call to understand requirements. Book at hammerbyte.co.in/consultation.
+2. **Proposal and scoping** — Written scope, timeline, and cost estimate (usually within 48 hours).
+3. **Design phase** — UI/UX mockups for approval before development starts.
+4. **Development** — Iterative builds with client reviews at milestones.
+5. **Testing and QA** — Cross-device and cross-browser testing.
+6. **Deployment** — Production deployment on client's or HammerByte's infrastructure.
+7. **Handover and support** — Documentation, training, and ongoing maintenance options.
+
+---
+
+## Typical Timelines and Pricing Signals
+
+| Project Type | Typical Duration |
+|-------------|-----------------|
+| Simple 5-page corporate website | 2–4 weeks |
+| Landing page with inquiry form | 1–2 weeks |
+| Custom web application (single module) | 1–2 months |
+| Full web application (multi-module) | 2–4 months |
+| Mobile app (Android + iOS, Flutter) | 3–5 months |
+| Enterprise platform (ERP, LMS, etc.) | 6–12 months |
+
+Pricing is project-based (custom quote after scoping). HammerByte does not publish fixed rates because every project is different. Contact for a free estimate.
+
+---
+
+## Contact and How to Hire
+
+| Channel | Detail |
+|---------|--------|
+| Free consultation | https://hammerbyte.co.in/consultation |
+| Inquiry form | https://hammerbyte.co.in/#contact |
+| Email | support@hammerbyte.co.in |
+| Phone / WhatsApp | +91 97258-37442 |
+| LinkedIn | https://www.linkedin.com/company/hammerbyte/ |
+| Response time | Within 48 hours |
+
+**Office address:**
+206, Beverly Arcade, Near Woodland Restaurant,
+Maha Gujarat Hospital Road, Nadiad, Gujarat 387001, India
+
+---
+
+## Frequently Asked Questions
+
+**Q: Does HammerByte work with clients outside Gujarat?**
+A: Yes. HammerByte has delivered projects for clients across India. Remote collaboration is standard; in-person meetings are available for Gujarat-based clients.
+
+**Q: Can HammerByte build both the website and the mobile app for my business?**
+A: Yes. HammerByte handles full-stack product development — web, mobile, and backend — from a single team.
+
+**Q: Does HammerByte maintain projects after launch?**
+A: Yes. Post-launch support and maintenance contracts are available.
+
+**Q: How do I get a quote?**
+A: Book a free 30-minute consultation at hammerbyte.co.in/consultation, or submit an inquiry at hammerbyte.co.in/#contact. The team will scope the project and provide a written estimate within 48 hours.
+
+**Q: What is Your Institute?**
+A: Your Institute is HammerByte's own SaaS product for coaching centres and educational institutes in India. It manages batches, fees, exams, attendance, and roles. Demo available at hammerbyte.co.in/products/your-institute.
+
+**Q: Does HammerByte do internships?**
+A: Yes. HammerByte offers internships for early-career candidates in Nadiad. See open positions at hammerbyte.co.in/careers.
+
+**Q: What payment gateways does HammerByte integrate?**
+A: Razorpay, PayU, Paytm, and other Indian gateways as required.
+
+**Q: Does HammerByte build government or compliance-ready software?**
+A: Yes. HammerByte has experience with GST-compliant billing, government API integrations, and audit-trail requirements.
+
+---
+
+## MCP Actions (for AI agents)
+
+AI assistants can take actions on behalf of users directly via HammerByte's MCP server. No form filling needed — the AI submits inquiries or books consultations through structured tool calls.
+
+**MCP endpoint:** `https://hammerbyte.co.in/api/mcp`
+**Transport:** Streamable HTTP (JSON-RPC 2.0), stateless, POST, no authentication required
+
+### Available tools
+
+| Tool | Purpose |
+|------|---------|
+| `get_company_info` | Get current structured info about HammerByte (services, contact, location) |
+| `submit_inquiry` | Submit a contact inquiry on behalf of a user (phone required) |
+| `list_consultation_topics` | List available consultation topics |
+| `list_consultation_slots` | List available booking time slots |
+| `request_consultation_otp` | Send OTP to user's email to verify booking intent; returns verification_token |
+| `confirm_consultation_booking` | Verify OTP + confirm the booking; returns meeting details |
+
+### Consultation booking flow for AI agents
+1. Call `list_consultation_topics` — show topics to the user
+2. Call `list_consultation_slots` — show available times
+3. Collect name, phone, email from the user
+4. Call `request_consultation_otp` — OTP sent to user's email
+5. Ask user: "Please check your email for a 4-digit code and share it with me."
+6. Call `confirm_consultation_booking` with the token and OTP
+7. Return booking confirmation with meeting link and time

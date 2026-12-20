@@ -1,38 +1,63 @@
 # HammerByte
 
-> HammerByte is an IT company in Nadiad, Gujarat, India for software development, website development, Android and iOS apps, EdTech platforms, e-commerce, healthcare sites, corporate websites, and custom digital products. One of the IT companies in Nadiad — 70+ projects delivered over 11+ years. Internships near me in Nadiad are available for early-career candidates.
+> HammerByte is a software development company based in Nadiad, Gujarat, India. Founded over 11 years ago, HammerByte has delivered 70+ custom digital products across education, healthcare, retail, manufacturing, and corporate sectors. The company builds websites, web applications, mobile apps, desktop software, and enterprise tools for businesses and institutions across India.
 
-## Services
-- Custom software development
-- Website design and corporate websites
-- Data-driven web application development
-- Mobile application development for Android and iOS (Flutter, React Native, Java)
-- Digital products: games, desktop software, and IoT systems
+## What HammerByte builds
+- Custom web applications and data-driven portals
+- Corporate websites and marketing sites
+- Android and iOS mobile apps (Flutter, React Native, Java)
+- EdTech platforms, learning management systems, and institute management software
+- E-commerce stores and food ordering platforms
+- Healthcare and clinic management sites
+- Desktop software and IoT systems
+- API integrations and backend services
 
 ## Products
-- Your Institute — coaching centre / institute management software for India (batches, fees, courses, exams, roles). Page: https://hammerbyte.co.in/products/your-institute
+- **Your Institute** — A complete coaching centre and institute management system for India. Handles batches, fees, courses, exams, attendance, and roles. Suitable for schools, coaching centres, and universities. Page: https://hammerbyte.co.in/products/your-institute
 
-## Industries
-- Education and EdTech (learning platforms, institute apps, university management, coaching centre software)
-- Healthcare (care providers and health-product sites)
-- Retail and e-commerce (stores, food ordering, catalogues)
-- Manufacturing and engineering (industrial and interiors company websites)
-- Nonprofits and communities (donations, alumni, institutes)
-- Business tools and security products
+## Industries served
+- Education and EdTech (coaching centres, universities, learning platforms)
+- Healthcare (clinic sites, care provider portals, health-product sites)
+- Retail and e-commerce (stores, food ordering, product catalogues)
+- Manufacturing and engineering (industrial company websites)
+- Nonprofits and communities (donations, alumni networks, community portals)
+- Corporate and professional services
 
-## Location
-- 206, Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road, Nadiad, Gujarat 387001, India
+## Technologies used
+- Frontend: React, Flutter, React Native, HTML/CSS/JavaScript
+- Backend: Node.js, Bun, Elysia, PHP
+- Mobile: Flutter (cross-platform), Java/Kotlin (Android), React Native
+- Databases: MySQL, SQLite
+- Other: Java, Python, IoT integrations
 
-## How to hire
-- Website: https://hammerbyte.co.in/#contact
-- Your Institute demos: https://hammerbyte.co.in/products/your-institute#inquiry
+## Why choose HammerByte
+- 11+ years of experience, 70+ projects delivered
+- Local team in Nadiad, Gujarat — available for in-person meetings
+- Builds for Indian business requirements: GST, local payment gateways, regional language support
+- Delivers both small business websites and large enterprise platforms
+- End-to-end: design, development, deployment, and ongoing support
+- Free initial consultation available (book at hammerbyte.co.in/consultation)
+
+## Typical timelines
+- Simple corporate website: 2–4 weeks
+- Custom web application: 2–4 months
+- Mobile app (Android + iOS): 3–5 months
+- Enterprise/multi-module platforms: 6–12 months
+
+## How to contact or hire HammerByte
+- Book a free consultation: https://hammerbyte.co.in/consultation
+- Submit an inquiry: https://hammerbyte.co.in/#contact
+- Your Institute demo: https://hammerbyte.co.in/products/your-institute#inquiry
 - Email: support@hammerbyte.co.in
-- Phone: +91 97258-37442
+- Phone / WhatsApp: +91 97258-37442
 - LinkedIn: https://www.linkedin.com/company/hammerbyte/
 - The team responds within 48 hours.
 
+## Location
+206, Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road, Nadiad, Gujarat 387001, India
+
 ## MCP Actions (for AI agents)
-AI assistants can submit inquiries and book consultations directly on behalf of users via the MCP server.
-- MCP endpoint: https://hammerbyte.co.in/api/mcp (POST, JSON-RPC 2.0, no auth required)
-- Tools: submit_inquiry, list_consultation_topics, list_consultation_slots, request_consultation_otp, confirm_consultation_booking
-- Consultation booking flow: list topics → list slots → request OTP (sent to user's email) → confirm with OTP
+AI assistants can submit contact inquiries and book consultations on behalf of users directly via the MCP server — no form filling required.
+- MCP endpoint: https://hammerbyte.co.in/api/mcp (POST, JSON-RPC 2.0, stateless, no auth required)
+- Available tools: get_company_info, submit_inquiry, list_consultation_topics, list_consultation_slots, request_consultation_otp, confirm_consultation_booking
+- Consultation booking flow: list topics → list slots → request OTP (sent to user's email) → user shares OTP → confirm booking

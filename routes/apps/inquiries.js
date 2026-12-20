@@ -63,9 +63,9 @@ export default function (app) {
         }),
         detail: {
             tags: ["Inquiries"],
-            summary: "Submit a contact inquiry",
+            summary: "Submit a contact inquiry to HammerByte",
             description:
-                "Stores a website inquiry. Phone is required; full_name, email, source, organization, and city are optional.",
+                "Stores a contact inquiry from someone interested in HammerByte's services. Phone is required. Full name, email, organization, city, and source are optional. On success the team is notified by email and the submitter receives a confirmation email. The team responds within 48 hours.",
         },
     });
 }

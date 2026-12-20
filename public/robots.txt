@@ -5,13 +5,92 @@ Disallow: /api
 Disallow: /login
 Disallow: /swagger
 
+# --- Search engines ---
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Slurp
+Allow: /
+
+# --- AI crawlers: OpenAI ---
 User-agent: GPTBot
 Allow: /
 
 User-agent: ChatGPT-User
 Allow: /
 
+User-agent: OAI-SearchBot
+Allow: /
+
+# --- AI crawlers: Anthropic ---
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+# --- AI crawlers: Google ---
 User-agent: Google-Extended
+Allow: /
+
+User-agent: Gemini
+Allow: /
+
+# --- AI crawlers: Perplexity ---
+User-agent: PerplexityBot
+Allow: /
+
+# --- AI crawlers: Common Crawl (used by many AI training sets) ---
+User-agent: CCBot
+Allow: /
+
+# --- AI crawlers: Meta ---
+User-agent: facebookexternalhit
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+# --- AI crawlers: Amazon ---
+User-agent: Amazonbot
+Allow: /
+
+# --- AI crawlers: ByteDance ---
+User-agent: Bytespider
+Allow: /
+
+# --- AI crawlers: Cohere ---
+User-agent: cohere-ai
+Allow: /
+
+# --- AI crawlers: Diffbot ---
+User-agent: Diffbot
+Allow: /
+
+# --- AI crawlers: LinkedIn / Microsoft ---
+User-agent: LinkedInBot
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+# --- Social media preview crawlers ---
+User-agent: Twitterbot
+Allow: /
+
+User-agent: Slackbot
+Allow: /
+
+User-agent: WhatsApp
 Allow: /
 
 Sitemap: https://hammerbyte.co.in/sitemap.xml

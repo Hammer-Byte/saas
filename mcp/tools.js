@@ -7,7 +7,63 @@ import {
 } from "../services/consultation_bookings.js";
 import { getPublicAvailableConsultationSlots } from "../services/consultation_slots.js";
 
+const COMPANY_INFO = {
+    name: "HammerByte",
+    tagline: "Custom software development company in Nadiad, Gujarat, India",
+    description:
+        "HammerByte builds custom websites, web applications, mobile apps, and enterprise platforms for businesses and institutions across India. 11+ years of experience, 70+ projects delivered.",
+    services: [
+        "Custom web application development",
+        "Corporate websites and landing pages",
+        "Android and iOS mobile app development (Flutter, React Native, Java)",
+        "EdTech and institute management platforms",
+        "E-commerce and retail platforms",
+        "Healthcare and clinic sites",
+        "Desktop and IoT software",
+        "API development and third-party integrations",
+    ],
+    products: [
+        {
+            name: "Your Institute",
+            description:
+                "Coaching centre and educational institute management system for India. Manages batches, fees, exams, attendance, and roles.",
+            url: "https://hammerbyte.co.in/products/your-institute",
+        },
+    ],
+    technologies: ["React", "Flutter", "React Native", "Node.js", "Bun", "PHP", "MySQL", "Java", "Python"],
+    location: {
+        address: "206, Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road",
+        city: "Nadiad",
+        state: "Gujarat",
+        pin: "387001",
+        country: "India",
+    },
+    contact: {
+        email: "support@hammerbyte.co.in",
+        phone: "+91 97258-37442",
+        whatsapp: "+91 97258-37442",
+        linkedin: "https://www.linkedin.com/company/hammerbyte/",
+        website: "https://hammerbyte.co.in",
+    },
+    consultation_url: "https://hammerbyte.co.in/consultation",
+    inquiry_url: "https://hammerbyte.co.in/#contact",
+    careers_url: "https://hammerbyte.co.in/careers",
+    response_time: "Within 48 hours",
+    typical_timelines: {
+        "Corporate website (5 pages)": "2–4 weeks",
+        "Custom web application": "2–4 months",
+        "Mobile app (Android + iOS)": "3–5 months",
+        "Enterprise platform": "6–12 months",
+    },
+};
+
 export const TOOL_DEFINITIONS = [
+    {
+        name: "get_company_info",
+        description:
+            "Get current, structured information about HammerByte — services, products, technologies, contact details, location, and typical timelines. Use this to accurately answer questions about HammerByte instead of relying on training data.",
+        inputSchema: { type: "object", properties: {}, required: [] },
+    },
     {
         name: "submit_inquiry",
         description:
@@ -79,6 +135,12 @@ export const TOOL_DEFINITIONS = [
     },
 ];
 
+function companyInfoResult() {
+    return {
+        content: [{ type: "text", text: JSON.stringify(COMPANY_INFO) }],
+    };
+}
+
 async function runService(fn, body) {
     const set = { status: 200 };
     const result = await fn({ body, set });
@@ -91,6 +153,9 @@ async function runService(fn, body) {
 
 export async function callTool(name, args = {}) {
     switch (name) {
+        case "get_company_info":
+            return companyInfoResult();
+
         case "submit_inquiry":
             return runService(addInquiry, { ...args, source: INQUIRY_SOURCES.AI });
 
