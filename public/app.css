@@ -1,20 +1,24 @@
 /* HammerByte admin design system — shared tokens and utilities */
 
 :root {
-    --hb-primary: #5c8aa5;
-    --hb-primary-dark: #4a758c;
-    --hb-primary-light: #e8f1f6;
-    --hb-ink: #1d354d;
-    --hb-muted: #6c757d;
-    --hb-paper: #f5f6f7;
+    /* Brand palette — canonical values in hammerbyte_lints/theme/tokens.css */
+    --hb-primary: #1155cc;
+    --hb-primary-dark: #0d3f9e;
+    --hb-primary-light: #e8eef9;
+    --hb-navy: #0a1b3d;
+    --hb-ink: #16233c;
+    --hb-muted: #5a6a85;
+    --hb-paper: #f3f6fc;
+    --hb-line: #d9e2f1;
+    --hb-red: #e5383b;
     --hb-radius: 0.375rem;
     --hb-font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --hb-page-pad-y: 3rem;
 
-    --bs-primary: #5c8aa5;
-    --bs-primary-rgb: 92, 138, 165;
-    --bs-link-color: #5c8aa5;
-    --bs-link-hover-color: #4a758c;
+    --bs-primary: #1155cc;
+    --bs-primary-rgb: 17, 85, 204;
+    --bs-link-color: #1155cc;
+    --bs-link-hover-color: #0d3f9e;
     --bs-body-font-family: var(--hb-font-body);
     --bs-body-bg: var(--hb-paper);
     --bs-border-radius: var(--hb-radius);
@@ -29,6 +33,7 @@
     --bs-btn-active-border-color: var(--hb-primary-dark);
     --bs-btn-disabled-bg: var(--hb-primary);
     --bs-btn-disabled-border-color: var(--hb-primary);
+    color: #fff;
 }
 
 .btn-outline-primary {
@@ -44,6 +49,7 @@
 
 .text-bg-primary {
     background-color: var(--hb-primary) !important;
+    color: #fff !important;
 }
 
 /* Page shells */
@@ -228,7 +234,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #5c8aa5;
+    background: var(--hb-primary);
     color: #fff;
     font-weight: 700;
     font-size: 1.1rem;
