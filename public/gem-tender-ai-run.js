@@ -1,36 +1,77 @@
 (() => {
-    const button = document.getElementById("gem-tender-ai-run-btn");
-    if (!button) return;
-    const alertEl = document.getElementById("gem-tender-ai-alert");
+    const openBtn = document.getElementById("gem-tender-ai-open-preview-btn");
+    if (!openBtn) return;
+
+    const tabAlertEl = document.getElementById("gem-tender-ai-alert");
+    const previewAlertEl = document.getElementById("gem-tender-ai-preview-alert");
+    const systemPromptEl = document.getElementById("gem-ai-system-prompt");
+    const userPromptEl = document.getElementById("gem-ai-user-prompt");
+    const runBtn = document.getElementById("gem-tender-ai-run-btn");
+    const modalEl = document.getElementById("gem-tender-ai-preview-modal");
+    const tenderId = openBtn.dataset.tenderId;
 
     const savedResult = sessionStorage.getItem("gem-tender-ai-run-result");
     if (savedResult) {
         sessionStorage.removeItem("gem-tender-ai-run-result");
         try {
             const { type, message } = JSON.parse(savedResult);
-            window.showAlert(alertEl, message, type);
+            window.showAlert(tabAlertEl, message, type);
         } catch {
             // ignore malformed value
         }
     }
 
-    button.addEventListener("click", async () => {
-        const originalLabel = button.textContent.trim();
-        button.disabled = true;
-        button.textContent = "Analysing…";
-        window.hideAlert(alertEl);
+    openBtn.addEventListener("click", async () => {
+        openBtn.disabled = true;
+        openBtn.textContent = "Loading…";
+        window.hideAlert(tabAlertEl);
+
         try {
-            const response = await fetch(`/api/gem-ai-analysis/tenders/${button.dataset.tenderId}`, {
+            const response = await fetch(`/api/gem-ai-analysis/tenders/${tenderId}/preview`);
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                window.showAlert(tabAlertEl, data.error || "Could not load preview", "danger");
+                openBtn.disabled = false;
+                openBtn.textContent = openBtn.textContent.includes("Re-run") ? "Re-run AI analysis" : "Run AI analysis";
+                return;
+            }
+            systemPromptEl.value = data.system_prompt || "";
+            userPromptEl.value = data.user_prompt || "";
+            window.hideAlert(previewAlertEl);
+            runBtn.disabled = false;
+            runBtn.textContent = "Run analysis";
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        } catch {
+            window.showAlert(tabAlertEl, "Network error. Please try again.", "danger");
+        } finally {
+            openBtn.disabled = false;
+            openBtn.textContent = openBtn.dataset.originalLabel || openBtn.textContent;
+        }
+    });
+
+    openBtn.dataset.originalLabel = openBtn.textContent.trim();
+
+    runBtn.addEventListener("click", async () => {
+        runBtn.disabled = true;
+        runBtn.textContent = "Analysing…";
+        window.hideAlert(previewAlertEl);
+
+        try {
+            const response = await fetch(`/api/gem-ai-analysis/tenders/${tenderId}`, {
                 method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                    system_prompt: systemPromptEl.value,
+                    user_prompt: userPromptEl.value,
+                }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                window.showAlert(alertEl, data.error || "AI analysis failed", "danger");
-                button.disabled = false;
-                button.textContent = originalLabel;
+                window.showAlert(previewAlertEl, data.error || "AI analysis failed", "danger");
+                runBtn.disabled = false;
+                runBtn.textContent = "Run analysis";
                 return;
             }
-            // Show the outcome of the action once, after the reload.
             sessionStorage.setItem(
                 "gem-tender-ai-run-result",
                 JSON.stringify({
@@ -40,9 +81,9 @@
             );
             window.location.reload();
         } catch {
-            window.showAlert(alertEl, "Network error. Please try again.", "danger");
-            button.disabled = false;
-            button.textContent = originalLabel;
+            window.showAlert(previewAlertEl, "Network error. Please try again.", "danger");
+            runBtn.disabled = false;
+            runBtn.textContent = "Run analysis";
         }
     });
 })();

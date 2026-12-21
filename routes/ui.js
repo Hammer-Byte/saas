@@ -138,6 +138,7 @@ import {
 } from "../services/ai_platforms.js";
 import { AI_MODULES } from "../libs/ai_platforms.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
+import { getAllGemTenderAiAnalysisRunsByTenderId } from "../db/gem_tender_ai_analysis_runs.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { describePhone } from "../libs/phone.js";
 import { checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
@@ -2093,6 +2094,9 @@ export const uiRoutes = new Elysia()
                             tender,
                             await getGemAiAnalysisSetting(),
                         ),
+                        aiAnalysisRuns: await getAllGemTenderAiAnalysisRunsByTenderId({
+                            tender_id: tender.id,
+                        }),
                     }));
                 },
             ),

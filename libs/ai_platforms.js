@@ -57,10 +57,15 @@ async function callAnthropic({ base, apiKey, model, system, user, maxTokens }) {
         { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] },
     );
-    return (payload?.content || [])
+    const text = (payload?.content || [])
         .filter((block) => block?.type === "text")
         .map((block) => block.text)
         .join("");
+    return {
+        text,
+        input_tokens: payload?.usage?.input_tokens ?? null,
+        output_tokens: payload?.usage?.output_tokens ?? null,
+    };
 }
 
 async function callOpenAiCompatible({ base, apiKey, model, system, user, maxTokens, json, tokenParam }) {
@@ -77,7 +82,11 @@ async function callOpenAiCompatible({ base, apiKey, model, system, user, maxToke
             ...(json ? { response_format: { type: "json_object" } } : {}),
         },
     );
-    return String(payload?.choices?.[0]?.message?.content || "");
+    return {
+        text: String(payload?.choices?.[0]?.message?.content || ""),
+        input_tokens: payload?.usage?.prompt_tokens ?? null,
+        output_tokens: payload?.usage?.completion_tokens ?? null,
+    };
 }
 
 async function callGemini({ base, apiKey, model, system, user, maxTokens, json }) {
@@ -93,7 +102,11 @@ async function callGemini({ base, apiKey, model, system, user, maxTokens, json }
             },
         },
     );
-    return (payload?.candidates?.[0]?.content?.parts || []).map((part) => part?.text || "").join("");
+    return {
+        text: (payload?.candidates?.[0]?.content?.parts || []).map((part) => part?.text || "").join(""),
+        input_tokens: payload?.usageMetadata?.promptTokenCount ?? null,
+        output_tokens: payload?.usageMetadata?.candidatesTokenCount ?? null,
+    };
 }
 
 function platformAccess(platform) {
@@ -177,7 +190,7 @@ export async function runAiModulePrompt({ module, system, user, maxTokens, json 
         logger.info(`ai module ${module}: no usable platform/model configured`);
         return null;
     }
-    const text = await callAiPlatform({
+    const result = await callAiPlatform({
         platform: resolved.platform,
         model: resolved.model,
         system,
@@ -185,5 +198,11 @@ export async function runAiModulePrompt({ module, system, user, maxTokens, json 
         maxTokens,
         json,
     });
-    return { text, platform_slug: resolved.platform.slug, model: resolved.model };
+    return {
+        text: result.text,
+        platform_slug: resolved.platform.slug,
+        model: resolved.model,
+        input_tokens: result.input_tokens,
+        output_tokens: result.output_tokens,
+    };
 }

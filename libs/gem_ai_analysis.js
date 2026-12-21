@@ -37,26 +37,50 @@ function parseJsonObject(text) {
     }
 }
 
-/** Returns { status, description, raw_json, model }. Throws with a readable message on any failure. */
-export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
+/** Returns `{ systemPrompt, userPrompt }` for preview without calling the AI. */
+export function buildGemTenderAnalysisPrompts({ extractedText, ruleText }) {
     const rule = String(ruleText || "").trim();
     const tenderText = String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS);
-    if (!rule) throw new Error("The AI rule body is empty");
-    if (!tenderText) throw new Error("The tender has no extracted text");
+    return {
+        systemPrompt: `${rule}\n\n${OUTPUT_INSTRUCTION}`,
+        userPrompt: tenderText,
+    };
+}
 
-    const systemPrompt = `${rule}\n\n${OUTPUT_INSTRUCTION}`;
+/**
+ * Returns `{ status, description, action, raw_json, model, platform_slug,
+ *            systemPrompt, userPrompt, rawResponse, input_tokens, output_tokens }`.
+ * Throws with a readable message on any failure.
+ */
+export async function analyzeGemTenderWithAi({
+    extractedText,
+    ruleText,
+    systemPromptOverride = null,
+    userPromptOverride = null,
+}) {
+    const rule = String(ruleText || "").trim();
+    const tenderText = String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS);
+    if (!rule && !systemPromptOverride) throw new Error("The AI rule body is empty");
+    if (!tenderText && !userPromptOverride) throw new Error("The tender has no extracted text");
+
+    const systemPrompt = systemPromptOverride
+        ? String(systemPromptOverride).trim()
+        : `${rule}\n\n${OUTPUT_INSTRUCTION}`;
+    const userPrompt = userPromptOverride ? String(userPromptOverride).trim() : tenderText;
+
     const result = await runAiModulePrompt({
         module: AI_MODULES.GEM_TENDER_ANALYSIS,
         system: systemPrompt,
-        user: tenderText,
+        user: userPrompt,
         maxTokens: MAX_OUTPUT_TOKENS,
         json: true,
     });
     if (!result) throw new Error("No usable AI platform/model is configured");
-    const parsed = parseJsonObject(result.text);
+    const rawResponse = String(result.text || "");
+    const parsed = parseJsonObject(rawResponse);
     const status = String(parsed?.status || "").trim();
     if (!status) {
-        throw new Error(`Unparseable AI response: ${String(result.text).slice(0, 200)}`);
+        throw new Error(`Unparseable AI response: ${rawResponse.slice(0, 200)}`);
     }
     return {
         status,
@@ -66,6 +90,12 @@ export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
             : null,
         raw_json: JSON.stringify({ ...parsed, _prompt: systemPrompt }),
         model: `${result.platform_slug}/${result.model}`,
+        platform_slug: result.platform_slug,
+        systemPrompt,
+        userPrompt,
+        rawResponse,
+        input_tokens: result.input_tokens,
+        output_tokens: result.output_tokens,
     };
 }
 

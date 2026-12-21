@@ -767,16 +767,31 @@
             <li class="nav-item" role="presentation">
                 <button
                     class="nav-link"
-                    id="gem-tender-document-text-tab"
+                    id="gem-tender-scanning-tab"
                     data-bs-toggle="tab"
-                    data-bs-target="#gem-tender-document-text-pane"
+                    data-bs-target="#gem-tender-scanning-pane"
                     type="button"
                     role="tab"
-                    aria-controls="gem-tender-document-text-pane"
+                    aria-controls="gem-tender-scanning-pane"
                     aria-selected="false"
                 >
                     <span class="gem-tender-inline-icon" data-icon="file" aria-hidden="true"></span>
-                    Scanning Analysis
+                    Scanning
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="nav-link"
+                    id="gem-tender-ai-analysis-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-tender-ai-analysis-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-tender-ai-analysis-pane"
+                    aria-selected="false"
+                >
+                    <span class="gem-tender-inline-icon" data-icon="stars" aria-hidden="true"></span>
+                    AI Analysis
                 </button>
             </li>
         </ul>
@@ -1066,92 +1081,51 @@
                 </ul>
             </div>
 
+            <%
+                let matchedScopePhrases = [];
+                let phrasesChecked = false;
+                try {
+                    if (tender.in_scope_phrases_json != null && String(tender.in_scope_phrases_json).trim() !== "") {
+                        const parsedPhrases = JSON.parse(tender.in_scope_phrases_json);
+                        if (Array.isArray(parsedPhrases)) {
+                            matchedScopePhrases = parsedPhrases.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
+                            phrasesChecked = true;
+                        }
+                    }
+                } catch (e) {
+                    matchedScopePhrases = [];
+                }
+                if (!phrasesChecked && tender.in_scope_phrase) {
+                    matchedScopePhrases = [String(tender.in_scope_phrase)];
+                    phrasesChecked = true;
+                }
+                let matchedVendorPhrases = [];
+                let vendorPhrasesChecked = false;
+                try {
+                    if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
+                        const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
+                        if (Array.isArray(parsedVendor)) {
+                            matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
+                            vendorPhrasesChecked = true;
+                        }
+                    }
+                } catch (e) {
+                    matchedVendorPhrases = [];
+                }
+                const extractedText = String(tender.extracted_text || "").trim();
+                const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
+                const analysisTenderType = tenderTypeLabel || null;
+                const analysisVendorNames = (tenderVendors || [])
+                    .map(function (row) { return row.vendor_name || ""; })
+                    .filter(Boolean);
+            %>
+
             <div
                 class="tab-pane fade"
-                id="gem-tender-document-text-pane"
+                id="gem-tender-scanning-pane"
                 role="tabpanel"
-                aria-labelledby="gem-tender-document-text-tab"
+                aria-labelledby="gem-tender-scanning-tab"
             >
-                <%
-                    let matchedScopePhrases = [];
-                    let phrasesChecked = false;
-                    try {
-                        if (tender.in_scope_phrases_json != null && String(tender.in_scope_phrases_json).trim() !== "") {
-                            const parsed = JSON.parse(tender.in_scope_phrases_json);
-                            if (Array.isArray(parsed)) {
-                                matchedScopePhrases = parsed.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                                phrasesChecked = true;
-                            }
-                        }
-                    } catch (e) {
-                        matchedScopePhrases = [];
-                    }
-                    if (!phrasesChecked && tender.in_scope_phrase) {
-                        matchedScopePhrases = [String(tender.in_scope_phrase)];
-                        phrasesChecked = true;
-                    }
-                    let matchedVendorPhrases = [];
-                    let vendorPhrasesChecked = false;
-                    try {
-                        if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
-                            const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
-                            if (Array.isArray(parsedVendor)) {
-                                matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                                vendorPhrasesChecked = true;
-                            }
-                        }
-                    } catch (e) {
-                        matchedVendorPhrases = [];
-                    }
-                    const extractedText = String(tender.extracted_text || "").trim();
-                    const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
-                    const analysisTenderType = tenderTypeLabel || null;
-                    const analysisVendorNames = (tenderVendors || [])
-                        .map(function (row) { return row.vendor_name || ""; })
-                        .filter(Boolean);
-                %>
-                <div class="mb-4 p-3 rounded border bg-light" id="gem-tender-ai-analysis">
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <h2 class="h6 mb-0">AI analysis</h2>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-tender-ai-run-btn"
-                            data-tender-id="<%= Number(tender.id) %>"
-                            <% if (aiCriteria && !aiCriteria.matches) { %>title="Outside the AI analysis criteria: <%= aiCriteria.reason %>"<% } %>
-                            <%= aiCriteria && aiCriteria.matches ? '' : 'disabled' %>>
-                            <%= tender.ai_analysis_id ? 'Re-run AI analysis & action' : 'Run AI analysis & action' %>
-                        </button>
-                    </div>
-                    <% if (aiCriteria && !aiCriteria.matches) { %>
-                        <p class="form-text mb-2">AI analysis can't be run: <%= aiCriteria.reason %> (see Scanner → AI analysis criteria).</p>
-                    <% } %>
-                    <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
-                    <% if (tender.ai_analysis_id) { %>
-                        <%
-                            let aiPromptText = "";
-                            try {
-                                const aiRaw = JSON.parse(tender.ai_raw_json || "{}");
-                                aiPromptText = String(aiRaw._prompt || "").trim();
-                            } catch {}
-                        %>
-                        <p class="mb-2">
-                            <span class="badge text-bg-primary text-capitalize"><%= String(tender.ai_status || "").replace(/_/g, " ") %></span>
-                        </p>
-                        <% if (tender.ai_description) { %>
-                            <p class="mb-2"><%= tender.ai_description %></p>
-                        <% } %>
-                        <div class="form-text">
-                            Model <%= tender.ai_model || "-" %>
-                            <% if (tender.ai_analyzed_on) { %>· <%= tender.ai_analyzed_on %><% } %>
-                        </div>
-                        <% if (aiPromptText) { %>
-                            <details class="mt-2">
-                                <summary class="form-text" style="cursor:pointer;user-select:none;">View prompt sent to AI</summary>
-                                <pre class="mt-2 p-2 rounded border bg-white small" style="white-space:pre-wrap;word-break:break-word;max-height:320px;overflow-y:auto;"><%= aiPromptText %></pre>
-                            </details>
-                        <% } %>
-                    <% } else { %>
-                        <p class="text-secondary mb-0">Not analysed yet.</p>
-                    <% } %>
-                </div>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <h2 class="h6 mb-2">Assigned categories</h2>
@@ -1226,9 +1200,126 @@
                     <% } %>
                 </div>
             </div>
+
+            <div
+                class="tab-pane fade"
+                id="gem-tender-ai-analysis-pane"
+                role="tabpanel"
+                aria-labelledby="gem-tender-ai-analysis-tab"
+            >
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <% if (aiCriteria && !aiCriteria.matches) { %>
+                            <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %> (see Scanner → AI analysis criteria).</p>
+                        <% } %>
+                    </div>
+                    <button
+                        type="button"
+                        class="btn btn-outline-secondary btn-sm flex-shrink-0"
+                        id="gem-tender-ai-open-preview-btn"
+                        data-tender-id="<%= Number(tender.id) %>"
+                        <% if (aiCriteria && !aiCriteria.matches) { %>
+                            disabled title="Outside the AI analysis criteria: <%= aiCriteria.reason %>"
+                        <% } %>
+                    >
+                        <%= (aiAnalysisRuns || []).length ? 'Re-run AI analysis' : 'Run AI analysis' %>
+                    </button>
+                </div>
+                <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
+                <% if (!(aiAnalysisRuns || []).length) { %>
+                    <div class="hb-empty">No AI analysis has been run yet.</div>
+                <% } else { %>
+                    <% (aiAnalysisRuns || []).forEach(function (run) { %>
+                        <%
+                            const runStatusVariant =
+                                run.status === 'eligible' || run.status === 'probably_eligible' || run.status === 'in_scope'
+                                    ? 'success'
+                                    : run.status === 'ineligible' || run.status === 'out_of_scope'
+                                      ? 'danger'
+                                      : run.status === 'requires_review'
+                                        ? 'warning'
+                                        : 'secondary';
+                        %>
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-body">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                    <div>
+                                        <% if (run.status) { %>
+                                            <span class="badge text-bg-<%= runStatusVariant %> text-capitalize me-1"><%= String(run.status).replace(/_/g, ' ') %></span>
+                                        <% } %>
+                                        <% if (run.action) { %>
+                                            <span class="badge text-bg-primary text-capitalize">Action: <%= String(run.action).replace(/_/g, ' ') %></span>
+                                        <% } %>
+                                    </div>
+                                    <span
+                                        class="form-text text-nowrap"
+                                        data-readable-date="<%= run.analyzed_on %>"
+                                        data-date-format="DD/MM/YYYY HH:mm"
+                                    ><%= run.analyzed_on %></span>
+                                </div>
+                                <% if (run.description) { %>
+                                    <p class="mb-2"><%= run.description %></p>
+                                <% } %>
+                                <div class="form-text mb-2">
+                                    <% if (run.platform) { %>Platform: <strong><%= run.platform %></strong> &middot; <% } %>
+                                    Model: <strong><%= run.model || '-' %></strong>
+                                    <% if (run.input_tokens != null || run.output_tokens != null) { %>
+                                        &middot; Tokens: <strong><%= run.input_tokens != null ? run.input_tokens.toLocaleString() : '?' %></strong> in
+                                        / <strong><%= run.output_tokens != null ? run.output_tokens.toLocaleString() : '?' %></strong> out
+                                    <% } %>
+                                </div>
+                                <% if (run.system_prompt) { %>
+                                    <details class="mb-1">
+                                        <summary class="form-text" style="cursor:pointer;user-select:none;">System prompt sent to AI</summary>
+                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.system_prompt %></pre>
+                                    </details>
+                                <% } %>
+                                <% if (run.user_prompt) { %>
+                                    <details class="mb-1">
+                                        <summary class="form-text" style="cursor:pointer;user-select:none;">Tender text sent to AI</summary>
+                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.user_prompt %></pre>
+                                    </details>
+                                <% } %>
+                                <% if (run.raw_response) { %>
+                                    <details>
+                                        <summary class="form-text" style="cursor:pointer;user-select:none;">Raw AI response</summary>
+                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;"><%= run.raw_response %></pre>
+                                    </details>
+                                <% } %>
+                            </div>
+                        </div>
+                    <% }) %>
+                <% } %>
+            </div>
         </div>
     </div>
 </main>
+
+<div class="modal fade" id="gem-tender-ai-preview-modal" tabindex="-1" aria-labelledby="gem-tender-ai-preview-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="gem-tender-ai-preview-modal-label">Preview &amp; edit AI analysis input</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="gem-tender-ai-preview-alert" class="alert d-none mb-3" role="alert"></div>
+                <div class="mb-3">
+                    <label for="gem-ai-system-prompt" class="form-label fw-semibold">System prompt (rule + instructions)</label>
+                    <textarea class="form-control font-monospace small" id="gem-ai-system-prompt" rows="12"></textarea>
+                </div>
+                <div>
+                    <label for="gem-ai-user-prompt" class="form-label fw-semibold">Tender text (user message)</label>
+                    <textarea class="form-control font-monospace small" id="gem-ai-user-prompt" rows="10"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="gem-tender-ai-run-btn">Run analysis</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade" id="gem-tender-comment-edit-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">

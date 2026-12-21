@@ -4,17 +4,59 @@ import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_te
 import { getIstDateTime } from "../libs/date.js";
 import { getAiRuleById } from "../db/ai_rules.js";
 import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
+import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
-import { GEM_AI_RULE_ID, analyzeGemTenderWithAi, checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
+import {
+    GEM_AI_RULE_ID,
+    analyzeGemTenderWithAi,
+    buildGemTenderAnalysisPrompts,
+    checkGemTenderAiCriteria,
+} from "../libs/gem_ai_analysis.js";
 import { getCurrentUser } from "./authentication.js";
 import { applyGemTenderAiAction, canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
 
 const runningTenderIds = new Set();
 
+/** Returns the system prompt and user prompt that would be sent for a tender's AI analysis. */
+export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
+    const currentUser = await getCurrentUser({ cookie });
+    if (!currentUser?.id) {
+        set.status = 401;
+        return { error: "Unauthorized" };
+    }
+    if (!canUseGemTenders(currentUser)) {
+        set.status = 403;
+        return { error: "Missing authority" };
+    }
+
+    const existingTender = await getGemTenderById({ id: params.id });
+    if (!existingTender) {
+        set.status = 404;
+        return { error: "Tender not found" };
+    }
+    if (!String(existingTender.extracted_text || "").trim()) {
+        set.status = 400;
+        return { error: "This tender has no extracted text" };
+    }
+
+    const rule = await getAiRuleById({ id: GEM_AI_RULE_ID });
+    const ruleText = String(rule?.body || "").trim();
+    if (!ruleText) {
+        set.status = 400;
+        return { error: "The tender analysis AI rule is empty (AI Rule Engine)" };
+    }
+
+    const { systemPrompt, userPrompt } = buildGemTenderAnalysisPrompts({
+        extractedText: existingTender.extracted_text,
+        ruleText,
+    });
+    return { system_prompt: systemPrompt, user_prompt: userPrompt };
+}
+
 /** Runs the AI analysis for one tender right now, replacing any earlier result. */
-export async function addGemTenderAiAnalysis({ params, cookie, set }) {
+export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });
     if (!currentUser?.id) {
         set.status = 401;
@@ -89,6 +131,8 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
             analysis = await analyzeGemTenderWithAi({
                 extractedText: existingTender.extracted_text,
                 ruleText,
+                systemPromptOverride: body?.system_prompt || null,
+                userPromptOverride: body?.user_prompt || null,
             });
         } catch (error) {
             const message = String(error?.message || error);
@@ -114,6 +158,20 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
             status: analysis.status,
             description: analysis.description,
             raw_json: analysis.raw_json,
+        });
+        await createGemTenderAiAnalysisRun({
+            tender_id: existingTender.id,
+            ai_rule_id: GEM_AI_RULE_ID,
+            model: analysis.model,
+            platform: analysis.platform_slug,
+            status: analysis.status,
+            description: analysis.description,
+            action: analysis.action,
+            system_prompt: analysis.systemPrompt,
+            user_prompt: analysis.userPrompt,
+            raw_response: analysis.rawResponse,
+            input_tokens: analysis.input_tokens,
+            output_tokens: analysis.output_tokens,
         });
         if (!saved) {
             await finishRun({

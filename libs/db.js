@@ -1065,6 +1065,26 @@ export async function generateDBTables() {
                 ON DELETE RESTRICT
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_ANALYSIS_RUNS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tender_id INT NOT NULL,
+            ai_rule_id INT NOT NULL,
+            model VARCHAR(64) NOT NULL,
+            platform VARCHAR(32) NULL,
+            status VARCHAR(128) NULL,
+            description TEXT NULL,
+            action VARCHAR(32) NULL,
+            system_prompt TEXT NULL,
+            user_prompt TEXT NULL,
+            raw_response TEXT NULL,
+            input_tokens INT NULL,
+            output_tokens INT NULL,
+            analyzed_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_gem_ai_runs_tender FOREIGN KEY (tender_id)
+                REFERENCES GEM_TENDERS(id) ON DELETE CASCADE ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_ai_runs_rule FOREIGN KEY (ai_rule_id)
+                REFERENCES AI_RULES(id) ON DELETE RESTRICT ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             status VARCHAR(32) NOT NULL DEFAULT 'queued',

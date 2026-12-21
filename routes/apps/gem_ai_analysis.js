@@ -1,5 +1,5 @@
 import { t } from "elysia";
-import { addGemTenderAiAnalysis } from "../../services/gem_tender_ai_analysis.js";
+import { addGemTenderAiAnalysis, getGemTenderAiAnalysisPreview } from "../../services/gem_tender_ai_analysis.js";
 import {
     getGemAiAnalysisSettings,
     updateGemAiAnalysisSettings,
@@ -12,8 +12,16 @@ export default function (app) {
         .get("/settings", getGemAiAnalysisSettings, {
             detail: { tags: TAGS, summary: "Hourly AI analysis batch settings" },
         })
+        .get("/tenders/:id/preview", getGemTenderAiAnalysisPreview, {
+            params: t.Object({ id: t.Numeric() }),
+            detail: { tags: TAGS, summary: "Get prompts that would be sent for AI analysis (no AI call)" },
+        })
         .post("/tenders/:id", addGemTenderAiAnalysis, {
             params: t.Object({ id: t.Numeric() }),
+            body: t.Optional(t.Object({
+                system_prompt: t.Optional(t.String()),
+                user_prompt: t.Optional(t.String()),
+            })),
             detail: { tags: TAGS, summary: "Run AI analysis for one tender now" },
         })
         .put("/settings", updateGemAiAnalysisSettings, {

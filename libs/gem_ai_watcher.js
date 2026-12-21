@@ -7,6 +7,7 @@ import {
     createGemTenderAiAnalysis,
     getGemTendersForAiAnalysis,
 } from "../db/gem_tender_ai_analyses.js";
+import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { AI_MODULES, resolveAiModule } from "./ai_platforms.js";
@@ -81,6 +82,20 @@ async function runAiAnalysisCycle() {
                     status: analysis.status,
                     description: analysis.description,
                     raw_json: analysis.raw_json,
+                });
+                await createGemTenderAiAnalysisRun({
+                    tender_id: tender.id,
+                    ai_rule_id: AI_RULE_ID,
+                    model: analysis.model,
+                    platform: analysis.platform_slug,
+                    status: analysis.status,
+                    description: analysis.description,
+                    action: analysis.action,
+                    system_prompt: analysis.systemPrompt,
+                    user_prompt: analysis.userPrompt,
+                    raw_response: analysis.rawResponse,
+                    input_tokens: analysis.input_tokens,
+                    output_tokens: analysis.output_tokens,
                 });
                 let actionNote = "";
                 if (actingUser && analysis.action) {
