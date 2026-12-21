@@ -5,6 +5,7 @@ import transporter from "./libs/transporter.js";
 import { allowTraffic } from "./server.js";
 import { startGemTenderEligibilityReminderWatcher } from "./libs/gem_tender_eligibility_remind.js";
 import { startGemTenderUnattendedWatcher } from "./libs/gem_tender_unattended.js";
+import { startGemAiAnalysisWatcher } from "./libs/gem_ai_watcher.js";
 import { startGemDailyScanWatcher } from "./libs/gem_daily_scan.js";
 import { startInquiryFollowupReminderWatcher } from "./libs/inquiry_followup_remind.js";
 import { startConsultationReminderWatcher } from "./libs/consultation_remind.js";
@@ -31,6 +32,8 @@ try {
     logger.success("GEM Tender Unattended Watcher Ready");
     startGemDailyScanWatcher();
     logger.success("GEM Daily Date-Range Scan Watcher Ready");
+    startGemAiAnalysisWatcher();
+    logger.success("GEM AI Analysis Watcher Ready");
     startInquiryFollowupReminderWatcher();
     logger.success("Inquiry Follow-up Reminder Watcher Ready");
     startJobInterviewReminderWatcher();

@@ -128,6 +128,13 @@ import {
     canUseAiRuleEngine,
     ensureGemAiRuleTab,
 } from "../services/ai_rule_engine.js";
+import { getAllAiPlatforms } from "../db/ai_platforms.js";
+import {
+    canUseAiPlatforms,
+    loadAiPlatformOptions,
+    toPublicAiPlatform,
+} from "../services/ai_platforms.js";
+import { AI_MODULES } from "../libs/ai_platforms.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -1765,11 +1772,15 @@ export const uiRoutes = new Elysia()
                 const requestedTab = String(query?.tab || "").toLowerCase();
                 const openId = Number(query?.open);
                 const range = resolveGemScanHistoryRange(query);
+                const aiModelOptions = scannerAccess.canSetAiModel
+                    ? await loadAiPlatformOptions({ module: AI_MODULES.GEM_TENDER_ANALYSIS })
+                    : null;
                 return render(
                     "gem-categories",
                     appPage(session, {
                         title: "Scanner — GEM Tenders — HammerByte",
                         scannerAccess,
+                        aiModelOptions,
                         tenderCategories,
                         inScopePhrases: [],
                         scannerVendors,
@@ -1825,6 +1836,24 @@ export const uiRoutes = new Elysia()
                         tabs,
                         activeTab,
                         rules,
+                    }),
+                );
+            })
+            .get("/app/ai-platforms", async ({ render, session, redirect }) => {
+                const currentUser = {
+                    id: session?.id,
+                    super_admin: !!session?.super_admin,
+                    authorities: session?.authorities ?? [],
+                };
+                if (!canUseAiPlatforms(currentUser)) {
+                    return redirect("/app");
+                }
+                const platforms = (await getAllAiPlatforms()).map(toPublicAiPlatform);
+                return render(
+                    "ai-platforms",
+                    appPage(session, {
+                        title: "AI Platforms — HammerByte",
+                        platforms,
                     }),
                 );
             })

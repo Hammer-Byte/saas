@@ -1,0 +1,151 @@
+import { logger } from "@hammerbyte/utils";
+import { getAiModuleSettingByModule } from "../db/ai_module_settings.js";
+import { getAiPlatformBySlug } from "../db/ai_platforms.js";
+
+/** Modules that pick a platform + model on the Scanner (or other) pages. */
+export const AI_MODULES = {
+    GEM_TENDER_ANALYSIS: "gem_tender_analysis",
+};
+
+/** `adapter` selects the wire format; `tokenParam` is the output-limit field name. */
+export const AI_PLATFORM_DEFS = {
+    claude: { adapter: "anthropic", base_url: "https://api.anthropic.com" },
+    gemini: { adapter: "gemini", base_url: "https://generativelanguage.googleapis.com" },
+    grok: { adapter: "openai", base_url: "https://api.x.ai/v1", tokenParam: "max_completion_tokens" },
+    openai: { adapter: "openai", base_url: "https://api.openai.com/v1", tokenParam: "max_completion_tokens" },
+    deepseek: { adapter: "openai", base_url: "https://api.deepseek.com", tokenParam: "max_tokens" },
+};
+
+export function parsePlatformModels(value) {
+    try {
+        const parsed = JSON.parse(String(value || "[]"));
+        return Array.isArray(parsed)
+            ? parsed.map((item) => String(item || "").trim()).filter(Boolean)
+            : [];
+    } catch {
+        return [];
+    }
+}
+
+function trimBase(url) {
+    return String(url || "").trim().replace(/\/+$/, "");
+}
+
+async function postJson(url, headers, body) {
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${(await response.text()).slice(0, 300)}`);
+    }
+    return await response.json();
+}
+
+async function callAnthropic({ base, apiKey, model, system, user, maxTokens }) {
+    const payload = await postJson(
+        `${base}/v1/messages`,
+        { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] },
+    );
+    return (payload?.content || [])
+        .filter((block) => block?.type === "text")
+        .map((block) => block.text)
+        .join("");
+}
+
+async function callOpenAiCompatible({ base, apiKey, model, system, user, maxTokens, json, tokenParam }) {
+    const payload = await postJson(
+        `${base}/chat/completions`,
+        { authorization: `Bearer ${apiKey}` },
+        {
+            model,
+            [tokenParam]: maxTokens,
+            messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+            ],
+            ...(json ? { response_format: { type: "json_object" } } : {}),
+        },
+    );
+    return String(payload?.choices?.[0]?.message?.content || "");
+}
+
+async function callGemini({ base, apiKey, model, system, user, maxTokens, json }) {
+    const payload = await postJson(
+        `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { "x-goog-api-key": apiKey },
+        {
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: user }] }],
+            generationConfig: {
+                maxOutputTokens: maxTokens,
+                ...(json ? { responseMimeType: "application/json" } : {}),
+            },
+        },
+    );
+    return (payload?.candidates?.[0]?.content?.parts || []).map((part) => part?.text || "").join("");
+}
+
+/** Calls one platform row (AI_PLATFORMS) with a model. Throws on missing config or HTTP errors. */
+export async function callAiPlatform({
+    platform,
+    model,
+    system = "",
+    user,
+    maxTokens = 1500,
+    json = false,
+}) {
+    const def = AI_PLATFORM_DEFS[platform?.slug];
+    if (!def) throw new Error("Unknown AI platform");
+    const apiKey = String(platform.api_key || "").trim();
+    if (!apiKey) throw new Error(`${platform.name} has no API key configured`);
+    if (!String(model || "").trim()) throw new Error("No model selected");
+    const args = {
+        base: trimBase(platform.base_url) || def.base_url,
+        apiKey,
+        model: String(model).trim(),
+        system,
+        user,
+        maxTokens,
+        json,
+        tokenParam: def.tokenParam,
+    };
+    if (def.adapter === "anthropic") return await callAnthropic(args);
+    if (def.adapter === "gemini") return await callGemini(args);
+    return await callOpenAiCompatible(args);
+}
+
+/** Resolves the platform + model chosen for a module; null when unset, disabled or keyless. */
+export async function resolveAiModule(module) {
+    const setting = await getAiModuleSettingByModule({ module });
+    if (!setting) return null;
+    const platform = await getAiPlatformBySlug({ slug: setting.platform_slug });
+    if (!platform || !Number(platform.enabled) || !String(platform.api_key || "").trim()) {
+        return null;
+    }
+    return { platform, model: setting.model };
+}
+
+export async function isAiModuleConfigured(module) {
+    return !!(await resolveAiModule(module));
+}
+
+/** Runs a prompt with the module's chosen platform/model. Returns null when not configured. */
+export async function runAiModulePrompt({ module, system, user, maxTokens, json = false }) {
+    const resolved = await resolveAiModule(module);
+    if (!resolved) {
+        logger.info(`ai module ${module}: no usable platform/model configured`);
+        return null;
+    }
+    const text = await callAiPlatform({
+        platform: resolved.platform,
+        model: resolved.model,
+        system,
+        user,
+        maxTokens,
+        json,
+    });
+    return { text, platform_slug: resolved.platform.slug, model: resolved.model };
+}

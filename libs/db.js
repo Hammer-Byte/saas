@@ -960,6 +960,70 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         `INSERT IGNORE INTO AI_RULES (id, tab_id, title, body) VALUES (1, 1, 'Scope', ''), (2, 1, 'Eligibility rules', '')`,
+        `INSERT IGNORE INTO AI_RULES (id, tab_id, title, body) VALUES (6, 1, 'GEM Tender Analysis', '')`,
+        `CREATE TABLE IF NOT EXISTS AI_PLATFORMS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            slug VARCHAR(32) NOT NULL,
+            name VARCHAR(64) NOT NULL,
+            api_key VARCHAR(512) NULL,
+            base_url VARCHAR(255) NULL,
+            models TEXT NULL,
+            enabled TINYINT(1) NOT NULL DEFAULT 1,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_by INT NULL,
+            UNIQUE KEY uq_ai_platforms_slug (slug),
+            CONSTRAINT fk_ai_platforms_updated_by
+                FOREIGN KEY (updated_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
+        `INSERT IGNORE INTO AI_PLATFORMS (id, slug, name, base_url, models) VALUES
+            (1, 'claude', 'Claude', 'https://api.anthropic.com', '["claude-haiku-5-5","claude-sonnet-5-5","claude-opus-5-5"]'),
+            (2, 'gemini', 'Gemini', 'https://generativelanguage.googleapis.com', '["gemini-2.0-flash","gemini-1.5-pro"]'),
+            (3, 'grok', 'Grok', 'https://api.x.ai/v1', '["grok-3-mini","grok-3"]'),
+            (4, 'openai', 'OpenAI', 'https://api.openai.com/v1', '["gpt-4o-mini","gpt-4o"]'),
+            (5, 'deepseek', 'DeepSeek', 'https://api.deepseek.com', '["deepseek-chat","deepseek-reasoner"]')`,
+        `CREATE TABLE IF NOT EXISTS AI_MODULE_SETTINGS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            module VARCHAR(64) NOT NULL,
+            platform_slug VARCHAR(32) NOT NULL,
+            model VARCHAR(128) NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_by INT NULL,
+            UNIQUE KEY uq_ai_module_settings_module (module),
+            CONSTRAINT fk_ai_module_settings_platform
+                FOREIGN KEY (platform_slug)
+                REFERENCES AI_PLATFORMS(slug)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_ai_module_settings_updated_by
+                FOREIGN KEY (updated_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_ANALYSES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tender_id INT NOT NULL,
+            ai_rule_id INT NOT NULL,
+            model VARCHAR(64) NOT NULL,
+            status VARCHAR(128) NULL,
+            description TEXT NULL,
+            raw_json TEXT NULL,
+            analyzed_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_gem_tender_ai_analyses_tender (tender_id),
+            CONSTRAINT fk_gem_tender_ai_analyses_tender
+                FOREIGN KEY (tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_ai_analyses_rule
+                FOREIGN KEY (ai_rule_id)
+                REFERENCES AI_RULES(id)
+                ON DELETE RESTRICT
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUNS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             status VARCHAR(32) NOT NULL DEFAULT 'queued',

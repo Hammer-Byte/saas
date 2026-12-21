@@ -31,6 +31,7 @@
     const lockedFilter = document.getElementById("gem-filter-locked");
     const lockedFilterWrap = document.getElementById("gem-filter-locked-wrap");
     const buyerPhoneFilter = document.getElementById("gem-filter-buyer-phone");
+    const aiAnalysisFilter = document.getElementById("gem-filter-ai-analysis");
     const assignmentModeRadios = Array.from(
         document.querySelectorAll('input[name="gem-assignment-mode"]'),
     );
@@ -98,6 +99,10 @@
 
     function normalizeBuyerPhoneFilter(raw) {
         return ["has", "none"].includes(raw) ? raw : "";
+    }
+
+    function normalizeAiAnalysisFilter(raw) {
+        return ["analyzed", "not_analyzed"].includes(raw) ? raw : "";
     }
 
     function normalizeAssignmentMode(raw) {
@@ -346,6 +351,7 @@
             quantityUpto: "",
             locked: "",
             buyerPhone: "",
+            aiAnalysis: "",
             view: "all",
             columns: {},
         };
@@ -497,6 +503,7 @@
                     ? normalizeLockedFilter(String(lockedFilter?.value || ""))
                     : "",
             buyerPhone: normalizeBuyerPhoneFilter(String(buyerPhoneFilter?.value || "")),
+            aiAnalysis: normalizeAiAnalysisFilter(String(aiAnalysisFilter?.value || "")),
             view: QUICK_VIEWS.has(appliedFilters.view) ? appliedFilters.view : "all",
             columns,
         };
@@ -538,6 +545,9 @@
         }
         if (buyerPhoneFilter) {
             buyerPhoneFilter.value = normalizeBuyerPhoneFilter(filters.buyerPhone);
+        }
+        if (aiAnalysisFilter) {
+            aiAnalysisFilter.value = normalizeAiAnalysisFilter(filters.aiAnalysis);
         }
         const columns =
             filters.columns && typeof filters.columns === "object" ? filters.columns : {};
@@ -926,6 +936,7 @@
                     data-buyer="${escapeHtml(buyerParts.concat(tender.buyer_name || []).join(" "))}"
                     data-buyer-phone="${escapeHtml(String(tender.buyer_phone || "").trim())}"
                     data-has-phone="${String(tender.buyer_phone || "").trim() ? "1" : "0"}"
+                    data-ai-analyzed="${tender.ai_analysis_id ? "1" : "0"}"
                     data-assignee-name="${escapeHtml(tender.assignee_full_name || "")}"
                 >
                     <td data-col="select">
@@ -1669,6 +1680,15 @@
                 },
             });
         }
+        if (appliedFilters.aiAnalysis) {
+            chips.push({
+                label:
+                    appliedFilters.aiAnalysis === "analyzed" ? "AI analyzed" : "Not AI analyzed",
+                clear: () => {
+                    if (aiAnalysisFilter) aiAnalysisFilter.value = "";
+                },
+            });
+        }
         if (appliedFilters.view && appliedFilters.view !== "all") {
             chips.push({
                 label: `View: ${quickViewLabel(appliedFilters.view)}`,
@@ -1864,6 +1884,13 @@
                 !buyerPhoneMode ||
                 (buyerPhoneMode === "has") === (row.dataset.hasPhone === "1");
 
+            const aiAnalysisMode = normalizeAiAnalysisFilter(
+                String(appliedFilters.aiAnalysis || ""),
+            );
+            const matchesAiAnalysis =
+                !aiAnalysisMode ||
+                (aiAnalysisMode === "analyzed") === (row.dataset.aiAnalyzed === "1");
+
             const matchesBase =
                 matchesAssignment &&
                 matchesCategory &&
@@ -1874,7 +1901,8 @@
                 matchesColumns &&
                 matchesQuantity &&
                 matchesLocked &&
-                matchesBuyerPhone;
+                matchesBuyerPhone &&
+                matchesAiAnalysis;
 
             // Hidden closed tenders appear when their status category is selected (or search mode).
             const isHiddenRow = row.dataset.hidden === "1";
@@ -2002,6 +2030,7 @@
             locked:
                 assignmentMode === "touched" ? normalizeLockedFilter(filters.locked) : "",
             buyerPhone: normalizeBuyerPhoneFilter(filters.buyerPhone),
+            aiAnalysis: normalizeAiAnalysisFilter(filters.aiAnalysis),
             view: QUICK_VIEWS.has(filters.view) ? filters.view : "all",
             columns: normalizedColumns,
         };
@@ -2215,7 +2244,7 @@
         if (searchMode ? search && search !== searchMode : !lastVisibleCount) enterSearchMode();
     });
 
-    for (const input of [fromInput, toInput, lockedFilter, buyerPhoneFilter, ...columnFilters]) {
+    for (const input of [fromInput, toInput, lockedFilter, buyerPhoneFilter, aiAnalysisFilter, ...columnFilters]) {
         input?.addEventListener("change", () => void commitFilters());
     }
     quantityUptoFilter?.addEventListener("input", () => void commitFilters());

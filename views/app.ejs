@@ -176,6 +176,20 @@
             </div>
             <% } %>
 
+            <% if (super_admin || (authorities || []).includes(AUTHORITIES.USE_PAGE_AI_PLATFORMS)) { %>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/app/ai-platforms" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">AP</div>
+                            <h2 class="h5 text-dark mb-2">AI Platforms</h2>
+                            <p class="text-secondary small mb-0">Keys, endpoints and models for Claude, Gemini, Grok, OpenAI and DeepSeek.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <% } %>
+
             <% if ((authorities || []).includes(AUTHORITIES.USE_PAGE_JOBS)) { %>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/app/jobs" class="text-decoration-none">

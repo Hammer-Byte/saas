@@ -55,6 +55,7 @@ import gemDocuments from "./apps/gem_documents.js";
 import gemVendors from "./apps/gem_vendors.js";
 import gemVendorDocuments from "./apps/gem_vendor_documents.js";
 import aiRuleEngine from "./apps/ai_rule_engine.js";
+import aiPlatforms from "./apps/ai_platforms.js";
 import tasks from "./apps/tasks.js";
 import taskComments from "./apps/task_comments.js";
 import entityComments from "./apps/entity_comments.js";
@@ -147,6 +148,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-vendors", gemVendors)
             .group("/gem-vendor-documents", gemVendorDocuments)
             .group("/ai-rule-engine", aiRuleEngine)
+            .group("/ai-platforms", aiPlatforms)
             .group("/inquiries", inquiryAdmin)
             .group("/inquiry-notes", inquiryNotes)
             .group("/inquiry-followups", inquiryFollowups)

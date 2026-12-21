@@ -1,0 +1,125 @@
+<%- include('common/header') %>
+
+<%
+    const platformRows = platforms || [];
+%>
+
+<%- include('common/app-navbar') %>
+
+<main class="hb-main">
+    <div class="container hb-page">
+        <%- include('common/page-header', {
+            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'AI Platforms' }],
+            heading: 'AI Platforms',
+            subtitle: 'Keys, API endpoints and available models per platform. Modules (for example the GEM Scanner) pick which platform and model to use.',
+        }) %>
+
+        <div id="ai-platforms-alert" class="alert d-none" role="alert"></div>
+
+        <ul class="nav nav-tabs mb-3" id="ai-platforms-tabs" role="tablist">
+            <% platformRows.forEach(function (platform, index) { %>
+                <li class="nav-item" role="presentation">
+                    <button
+                        type="button"
+                        class="nav-link <%= index === 0 ? 'active' : '' %>"
+                        id="ai-platform-tab-<%= platform.slug %>"
+                        data-bs-toggle="tab"
+                        data-bs-target="#ai-platform-pane-<%= platform.slug %>"
+                        role="tab"
+                        aria-controls="ai-platform-pane-<%= platform.slug %>"
+                        aria-selected="<%= index === 0 %>"
+                    >
+                        <%= platform.name %>
+                        <% if (platform.has_api_key && platform.enabled) { %>
+                            <span class="badge text-bg-success ms-1">Ready</span>
+                        <% } %>
+                    </button>
+                </li>
+            <% }) %>
+        </ul>
+
+        <div class="tab-content">
+            <% platformRows.forEach(function (platform, index) { %>
+                <div
+                    class="tab-pane fade <%= index === 0 ? 'show active' : '' %>"
+                    id="ai-platform-pane-<%= platform.slug %>"
+                    role="tabpanel"
+                    aria-labelledby="ai-platform-tab-<%= platform.slug %>"
+                    tabindex="0"
+                >
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body p-4">
+                            <form class="ai-platform-form" data-slug="<%= platform.slug %>" novalidate>
+                                <div id="ai-platform-alert-<%= platform.slug %>" class="alert d-none" role="alert"></div>
+
+                                <div class="form-check form-switch mb-3">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        role="switch"
+                                        id="ai-platform-enabled-<%= platform.slug %>"
+                                        <%= platform.enabled ? 'checked' : '' %>
+                                    />
+                                    <label class="form-check-label" for="ai-platform-enabled-<%= platform.slug %>">
+                                        Enabled (modules can select this platform)
+                                    </label>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="ai-platform-key-<%= platform.slug %>" class="form-label">API key</label>
+                                    <input
+                                        type="password"
+                                        class="form-control"
+                                        id="ai-platform-key-<%= platform.slug %>"
+                                        maxlength="512"
+                                        autocomplete="new-password"
+                                        placeholder="<%= platform.has_api_key ? 'Saved (ends in ' + platform.api_key_hint + ') — leave blank to keep' : 'Paste the API key' %>"
+                                    />
+                                    <% if (platform.has_api_key) { %>
+                                        <div class="form-check mt-2">
+                                            <input class="form-check-input" type="checkbox" id="ai-platform-clear-<%= platform.slug %>" />
+                                            <label class="form-check-label" for="ai-platform-clear-<%= platform.slug %>">Remove the saved key</label>
+                                        </div>
+                                    <% } %>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="ai-platform-url-<%= platform.slug %>" class="form-label">API URL</label>
+                                    <input
+                                        type="url"
+                                        class="form-control"
+                                        id="ai-platform-url-<%= platform.slug %>"
+                                        maxlength="255"
+                                        value="<%= platform.base_url %>"
+                                        placeholder="<%= platform.default_base_url %>"
+                                    />
+                                    <div class="form-text">Leave blank to use <code><%= platform.default_base_url %></code>. Must be https.</div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="ai-platform-models-<%= platform.slug %>" class="form-label">Available models</label>
+                                    <textarea
+                                        class="form-control font-monospace"
+                                        id="ai-platform-models-<%= platform.slug %>"
+                                        rows="5"
+                                    ><%= platform.models.join('\n') %></textarea>
+                                    <div class="form-text">One model id per line. These are the choices shown in modules; the first is used for “Test connection”.</div>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="submit" class="btn btn-primary">Save</button>
+                                    <button type="button" class="btn btn-outline-secondary ai-platform-test-btn">Test connection</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            <% }) %>
+        </div>
+    </div>
+</main>
+
+<script src="/public/app.js" defer></script>
+<script src="/public/utils.js" defer></script>
+<script src="/public/ai-platforms.js" defer></script>
+<%- include('common/footer') %>

@@ -1033,6 +1033,21 @@
                         .map(function (row) { return row.vendor_name || ""; })
                         .filter(Boolean);
                 %>
+                <% if (tender.ai_analysis_id) { %>
+                    <div class="mb-4 p-3 rounded border bg-light" id="gem-tender-ai-analysis">
+                        <h2 class="h6 mb-2">AI analysis</h2>
+                        <p class="mb-2">
+                            <span class="badge text-bg-primary text-capitalize"><%= String(tender.ai_status || "").replace(/_/g, " ") %></span>
+                        </p>
+                        <% if (tender.ai_description) { %>
+                            <p class="mb-2"><%= tender.ai_description %></p>
+                        <% } %>
+                        <div class="form-text">
+                            Model <%= tender.ai_model || "-" %>
+                            <% if (tender.ai_analyzed_on) { %>· <%= tender.ai_analyzed_on %><% } %>
+                        </div>
+                    </div>
+                <% } %>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <h2 class="h6 mb-2">Assigned categories</h2>

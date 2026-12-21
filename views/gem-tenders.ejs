@@ -700,6 +700,14 @@
                                     <option value="none">No phone</option>
                                 </select>
                             </div>
+                            <div class="col-6">
+                                <label for="gem-filter-ai-analysis" class="form-label">AI analysis</label>
+                                <select class="form-select form-select-sm" id="gem-filter-ai-analysis">
+                                    <option value="">Any</option>
+                                    <option value="analyzed">AI analyzed</option>
+                                    <option value="not_analyzed">Not analyzed</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="row g-2 mb-3">
@@ -952,6 +960,7 @@
                                         data-buyer="<%= buyerParts.concat(tender.buyer_name || []).join(' ') %>"
                                         data-buyer-phone="<%= String(tender.buyer_phone || '').trim() %>"
                                         data-has-phone="<%= String(tender.buyer_phone || '').trim() ? '1' : '0' %>"
+                                        data-ai-analyzed="<%= tender.ai_analysis_id ? '1' : '0' %>"
                                         data-assignee-name="<%= tender.assignee_full_name || '' %>"
                                     >
                                     <td data-col="select">

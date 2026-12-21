@@ -505,7 +505,9 @@ export async function getAllGemTenders({ from, to }) {
                 GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
                 GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
-                USERS.email AS assignee_email
+                USERS.email AS assignee_email,
+                GEM_TENDER_AI_ANALYSES.id AS ai_analysis_id,
+                GEM_TENDER_AI_ANALYSES.status AS ai_status
             FROM GEM_TENDERS
             LEFT JOIN GEM_CATEGORY_GROUPS
                 ON GEM_CATEGORY_GROUPS.id = GEM_TENDERS.category_group_id
@@ -513,6 +515,8 @@ export async function getAllGemTenders({ from, to }) {
                 ON GEM_TENDER_CATEGORIES.id = GEM_TENDERS.tender_category_id
             LEFT JOIN USERS
                 ON USERS.id = GEM_TENDERS.assignee_user_id
+            LEFT JOIN GEM_TENDER_AI_ANALYSES
+                ON GEM_TENDER_AI_ANALYSES.tender_id = GEM_TENDERS.id
             WHERE GEM_TENDERS.end_date_time IS NOT NULL
               AND GEM_TENDERS.end_date_time >= ${startDateTime}
               AND GEM_TENDERS.end_date_time <= ${endDateTime}
@@ -574,7 +578,9 @@ export async function searchGemTenders({ search }) {
                 GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
                 GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
-                USERS.email AS assignee_email
+                USERS.email AS assignee_email,
+                GEM_TENDER_AI_ANALYSES.id AS ai_analysis_id,
+                GEM_TENDER_AI_ANALYSES.status AS ai_status
             FROM GEM_TENDERS
             LEFT JOIN GEM_CATEGORY_GROUPS
                 ON GEM_CATEGORY_GROUPS.id = GEM_TENDERS.category_group_id
@@ -582,6 +588,8 @@ export async function searchGemTenders({ search }) {
                 ON GEM_TENDER_CATEGORIES.id = GEM_TENDERS.tender_category_id
             LEFT JOIN USERS
                 ON USERS.id = GEM_TENDERS.assignee_user_id
+            LEFT JOIN GEM_TENDER_AI_ANALYSES
+                ON GEM_TENDER_AI_ANALYSES.tender_id = GEM_TENDERS.id
             WHERE GEM_TENDERS.tender_id LIKE ${like}
                OR GEM_TENDERS.ministry LIKE ${like}
                OR GEM_TENDERS.department LIKE ${like}
@@ -690,7 +698,12 @@ export async function getGemTenderById({ id }) {
                 GEM_TENDER_CATEGORIES.quantity_min AS tender_category_quantity_min,
                 GEM_TENDER_CATEGORIES.quantity_max AS tender_category_quantity_max,
                 USERS.full_name AS assignee_full_name,
-                USERS.email AS assignee_email
+                USERS.email AS assignee_email,
+                GEM_TENDER_AI_ANALYSES.id AS ai_analysis_id,
+                GEM_TENDER_AI_ANALYSES.status AS ai_status,
+                GEM_TENDER_AI_ANALYSES.description AS ai_description,
+                GEM_TENDER_AI_ANALYSES.model AS ai_model,
+                GEM_TENDER_AI_ANALYSES.analyzed_on AS ai_analyzed_on
             FROM GEM_TENDERS
             LEFT JOIN GEM_CATEGORY_GROUPS
                 ON GEM_CATEGORY_GROUPS.id = GEM_TENDERS.category_group_id
@@ -698,6 +711,8 @@ export async function getGemTenderById({ id }) {
                 ON GEM_TENDER_CATEGORIES.id = GEM_TENDERS.tender_category_id
             LEFT JOIN USERS
                 ON USERS.id = GEM_TENDERS.assignee_user_id
+            LEFT JOIN GEM_TENDER_AI_ANALYSES
+                ON GEM_TENDER_AI_ANALYSES.tender_id = GEM_TENDERS.id
             WHERE GEM_TENDERS.id = ${id}
         `,
     )

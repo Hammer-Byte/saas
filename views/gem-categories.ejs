@@ -37,6 +37,33 @@
 
         <div id="gem-scanner-alert" class="alert d-none" role="alert"></div>
 
+        <% if (access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions) { %>
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-body">
+                    <form class="row g-2 align-items-end" id="gem-ai-model-form" novalidate>
+                        <div class="col-12">
+                            <span class="fw-semibold">AI tender analysis</span>
+                            <span class="text-secondary small ms-2">Platform and model used by the hourly AI analysis job. Keys are managed under AI Platforms on the dashboard.</span>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label for="gem-ai-platform" class="form-label">Platform</label>
+                            <select class="form-select" id="gem-ai-platform"></select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label for="gem-ai-model" class="form-label">Model</label>
+                            <select class="form-select" id="gem-ai-model"></select>
+                        </div>
+                        <div class="col-12 col-md-auto">
+                            <button type="submit" class="btn btn-primary" id="gem-ai-model-save-btn">Save</button>
+                        </div>
+                        <div class="col-12">
+                            <div id="gem-ai-model-alert" class="alert d-none mb-0" role="alert"></div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        <% } %>
+
         <% if (!firstTab) { %>
             <div class="alert alert-warning">
                 You can open the Scanner, but none of its tabs are enabled for your role. Ask an admin for a Scanner tab authority.
@@ -238,6 +265,7 @@
 </div>
 
 <script>
+    window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
         inScopePhrases: [],
@@ -261,6 +289,7 @@
 </script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
+<script src="/public/gem-scanner-ai-model.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>
 <% if (access.vendors) { %>
 <script src="/public/gem-vendors.js" defer></script>

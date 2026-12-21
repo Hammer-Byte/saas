@@ -15,6 +15,7 @@ export const GEM_SCANNER_FEATURES = {
     SCOPE: AUTHORITIES.USE_GEM_SCANNER_SCOPE,
     ELIGIBILITY_RULES: AUTHORITIES.USE_GEM_SCANNER_ELIGIBILITY_RULES,
     VENDORS: AUTHORITIES.USE_GEM_SCANNER_VENDORS,
+    AI_MODEL: AUTHORITIES.USE_GEM_SCANNER_AI_MODEL,
 };
 
 /** True when the user has the Scanner page authority and every listed feature authority. */
@@ -44,6 +45,7 @@ export function gemScannerPageAccess(session) {
     return {
         ...tabs,
         canStartScan: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.START_SCAN),
+        canSetAiModel: hasGemScannerAccess(user, GEM_SCANNER_FEATURES.AI_MODEL),
     };
 }
 
