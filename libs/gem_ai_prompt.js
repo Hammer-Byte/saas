@@ -1,3 +1,5 @@
+import { cleanExtractedText } from "./text_clean.js";
+
 const GEM_SCOPE_RULES = `Mark 'In Scope' Only If Strictly All Items Asked Fall To Following Else Mark 'Out Of Scope' , With Appropriate Comment Of Decision :-
 
 1) Website development
@@ -203,18 +205,20 @@ export function validateGemAiPromptTemplate(template) {
 export function splitGemTenderText(extractedText) {
     const text = String(extractedText || "").trim();
     const headers = [...text.matchAll(/^--- (.+?) ---$/gm)];
-    if (!headers.length) return { bid: text, scope: "" };
+    if (!headers.length) return { bid: cleanExtractedText(text), scope: "" };
     const sections = headers.map((match, index) => ({
         label: match[1],
-        body: text.slice(match.index + match[0].length, headers[index + 1]?.index ?? text.length).trim(),
+        body: cleanExtractedText(
+            text.slice(match.index + match[0].length, headers[index + 1]?.index ?? text.length),
+        ),
     }));
     const bid = sections
         .filter((section) => section.label === "Bid document")
         .map((section) => section.body)
         .join("\n\n");
     const scope = sections
-        .filter((section) => section.label !== "Bid document")
-        .map((section) => `--- ${section.label} ---\n${section.body}`)
+        .filter((section) => section.label !== "Bid document" && section.body)
+        .map((section) => `--- ${cleanExtractedText(section.label) || "Scope of Work / Specification Document"} ---\n${section.body}`)
         .join("\n\n");
     return { bid, scope };
 }

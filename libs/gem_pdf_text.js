@@ -3,6 +3,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { logger } from "@hammerbyte/utils";
 import { getMediaById } from "../db/media.js";
+import { cleanExtractedText } from "./text_clean.js";
 
 /** Below this length after trim, try OCR (image-heavy / empty digital text). */
 export const MIN_DIGITAL_TEXT_CHARS = 80;
@@ -123,23 +124,6 @@ export async function resolveMediaDiskPath(mediaId) {
 
 function isPdfPath(pathOrName) {
     return /\.pdf$/i.test(String(pathOrName || ""));
-}
-
-/**
- * Strips what is not English from text about to be stored: letters and marks of every non-Latin script (Hindi etc.,
- * which also arrive garbled from PDF fonts), replacement/control/private-use characters. Punctuation, digits and
- * symbols such as ₹ stay. Lines left without a letter or digit are dropped and whitespace is collapsed.
- */
-export function cleanExtractedText(text) {
-    return String(text || "")
-        .replace(/(?!\p{Script=Latin})[\p{L}\p{M}]|[\p{Cc}\p{Co}\p{Cs}\u200B-\u200F\u202A-\u202E\u2060\uFEFF\uFFFD]/gu, (char) =>
-            char === "\n" || char === "\t" ? char : "",
-        )
-        .split("\n")
-        .map((line) => line.replace(/[ \t\f\v]+/g, " ").trim())
-        .filter((line) => /[A-Za-z0-9]/.test(line))
-        .join("\n")
-        .trim();
 }
 
 /**
