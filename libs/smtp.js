@@ -38,6 +38,8 @@ function createSmtpTransport({ host, port, secure, username, password }) {
         // Port 465 is implicit TLS; every other port upgrades via STARTTLS.
         secure: port === 465 ? true : port === 587 ? false : secure,
         auth: { user: username, pass: password },
+        // Same as libs/transporter.js: internal mail servers (e.g. Mailcow) use self-signed certificates.
+        tls: { rejectUnauthorized: false },
         family: 4, // broken IPv6 routes are a common cause of connect timeouts
         connectionTimeout: 15000,
         greetingTimeout: 15000,
@@ -47,10 +49,13 @@ function createSmtpTransport({ host, port, secure, username, password }) {
 
 export function describeSmtpError(error, { host, port }) {
     const code = error?.code;
+    if (/certificate|self.signed/i.test(error?.message || "")) {
+        return `TLS certificate problem: ${error.message}. The mail server's certificate is not trusted by this app.`;
+    }
     if (code === "EDNS" || code === "ENOTFOUND") {
         return `Host "${host}" could not be found. Check the spelling.`;
     }
-    if (code === "ETIMEDOUT" || code === "ESOCKET" || error?.command === "CONN") {
+    if (code === "ETIMEDOUT" || /timed? ?out/i.test(error?.message || "")) {
         return `Could not reach ${host}:${port} (timed out). Check the host and port, and that this server allows outbound traffic on that port.`;
     }
     if (code === "ECONNREFUSED") {
