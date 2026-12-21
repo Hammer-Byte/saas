@@ -104,3 +104,41 @@ export async function getGemTendersForAiAnalysis({
             return [];
         });
 }
+
+/** Stores the analysis for a tender, replacing an earlier one (used by the manual "Run AI analysis" button). */
+export async function upsertGemTenderAiAnalysis({
+    tender_id,
+    ai_rule_id,
+    model,
+    status = null,
+    description = null,
+    raw_json = null,
+}) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_TENDER_AI_ANALYSES (
+                tender_id, ai_rule_id, model, status, description, raw_json, analyzed_on
+            ) VALUES (
+                ${tender_id},
+                ${ai_rule_id},
+                ${String(model || "").slice(0, 64)},
+                ${status ? String(status).slice(0, 128) : null},
+                ${description ? String(description) : null},
+                ${raw_json ? String(raw_json) : null},
+                ${getIstDateTime()}
+            )
+            ON DUPLICATE KEY UPDATE
+                ai_rule_id = VALUES(ai_rule_id),
+                model = VALUES(model),
+                status = VALUES(status),
+                description = VALUES(description),
+                raw_json = VALUES(raw_json),
+                analyzed_on = VALUES(analyzed_on)
+        `,
+    )
+        .then(() => true)
+        .catch((error) => {
+            logger.error(`upsertGemTenderAiAnalysis: ${error}`);
+            return false;
+        });
+}

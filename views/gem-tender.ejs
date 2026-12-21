@@ -1110,9 +1110,17 @@
                         .map(function (row) { return row.vendor_name || ""; })
                         .filter(Boolean);
                 %>
-                <% if (tender.ai_analysis_id) { %>
-                    <div class="mb-4 p-3 rounded border bg-light" id="gem-tender-ai-analysis">
-                        <h2 class="h6 mb-2">AI analysis</h2>
+                <div class="mb-4 p-3 rounded border bg-light" id="gem-tender-ai-analysis">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <h2 class="h6 mb-0">AI analysis</h2>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-tender-ai-run-btn"
+                            data-tender-id="<%= Number(tender.id) %>"
+                            <%= extractedText ? '' : 'disabled' %>>
+                            <%= tender.ai_analysis_id ? 'Re-run AI analysis' : 'Run AI analysis' %>
+                        </button>
+                    </div>
+                    <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
+                    <% if (tender.ai_analysis_id) { %>
                         <p class="mb-2">
                             <span class="badge text-bg-primary text-capitalize"><%= String(tender.ai_status || "").replace(/_/g, " ") %></span>
                         </p>
@@ -1123,8 +1131,10 @@
                             Model <%= tender.ai_model || "-" %>
                             <% if (tender.ai_analyzed_on) { %>· <%= tender.ai_analyzed_on %><% } %>
                         </div>
-                    </div>
-                <% } %>
+                    <% } else { %>
+                        <p class="text-secondary mb-0">Not analysed yet.</p>
+                    <% } %>
+                </div>
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
                         <h2 class="h6 mb-2">Assigned categories</h2>
@@ -1610,4 +1620,5 @@
 </script>
 <script src="/public/gem-tender.js" defer></script>
 <script src="/public/gem-tender-emails.js" defer></script>
+<script src="/public/gem-tender-ai-run.js" defer></script>
 <%- include('common/footer') %>

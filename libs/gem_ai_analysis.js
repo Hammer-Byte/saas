@@ -1,5 +1,8 @@
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
 
+/** The AI rule (AI Rule Engine) holding the tender analysis criteria. */
+export const GEM_AI_RULE_ID = 6;
+
 const MAX_TENDER_CHARS = 60000;
 const MAX_OUTPUT_TOKENS = 1500;
 

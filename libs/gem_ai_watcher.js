@@ -10,10 +10,9 @@ import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_te
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { AI_MODULES, resolveAiModule } from "./ai_platforms.js";
 import { getIstDateTime } from "./date.js";
-import { analyzeGemTenderWithAi } from "./gem_ai_analysis.js";
+import { GEM_AI_RULE_ID as AI_RULE_ID, analyzeGemTenderWithAi } from "./gem_ai_analysis.js";
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-const AI_RULE_ID = 6;
 
 let cycleRunning = false;
 

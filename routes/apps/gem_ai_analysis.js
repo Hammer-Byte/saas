@@ -1,4 +1,5 @@
 import { t } from "elysia";
+import { addGemTenderAiAnalysis } from "../../services/gem_tender_ai_analysis.js";
 import {
     getGemAiAnalysisSettings,
     updateGemAiAnalysisSettings,
@@ -10,6 +11,10 @@ export default function (app) {
     return app
         .get("/settings", getGemAiAnalysisSettings, {
             detail: { tags: TAGS, summary: "Hourly AI analysis batch settings" },
+        })
+        .post("/tenders/:id", addGemTenderAiAnalysis, {
+            params: t.Object({ id: t.Numeric() }),
+            detail: { tags: TAGS, summary: "Run AI analysis for one tender now" },
         })
         .put("/settings", updateGemAiAnalysisSettings, {
             body: t.Object({
