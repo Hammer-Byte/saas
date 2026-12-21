@@ -4,8 +4,23 @@
 
     const tabAlertEl = document.getElementById("gem-tender-ai-alert");
     const previewAlertEl = document.getElementById("gem-tender-ai-preview-alert");
-    const systemPromptEl = document.getElementById("gem-ai-system-prompt");
-    const userPromptEl = document.getElementById("gem-ai-user-prompt");
+    const templateEl = document.getElementById("gem-ai-prompt-template");
+    const finalEl = document.getElementById("gem-ai-final-prompt");
+    const finalMetaEl = document.getElementById("gem-ai-final-meta");
+    let bidText = "";
+    let scopeText = "";
+
+    // Same single-pass replacement as the server, so tender text containing a placeholder is left alone.
+    function renderFinalPrompt() {
+        const values = { "${bid}": bidText, "${scope_documents}": scopeText };
+        const text = templateEl.value.replace(/\$\{(?:bid|scope_documents)\}/g, (token) => values[token]);
+        finalEl.value = text;
+        const missing = ["${bid}", "${scope_documents}"].filter((token) => !templateEl.value.includes(token));
+        finalMetaEl.textContent = missing.length
+            ? `Missing ${missing.join(" and ")} in the prompt — the run will be refused.`
+            : `${text.length.toLocaleString()} characters.`;
+    }
+    templateEl.addEventListener("input", renderFinalPrompt);
     const runBtn = document.getElementById("gem-tender-ai-run-btn");
     const modalEl = document.getElementById("gem-tender-ai-preview-modal");
     const tenderId = openBtn.dataset.tenderId;
@@ -35,8 +50,10 @@
                 openBtn.textContent = openBtn.textContent.includes("Re-run") ? "Re-run AI analysis" : "Run AI analysis";
                 return;
             }
-            systemPromptEl.value = data.system_prompt || "";
-            userPromptEl.value = data.user_prompt || "";
+            bidText = data.bid_text || "";
+            scopeText = data.scope_documents_text || "";
+            templateEl.value = data.prompt_template || "";
+            renderFinalPrompt();
             window.hideAlert(previewAlertEl);
             runBtn.disabled = false;
             runBtn.textContent = "Run analysis";
@@ -60,10 +77,7 @@
             const response = await fetch(`/api/gem-ai-analysis/tenders/${tenderId}`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                    system_prompt: systemPromptEl.value,
-                    user_prompt: userPromptEl.value,
-                }),
+                body: JSON.stringify({ prompt_template: templateEl.value }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {

@@ -126,6 +126,23 @@ function isPdfPath(pathOrName) {
 }
 
 /**
+ * Strips what is not English from text about to be stored: letters and marks of every non-Latin script (Hindi etc.,
+ * which also arrive garbled from PDF fonts), replacement/control/private-use characters. Punctuation, digits and
+ * symbols such as ₹ stay. Lines left without a letter or digit are dropped and whitespace is collapsed.
+ */
+export function cleanExtractedText(text) {
+    return String(text || "")
+        .replace(/(?!\p{Script=Latin})[\p{L}\p{M}]|[\p{Cc}\p{Co}\p{Cs}\u200B-\u200F\u202A-\u202E\u2060\uFEFF\uFFFD]/gu, (char) =>
+            char === "\n" || char === "\t" ? char : "",
+        )
+        .split("\n")
+        .map((line) => line.replace(/[ \t\f\v]+/g, " ").trim())
+        .filter((line) => /[A-Za-z0-9]/.test(line))
+        .join("\n")
+        .trim();
+}
+
+/**
  * Build labeled bid + SOW/spec text for storage and phrase matching.
  * @param {{ bidFilePath?: string|null, specificationLinks?: Array<{label?: string, media_id?: number, url?: string}> }} args
  */
@@ -137,7 +154,7 @@ export async function buildCombinedExtractedText({
 
     if (bidFilePath) {
         try {
-            const bidText = await extractPdfText(bidFilePath);
+            const bidText = cleanExtractedText(await extractPdfText(bidFilePath));
             if (String(bidText || "").trim()) {
                 sections.push({ label: "Bid document", text: bidText });
             }
@@ -161,7 +178,7 @@ export async function buildCombinedExtractedText({
         const label =
             String(item?.label || "").trim() || "Scope of Work / Specification Document";
         try {
-            const text = await extractPdfText(diskPath);
+            const text = cleanExtractedText(await extractPdfText(diskPath));
             if (String(text || "").trim()) {
                 sections.push({ label, text });
             }

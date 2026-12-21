@@ -11,6 +11,8 @@
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
     const endsFromInput = document.getElementById("gem-ai-ends-from");
     const endsWithinInput = document.getElementById("gem-ai-ends-within");
+    const promptInput = document.getElementById("gem-ai-prompt-template");
+    const promptResetButton = document.getElementById("gem-ai-prompt-reset-btn");
     const saveButton = document.getElementById("gem-ai-settings-save-btn");
     const alertEl = document.getElementById("gem-ai-settings-alert");
     const platforms = options.platforms || [];
@@ -28,6 +30,10 @@
     batchSizeInput.value = settings.batch_size;
     endsFromInput.value = settings.ends_from_days;
     endsWithinInput.value = settings.ends_within_days;
+    promptInput.value = settings.prompt_template;
+    promptResetButton.addEventListener("click", () => {
+        promptInput.value = settings.default_prompt_template;
+    });
 
     if (platforms.length) {
         platformSelect.replaceChildren(
@@ -75,6 +81,7 @@
                 batch_size: Number(batchSizeInput.value),
                 ends_from_days: Number(endsFromInput.value),
                 ends_within_days: Number(endsWithinInput.value),
+                prompt_template: promptInput.value,
             });
             if (platforms.length) {
                 await put("/api/ai-platforms/modules/gem_tender_analysis", {

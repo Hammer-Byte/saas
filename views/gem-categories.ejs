@@ -179,8 +179,9 @@
                         <div class="card-body p-4">
                             <h2 class="h5 mb-1">AI tender analysis</h2>
                             <p class="text-secondary small mb-3">
-                                Every hour the job picks a random batch of tenders that match the criteria below, asks the chosen model to assess them,
-                                and records each batch in the History tab. Only tenders that match these criteria are analysed, and the manual “Run AI analysis” button on a tender is enabled only for tenders that match them too. Keys are managed under Configuration → AI → Platforms.
+                                Every hour the job picks a random batch of unassigned tenders that have not been analysed yet, asks the chosen model to assess them
+                                with the prompt below, and records each batch in the History tab. The manual “Run AI analysis” button on a tender works for tenders that are assigned and not locked.
+                                Keys are managed under Configuration → AI → Platforms.
                             </p>
                             <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
                             <div class="row g-3">
@@ -224,6 +225,19 @@
                                     <div class="form-text">
                                         The hourly job only picks tenders with no assignee that have never been AI-analyzed (never missed, unattended or hidden, and with extracted text).
                                         “Bid ends in 0 to 15” means closing between now and 15 days from now.
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="gem-ai-prompt-template" class="form-label mb-0">Prompt</label>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-ai-prompt-reset-btn">Reset to default</button>
+                                    </div>
+                                    <textarea class="form-control font-monospace small" id="gem-ai-prompt-template" rows="18" spellcheck="false" required></textarea>
+                                    <div class="form-text">
+                                        Sent to the model as one message by the hourly job and by manual runs. Keep both placeholders:
+                                        <code>${bid}</code> is replaced with the bid document text and <code>${scope_documents}</code> with the
+                                        Scope of Work / specification documents' text. The reply must stay JSON with
+                                        <code>status</code>, <code>description</code> and <code>action</code>. On a tender, a manual run lets you edit this prompt for that run only.
                                     </div>
                                 </div>
                                 <div class="col-12">

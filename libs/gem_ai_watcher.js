@@ -65,6 +65,7 @@ async function runAiAnalysisCycle() {
             try {
                 const analysis = await analyzeGemTenderWithAi({
                     extractedText: tender.extracted_text,
+                    promptTemplate: settings.prompt_template,
                 });
                 await createGemTenderAiAnalysis({
                     tender_id: tender.id,
@@ -82,8 +83,8 @@ async function runAiAnalysisCycle() {
                     status: analysis.status,
                     description: analysis.description,
                     action: analysis.action,
-                    system_prompt: analysis.systemPrompt,
-                    user_prompt: analysis.userPrompt,
+                    system_prompt: null,
+                    user_prompt: analysis.prompt,
                     raw_response: analysis.rawResponse,
                     input_tokens: analysis.input_tokens,
                     output_tokens: analysis.output_tokens,

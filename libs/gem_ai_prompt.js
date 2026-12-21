@@ -1,4 +1,4 @@
-export const GEM_SCOPE_RULES = `Mark 'In Scope' Only If Strictly All Items Asked Fall To Following Else Mark 'Out Of Scope' , With Appropriate Comment Of Decision :-
+const GEM_SCOPE_RULES = `Mark 'In Scope' Only If Strictly All Items Asked Fall To Following Else Mark 'Out Of Scope' , With Appropriate Comment Of Decision :-
 
 1) Website development
 2) Web application development
@@ -113,7 +113,7 @@ export const GEM_SCOPE_RULES = `Mark 'In Scope' Only If Strictly All Items Asked
 111) LinkedIn page management
 112) Search engine optimization`;
 
-export const GEM_QUANTITY_SCOPE_RULES = `Mark 'Out Of Scope' If Tender's Category Category & Asked Quantity Does Not Match
+const GEM_QUANTITY_SCOPE_RULES = `Mark 'Out Of Scope' If Tender's Category Category & Asked Quantity Does Not Match
 
 63) Laptops / Notebooks -> Max 150 units
 64) Desktop computers -> Max 250 units
@@ -135,7 +135,7 @@ export const GEM_QUANTITY_SCOPE_RULES = `Mark 'Out Of Scope' If Tender's Categor
 81) Solid State Drives (SSD - SATA & NVMe) -> Max 500 units
 82) External drives and related storage components -> Max 500 units`;
 
-export const GEM_ELIGIBILITY_RULES = `Definitions
+const GEM_ELIGIBILITY_RULES = `Definitions
 - Service Bid: Any tender strictly for services, implementations, support, staffing, hosting, security audits, or marketing (HammerByte acts as OEM and Supplier).
 - Product Bid: Any tender for physical IT hardware, components, accessories, or off-the-shelf software/licenses (HammerByte acts as Supplier; third-party OEM allowed). If a tender contains both products and services, classify and screen it as a Product Bid.
 
@@ -157,8 +157,8 @@ Service Bid (HammerByte is OEM and Supplier) – NOT ELIGIBLE
 Product Bid (HammerByte is Supplier; third-party OEM allowed) – NOT ELIGIBLE
 1) Tender restricted exclusively to manufacturers or OEMs.`;
 
-export const GEM_OUTPUT_INSTRUCTION = `---
-The bid document and the Scope of Work / specification document of the tender are provided by the user. Evaluate them against the three rule sets above (Scope, Quantity Scope, Eligibility).
+const GEM_OUTPUT_INSTRUCTION = `---
+Evaluate the bid document and the Scope of Work / specification documents above against the three rule sets (Scope, Quantity Scope, Eligibility).
 Decide in this order and stop at the first match:
 1. If the Scope rules or the Quantity Scope rules mark the tender 'Out Of Scope' -> action "out_of_scope".
 2. Else if any NOT ELIGIBLE condition of the Eligibility rules applies -> action "ineligible".
@@ -167,3 +167,65 @@ Decide in this order and stop at the first match:
 Respond ONLY with valid JSON (no markdown, no code fences):
 {"status":"<short assessment>","description":"<brief reason naming the rule that decided it>","action":"<decision>"}
 "action" must be exactly one of: in_scope, out_of_scope, ineligible, requires_review.`;
+
+export const GEM_AI_PLACEHOLDER_BID = "${bid}";
+export const GEM_AI_PLACEHOLDER_SCOPE = "${scope_documents}";
+
+const NOT_AVAILABLE = "(not available)";
+
+export const GEM_AI_DEFAULT_PROMPT_TEMPLATE = [
+    GEM_SCOPE_RULES,
+    GEM_QUANTITY_SCOPE_RULES,
+    GEM_ELIGIBILITY_RULES,
+    `---\nBid document:\n${GEM_AI_PLACEHOLDER_BID}\n\nScope of Work / specification documents:\n${GEM_AI_PLACEHOLDER_SCOPE}`,
+    GEM_OUTPUT_INSTRUCTION,
+].join("\n\n");
+
+/** The saved template, or the built-in default while none has been saved. */
+export function effectiveGemAiPromptTemplate(saved) {
+    return String(saved || "").trim() ? String(saved) : GEM_AI_DEFAULT_PROMPT_TEMPLATE;
+}
+
+/** Returns an error message, or null when the template carries both document placeholders. */
+export function validateGemAiPromptTemplate(template) {
+    const text = String(template || "");
+    if (!text.trim()) return "The prompt is empty";
+    for (const placeholder of [GEM_AI_PLACEHOLDER_BID, GEM_AI_PLACEHOLDER_SCOPE]) {
+        if (!text.includes(placeholder)) return `The prompt must contain ${placeholder}`;
+    }
+    return null;
+}
+
+/**
+ * Splits a tender's stored text ("--- Bid document ---" followed by one "--- <label> ---" section per
+ * scope-of-work / specification document) into the bid text and the scope documents' text.
+ */
+export function splitGemTenderText(extractedText) {
+    const text = String(extractedText || "").trim();
+    const headers = [...text.matchAll(/^--- (.+?) ---$/gm)];
+    if (!headers.length) return { bid: text, scope: "" };
+    const sections = headers.map((match, index) => ({
+        label: match[1],
+        body: text.slice(match.index + match[0].length, headers[index + 1]?.index ?? text.length).trim(),
+    }));
+    const bid = sections
+        .filter((section) => section.label === "Bid document")
+        .map((section) => section.body)
+        .join("\n\n");
+    const scope = sections
+        .filter((section) => section.label !== "Bid document")
+        .map((section) => `--- ${section.label} ---\n${section.body}`)
+        .join("\n\n");
+    return { bid, scope };
+}
+
+/** Fills the placeholders in one pass, so tender text that happens to contain a placeholder is left alone. */
+export function resolveGemAiPrompt({ template, extractedText }) {
+    const { bid, scope } = splitGemTenderText(extractedText);
+    const values = {
+        "${bid}": bid || NOT_AVAILABLE,
+        "${scope_documents}": scope || NOT_AVAILABLE,
+    };
+    const prompt = String(template || "").replace(/\$\{(?:bid|scope_documents)\}/g, (token) => values[token]);
+    return { prompt, bid: values["${bid}"], scope: values["${scope_documents}"] };
+}

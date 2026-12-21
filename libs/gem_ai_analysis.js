@@ -1,15 +1,9 @@
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
-import {
-    GEM_ELIGIBILITY_RULES,
-    GEM_OUTPUT_INSTRUCTION,
-    GEM_QUANTITY_SCOPE_RULES,
-    GEM_SCOPE_RULES,
-} from "./gem_ai_prompt.js";
+import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTemplate } from "./gem_ai_prompt.js";
 
 /** Only referenced by the AI_RULE_ID foreign key on the analysis tables; the prompt no longer reads the rule. */
 export const GEM_AI_RULE_ID = 6;
 
-const MAX_TENDER_CHARS = 60000;
 const MAX_OUTPUT_TOKENS = 1500;
 
 export const GEM_AI_ACTIONS = [
@@ -34,45 +28,22 @@ function parseJsonObject(text) {
     }
 }
 
-const SYSTEM_PROMPT = [
-    GEM_SCOPE_RULES,
-    GEM_QUANTITY_SCOPE_RULES,
-    GEM_ELIGIBILITY_RULES,
-    GEM_OUTPUT_INSTRUCTION,
-].join("\n\n");
-
 /**
- * Returns `{ systemPrompt, userPrompt }` for preview without calling the AI.
- * System: scope + quantity scope + eligibility + response format. User: bid text + SOW text
- * (`extractedText` already holds both, each under its own labeled section).
- */
-export function buildGemTenderAnalysisPrompts({ extractedText }) {
-    return {
-        systemPrompt: SYSTEM_PROMPT,
-        userPrompt: String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS),
-    };
-}
-
-/**
- * Returns `{ status, description, action, raw_json, model, platform_slug,
- *            systemPrompt, userPrompt, rawResponse, input_tokens, output_tokens }`.
+ * Sends the whole prompt (the template with ${bid} and ${scope_documents} filled in) as one message. Returns
+ * `{ status, description, action, raw_json, model, platform_slug, prompt, rawResponse, input_tokens, output_tokens }`.
  * Throws with a readable message on any failure.
  */
-export async function analyzeGemTenderWithAi({
-    extractedText,
-    systemPromptOverride = null,
-    userPromptOverride = null,
-}) {
-    const built = buildGemTenderAnalysisPrompts({ extractedText });
-    if (!built.userPrompt && !userPromptOverride) throw new Error("The tender has no extracted text");
-
-    const systemPrompt = systemPromptOverride ? String(systemPromptOverride).trim() : built.systemPrompt;
-    const userPrompt = userPromptOverride ? String(userPromptOverride).trim() : built.userPrompt;
+export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) {
+    const template = effectiveGemAiPromptTemplate(promptTemplate);
+    const templateError = validateGemAiPromptTemplate(template);
+    if (templateError) throw new Error(templateError);
+    if (!String(extractedText || "").trim()) throw new Error("The tender has no extracted text");
+    const { prompt } = resolveGemAiPrompt({ template, extractedText });
 
     const result = await runAiModulePrompt({
         module: AI_MODULES.GEM_TENDER_ANALYSIS,
-        system: systemPrompt,
-        user: userPrompt,
+        system: "",
+        user: prompt,
         maxTokens: MAX_OUTPUT_TOKENS,
         json: true,
     });
@@ -89,11 +60,10 @@ export async function analyzeGemTenderWithAi({
         action: GEM_AI_ACTIONS.includes(String(parsed?.action || "").trim().toLowerCase())
             ? String(parsed.action).trim().toLowerCase()
             : null,
-        raw_json: JSON.stringify({ ...parsed, _prompt: systemPrompt }),
+        raw_json: JSON.stringify(parsed),
         model: `${result.platform_slug}/${result.model}`,
         platform_slug: result.platform_slug,
-        systemPrompt,
-        userPrompt,
+        prompt,
         rawResponse,
         input_tokens: result.input_tokens,
         output_tokens: result.output_tokens,

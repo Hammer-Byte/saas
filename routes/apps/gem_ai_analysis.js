@@ -14,13 +14,12 @@ export default function (app) {
         })
         .get("/tenders/:id/preview", getGemTenderAiAnalysisPreview, {
             params: t.Object({ id: t.Numeric() }),
-            detail: { tags: TAGS, summary: "Get prompts that would be sent for AI analysis (no AI call)" },
+            detail: { tags: TAGS, summary: "Get the prompt template and the tender texts that fill it (no AI call)" },
         })
         .post("/tenders/:id", addGemTenderAiAnalysis, {
             params: t.Object({ id: t.Numeric() }),
             body: t.Optional(t.Object({
-                system_prompt: t.Optional(t.String()),
-                user_prompt: t.Optional(t.String()),
+                prompt_template: t.Optional(t.String({ maxLength: 100000 })),
             })),
             detail: { tags: TAGS, summary: "Run AI analysis for one tender now" },
         })
@@ -31,6 +30,7 @@ export default function (app) {
                 batch_size: t.Integer({ minimum: 1, maximum: 100 }),
                 ends_from_days: t.Integer({ minimum: 0, maximum: 365 }),
                 ends_within_days: t.Integer({ minimum: 1, maximum: 365 }),
+                prompt_template: t.String({ minLength: 1, maxLength: 100000 }),
             }),
             detail: { tags: TAGS, summary: "Update hourly AI analysis batch settings" },
         });

@@ -1276,7 +1276,7 @@
                                 <% } %>
                                 <% if (run.user_prompt) { %>
                                     <details class="mb-1">
-                                        <summary class="form-text" style="cursor:pointer;user-select:none;">Tender text sent to AI</summary>
+                                        <summary class="form-text" style="cursor:pointer;user-select:none;"><%= run.system_prompt ? 'Tender text sent to AI' : 'Prompt sent to AI' %></summary>
                                         <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.user_prompt %></pre>
                                     </details>
                                 <% } %>
@@ -1296,21 +1296,34 @@
 </main>
 
 <div class="modal fade" id="gem-tender-ai-preview-modal" tabindex="-1" aria-labelledby="gem-tender-ai-preview-modal-label" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title h5" id="gem-tender-ai-preview-modal-label">Preview &amp; edit AI analysis input</h2>
+                <h2 class="modal-title h5" id="gem-tender-ai-preview-modal-label">Preview &amp; edit AI analysis prompt</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div id="gem-tender-ai-preview-alert" class="alert d-none mb-3" role="alert"></div>
-                <div class="mb-3">
-                    <label for="gem-ai-system-prompt" class="form-label fw-semibold">System prompt (rule + instructions)</label>
-                    <textarea class="form-control font-monospace small" id="gem-ai-system-prompt" rows="12"></textarea>
-                </div>
-                <div>
-                    <label for="gem-ai-user-prompt" class="form-label fw-semibold">Tender text (user message)</label>
-                    <textarea class="form-control font-monospace small" id="gem-ai-user-prompt" rows="10"></textarea>
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="gem-ai-template-tab" data-bs-toggle="tab" data-bs-target="#gem-ai-template-pane" type="button" role="tab" aria-controls="gem-ai-template-pane" aria-selected="true">Prompt (editable)</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="gem-ai-final-tab" data-bs-toggle="tab" data-bs-target="#gem-ai-final-pane" type="button" role="tab" aria-controls="gem-ai-final-pane" aria-selected="false">Final text sent to AI</button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="gem-ai-template-pane" role="tabpanel" aria-labelledby="gem-ai-template-tab" tabindex="0">
+                        <textarea class="form-control font-monospace small" id="gem-ai-prompt-template" rows="22" spellcheck="false"></textarea>
+                        <div class="form-text">
+                            Placeholders stay as they are here: <code>${bid}</code> becomes the bid document text and <code>${scope_documents}</code>
+                            the Scope of Work / specification documents' text. Edits apply to this run only; the saved prompt is set under Scanner → AI analysis.
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="gem-ai-final-pane" role="tabpanel" aria-labelledby="gem-ai-final-tab" tabindex="0">
+                        <textarea class="form-control font-monospace small" id="gem-ai-final-prompt" rows="22" readonly></textarea>
+                        <div class="form-text" id="gem-ai-final-meta"></div>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">

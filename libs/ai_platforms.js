@@ -55,7 +55,7 @@ async function callAnthropic({ base, apiKey, model, system, user, maxTokens }) {
     const payload = await postJson(
         `${base}/v1/messages`,
         { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] },
+        { model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: "user", content: user }] },
     );
     const text = (payload?.content || [])
         .filter((block) => block?.type === "text")
@@ -76,7 +76,7 @@ async function callOpenAiCompatible({ base, apiKey, model, system, user, maxToke
             model,
             [tokenParam]: maxTokens,
             messages: [
-                { role: "system", content: system },
+                ...(system ? [{ role: "system", content: system }] : []),
                 { role: "user", content: user },
             ],
             ...(json ? { response_format: { type: "json_object" } } : {}),
@@ -94,7 +94,7 @@ async function callGemini({ base, apiKey, model, system, user, maxTokens, json }
         `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         { "x-goog-api-key": apiKey },
         {
-            systemInstruction: { parts: [{ text: system }] },
+            ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
             contents: [{ role: "user", parts: [{ text: user }] }],
             generationConfig: {
                 maxOutputTokens: maxTokens,

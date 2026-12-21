@@ -6,18 +6,19 @@ import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
 import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
+import { GEM_AI_RULE_ID, analyzeGemTenderWithAi, checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
 import {
-    GEM_AI_RULE_ID,
-    analyzeGemTenderWithAi,
-    buildGemTenderAnalysisPrompts,
-    checkGemTenderAiCriteria,
-} from "../libs/gem_ai_analysis.js";
+    effectiveGemAiPromptTemplate,
+    resolveGemAiPrompt,
+    validateGemAiPromptTemplate,
+} from "../libs/gem_ai_prompt.js";
+import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { getCurrentUser } from "./authentication.js";
 import { applyGemTenderAiAction, canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
 
 const runningTenderIds = new Set();
 
-/** Returns the system prompt and user prompt that would be sent for a tender's AI analysis. */
+/** Returns the saved prompt template and the tender texts that fill its placeholders (no AI call). */
 export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });
     if (!currentUser?.id) {
@@ -45,10 +46,13 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
         return { error: `AI analysis can't be run: ${previewCriteria.reason}` };
     }
 
-    const { systemPrompt, userPrompt } = buildGemTenderAnalysisPrompts({
+    const settings = await getGemAiAnalysisSetting();
+    const promptTemplate = effectiveGemAiPromptTemplate(settings.prompt_template);
+    const { bid, scope } = resolveGemAiPrompt({
+        template: promptTemplate,
         extractedText: existingTender.extracted_text,
     });
-    return { system_prompt: systemPrompt, user_prompt: userPrompt };
+    return { prompt_template: promptTemplate, bid_text: bid, scope_documents_text: scope };
 }
 
 /** Runs the AI analysis for one tender right now, replacing any earlier result. */
@@ -77,6 +81,12 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     if (!criteria.matches) {
         set.status = 400;
         return { error: `AI analysis can't be run: ${criteria.reason}` };
+    }
+
+    const promptError = body?.prompt_template ? validateGemAiPromptTemplate(body.prompt_template) : null;
+    if (promptError) {
+        set.status = 400;
+        return { error: promptError };
     }
 
     const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
@@ -119,8 +129,8 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         try {
             analysis = await analyzeGemTenderWithAi({
                 extractedText: existingTender.extracted_text,
-                systemPromptOverride: body?.system_prompt || null,
-                userPromptOverride: body?.user_prompt || null,
+                promptTemplate:
+                    body?.prompt_template || (await getGemAiAnalysisSetting()).prompt_template,
             });
         } catch (error) {
             const message = String(error?.message || error);
@@ -155,8 +165,8 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
             status: analysis.status,
             description: analysis.description,
             action: analysis.action,
-            system_prompt: analysis.systemPrompt,
-            user_prompt: analysis.userPrompt,
+            system_prompt: null,
+            user_prompt: analysis.prompt,
             raw_response: analysis.rawResponse,
             input_tokens: analysis.input_tokens,
             output_tokens: analysis.output_tokens,

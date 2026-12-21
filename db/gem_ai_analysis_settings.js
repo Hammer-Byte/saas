@@ -16,10 +16,13 @@ export async function getGemAiAnalysisSetting() {
         (sql) => sql`
             SELECT
                 GEM_AI_ANALYSIS_SETTINGS.*,
-                COALESCE(GEM_AI_ANALYSIS_ACTION_SETTINGS.apply_action, 0) AS apply_action
+                COALESCE(GEM_AI_ANALYSIS_ACTION_SETTINGS.apply_action, 0) AS apply_action,
+                GEM_AI_ANALYSIS_PROMPTS.prompt_template AS prompt_template
             FROM GEM_AI_ANALYSIS_SETTINGS
             LEFT JOIN GEM_AI_ANALYSIS_ACTION_SETTINGS
                 ON GEM_AI_ANALYSIS_ACTION_SETTINGS.id = GEM_AI_ANALYSIS_SETTINGS.id
+            LEFT JOIN GEM_AI_ANALYSIS_PROMPTS
+                ON GEM_AI_ANALYSIS_PROMPTS.id = GEM_AI_ANALYSIS_SETTINGS.id
             WHERE GEM_AI_ANALYSIS_SETTINGS.id = ${GEM_AI_ANALYSIS_SETTINGS_ID}
         `,
     )
@@ -37,6 +40,7 @@ export async function updateGemAiAnalysisSettingById({
     batch_size,
     ends_from_days,
     ends_within_days,
+    prompt_template,
     updated_by = null,
 }) {
     await executeSQLQuery(
@@ -61,5 +65,20 @@ export async function updateGemAiAnalysisSettingById({
         `,
     ).catch((error) => {
         logger.error(`updateGemAiAnalysisSettingById action: ${error}`);
+    });
+    await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_AI_ANALYSIS_PROMPTS (id, prompt_template, updated_by)
+            VALUES (
+                ${id},
+                ${prompt_template},
+                ${updated_by != null && Number(updated_by) >= 1 ? Number(updated_by) : null}
+            )
+            ON DUPLICATE KEY UPDATE
+                prompt_template = VALUES(prompt_template),
+                updated_by = VALUES(updated_by)
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemAiAnalysisSettingById prompt: ${error}`);
     });
 }
