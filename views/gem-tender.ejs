@@ -1125,6 +1125,13 @@
                     <% } %>
                     <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
                     <% if (tender.ai_analysis_id) { %>
+                        <%
+                            let aiPromptText = "";
+                            try {
+                                const aiRaw = JSON.parse(tender.ai_raw_json || "{}");
+                                aiPromptText = String(aiRaw._prompt || "").trim();
+                            } catch {}
+                        %>
                         <p class="mb-2">
                             <span class="badge text-bg-primary text-capitalize"><%= String(tender.ai_status || "").replace(/_/g, " ") %></span>
                         </p>
@@ -1135,6 +1142,12 @@
                             Model <%= tender.ai_model || "-" %>
                             <% if (tender.ai_analyzed_on) { %>· <%= tender.ai_analyzed_on %><% } %>
                         </div>
+                        <% if (aiPromptText) { %>
+                            <details class="mt-2">
+                                <summary class="form-text" style="cursor:pointer;user-select:none;">View prompt sent to AI</summary>
+                                <pre class="mt-2 p-2 rounded border bg-white small" style="white-space:pre-wrap;word-break:break-word;max-height:320px;overflow-y:auto;"><%= aiPromptText %></pre>
+                            </details>
+                        <% } %>
                     <% } else { %>
                         <p class="text-secondary mb-0">Not analysed yet.</p>
                     <% } %>

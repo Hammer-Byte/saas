@@ -44,9 +44,10 @@ export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
     if (!rule) throw new Error("The AI rule body is empty");
     if (!tenderText) throw new Error("The tender has no extracted text");
 
+    const systemPrompt = `${rule}\n\n${OUTPUT_INSTRUCTION}`;
     const result = await runAiModulePrompt({
         module: AI_MODULES.GEM_TENDER_ANALYSIS,
-        system: `${rule}\n\n${OUTPUT_INSTRUCTION}`,
+        system: systemPrompt,
         user: tenderText,
         maxTokens: MAX_OUTPUT_TOKENS,
         json: true,
@@ -63,7 +64,7 @@ export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
         action: GEM_AI_ACTIONS.includes(String(parsed?.action || "").trim().toLowerCase())
             ? String(parsed.action).trim().toLowerCase()
             : null,
-        raw_json: JSON.stringify(parsed),
+        raw_json: JSON.stringify({ ...parsed, _prompt: systemPrompt }),
         model: `${result.platform_slug}/${result.model}`,
     };
 }

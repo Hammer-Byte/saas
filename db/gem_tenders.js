@@ -703,7 +703,8 @@ export async function getGemTenderById({ id }) {
                 GEM_TENDER_AI_ANALYSES.status AS ai_status,
                 GEM_TENDER_AI_ANALYSES.description AS ai_description,
                 GEM_TENDER_AI_ANALYSES.model AS ai_model,
-                GEM_TENDER_AI_ANALYSES.analyzed_on AS ai_analyzed_on
+                GEM_TENDER_AI_ANALYSES.analyzed_on AS ai_analyzed_on,
+                GEM_TENDER_AI_ANALYSES.raw_json AS ai_raw_json
             FROM GEM_TENDERS
             LEFT JOIN GEM_CATEGORY_GROUPS
                 ON GEM_CATEGORY_GROUPS.id = GEM_TENDERS.category_group_id
