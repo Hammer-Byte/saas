@@ -101,6 +101,20 @@
                             Notifications
                         </button>
                     </li>
+                    <li class="nav-item" role="presentation">
+                        <button
+                            class="nav-link"
+                            id="user-smtp-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#user-smtp-pane"
+                            type="button"
+                            role="tab"
+                            aria-controls="user-smtp-pane"
+                            aria-selected="false"
+                        >
+                            SMTP
+                        </button>
+                    </li>
                 </ul>
             </div>
             <div class="card-body p-4">
@@ -117,6 +131,40 @@
                             aria-labelledby="user-basic-tab"
                             tabindex="0"
                         >
+                            <div class="d-flex align-items-center gap-3 mb-4" id="user-profile-picture"
+                                data-has-picture="<%= profilePicture ? '1' : '0' %>">
+                                <% if (profilePicture) { %>
+                                    <img
+                                        id="user-profile-picture-img"
+                                        class="rounded-circle border object-fit-cover"
+                                        width="80"
+                                        height="80"
+                                        alt="Profile picture of <%= user.full_name %>"
+                                        src="/api/media/<%= profilePicture.media_id %>"
+                                    />
+                                <% } else { %>
+                                    <div
+                                        id="user-profile-picture-img"
+                                        class="rounded-circle bg-body-secondary text-secondary d-flex align-items-center justify-content-center fw-semibold fs-3"
+                                        style="width: 80px; height: 80px;"
+                                        aria-label="No profile picture"
+                                    ><%= (user.full_name || '?').trim().charAt(0).toUpperCase() %></div>
+                                <% } %>
+                                <% if (canManageOwnData) { %>
+                                    <div>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="user-profile-picture-change-btn">
+                                                <%= profilePicture ? 'Change picture' : 'Upload picture' %>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger btn-sm <%= profilePicture ? '' : 'd-none' %>" id="user-profile-picture-remove-btn">
+                                                Remove
+                                            </button>
+                                        </div>
+                                        <input type="file" class="d-none" id="user-profile-picture-input" accept="image/jpeg,image/png,image/webp,image/gif" />
+                                        <div class="form-text">JPG, PNG, WEBP or GIF.</div>
+                                    </div>
+                                <% } %>
+                            </div>
                             <div class="row g-3">
                                 <div class="col-md-6">
                                     <label for="user-full-name" class="form-label">Full name</label>
@@ -476,6 +524,45 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div
+                            class="tab-pane fade"
+                            id="user-smtp-pane"
+                            role="tabpanel"
+                            aria-labelledby="user-smtp-tab"
+                            tabindex="0"
+                            data-can-manage="<%= canManageOwnData ? '1' : '0' %>"
+                        >
+                            <div class="d-flex justify-content-between align-items-start gap-3 mb-3 flex-wrap">
+                                <p class="text-secondary small mb-0">
+                                    Email accounts this user can send from. Passwords are stored encrypted and never shown again.
+                                </p>
+                                <% if (canManageOwnData) { %>
+                                    <button type="button" class="btn btn-primary btn-sm" id="user-smtp-add-btn">Add SMTP account</button>
+                                <% } %>
+                            </div>
+                            <div id="user-smtp-alert" class="alert d-none" role="alert"></div>
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th scope="col">Label</th>
+                                                    <th scope="col">Host</th>
+                                                    <th scope="col">Username</th>
+                                                    <th scope="col">From</th>
+                                                    <th scope="col">Status</th>
+                                                    <th scope="col" class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="user-smtp-tbody"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="hb-empty d-none" id="user-smtp-empty">No SMTP accounts yet.</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="d-flex gap-2 mt-4 flex-wrap" id="user-detail-actions">
@@ -494,7 +581,65 @@
     </div>
 </main>
 
+<script id="user-smtp-initial" type="application/json"><%- JSON.stringify(smtpAccounts || []).replace(/</g, '\\u003c') %></script>
+
+<%- include('common/form-modal', {
+    id: 'user-smtp-modal',
+    formId: 'user-smtp-form',
+    modalTitle: 'Add SMTP account',
+    dialogClass: 'modal-dialog modal-lg modal-dialog-scrollable',
+    body: `
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="user-smtp-label" class="form-label">Label <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="user-smtp-label" maxlength="64" placeholder="e.g. Work Gmail" required />
+            </div>
+            <div class="col-md-6">
+                <label for="user-smtp-from-name" class="form-label">From name</label>
+                <input type="text" class="form-control" id="user-smtp-from-name" maxlength="128" />
+            </div>
+            <div class="col-md-8">
+                <label for="user-smtp-host" class="form-label">Host <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="user-smtp-host" maxlength="255" placeholder="smtp.example.com" required />
+            </div>
+            <div class="col-md-4">
+                <label for="user-smtp-port" class="form-label">Port <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="user-smtp-port" min="1" max="65535" value="587" required />
+            </div>
+            <div class="col-12">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="user-smtp-secure" />
+                    <label class="form-check-label" for="user-smtp-secure">Use SSL/TLS from the start (usually port 465). Leave off for STARTTLS on 587.</label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label for="user-smtp-username" class="form-label">Username / email <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="user-smtp-username" maxlength="255" autocomplete="off" required />
+            </div>
+            <div class="col-md-6">
+                <label for="user-smtp-password" class="form-label">Password <span class="text-danger" id="user-smtp-password-required">*</span></label>
+                <input type="password" class="form-control" id="user-smtp-password" maxlength="512" autocomplete="new-password" />
+                <div class="form-text d-none" id="user-smtp-password-help">Leave blank to keep the current password.</div>
+            </div>
+            <div class="col-12">
+                <label for="user-smtp-from-email" class="form-label">From email <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" id="user-smtp-from-email" maxlength="255" required />
+            </div>
+            <div class="col-12">
+                <hr class="my-1" />
+                <label for="user-smtp-test-to" class="form-label">Send a test email to (optional)</label>
+                <div class="input-group">
+                    <input type="email" class="form-control" id="user-smtp-test-to" maxlength="255" placeholder="Leave blank to only check the login" />
+                    <button type="button" class="btn btn-outline-secondary" id="user-smtp-modal-test-btn">Test connection</button>
+                </div>
+            </div>
+        </div>
+    `,
+}) %>
+
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
 <script src="/public/user.js" defer></script>
+<script src="/public/user-smtp.js" defer></script>
+<script src="/public/user-profile-picture.js" defer></script>
 <%- include('common/footer') %>

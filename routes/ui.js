@@ -56,6 +56,8 @@ import {
     getUserByEmail,
     getUserById,
 } from "../db/users.js";
+import { getUserProfilePictureByUserId } from "../db/user_profile_pictures.js";
+import { getAllUserSmtpAccountsByUserId } from "../db/user_smtp_accounts.js";
 import { getUserRolesByUserId } from "../db/user_roles.js";
 import { getUserProjectHourlyRatesByUserId } from "../db/user_project_hourly_rates.js";
 import {
@@ -1579,6 +1581,9 @@ export const uiRoutes = new Elysia()
                     }),
                     allRoles: await getAllRoles(),
                     userRoles: await getUserRolesByUserId({ user_id: user.id }),
+                    profilePicture: await getUserProfilePictureByUserId({ user_id: user.id }),
+                    smtpAccounts: await getAllUserSmtpAccountsByUserId({ user_id: user.id }),
+                    canManageOwnData: session?.id === user.id || !!session?.super_admin,
                     USER_LOGIN_METHODS,
                     USER_LOGIN_METHOD_LABELS,
                     USER_LOGIN_EMAILS,

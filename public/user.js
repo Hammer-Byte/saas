@@ -695,7 +695,9 @@
 
     function syncActionsForTab(paneId) {
         const hideUserEdit =
-            paneId === "user-contracts-pane" || paneId === "user-notifications-pane";
+            paneId === "user-contracts-pane" ||
+            paneId === "user-notifications-pane" ||
+            paneId === "user-smtp-pane";
         if (hideUserEdit && editing) {
             applySnapshot(snapshot);
             setEditing(false);

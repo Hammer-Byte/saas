@@ -214,6 +214,29 @@ export async function generateDBTables() {
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY unique_user_role (user_id, role_id)
         )`,
+        `CREATE TABLE IF NOT EXISTS USER_SMTP_ACCOUNTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            label VARCHAR(64) NOT NULL,
+            host VARCHAR(255) NOT NULL,
+            port INT NOT NULL DEFAULT 587,
+            secure BOOLEAN NOT NULL DEFAULT FALSE,
+            username VARCHAR(255) NOT NULL,
+            password_encrypted TEXT NOT NULL,
+            from_name VARCHAR(128) NULL,
+            from_email VARCHAR(255) NOT NULL,
+            is_default BOOLEAN NOT NULL DEFAULT FALSE,
+            last_tested_at DATETIME NULL,
+            last_test_ok BOOLEAN NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_user_smtp_label (user_id, label),
+            CONSTRAINT fk_user_smtp_accounts_user
+                FOREIGN KEY (user_id)
+                REFERENCES USERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS USER_PROJECT_HOURLY_RATES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             user_id INT NOT NULL,
@@ -421,6 +444,24 @@ export async function generateDBTables() {
             file VARCHAR(64) NOT NULL,
             created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )`,
+        `CREATE TABLE IF NOT EXISTS USER_PROFILE_PICTURES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            media_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_user_profile_picture (user_id),
+            CONSTRAINT fk_user_profile_pictures_user
+                FOREIGN KEY (user_id)
+                REFERENCES USERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_user_profile_pictures_media
+                FOREIGN KEY (media_id)
+                REFERENCES MEDIA(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
         )`,
         `CREATE TABLE IF NOT EXISTS EXPENSES (
             id INT AUTO_INCREMENT PRIMARY KEY,
