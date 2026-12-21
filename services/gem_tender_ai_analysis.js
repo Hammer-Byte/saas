@@ -2,7 +2,6 @@ import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getIstDateTime } from "../libs/date.js";
-import { getAiRuleById } from "../db/ai_rules.js";
 import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
 import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
@@ -41,16 +40,8 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
         return { error: "This tender has no extracted text" };
     }
 
-    const rule = await getAiRuleById({ id: GEM_AI_RULE_ID });
-    const ruleText = String(rule?.body || "").trim();
-    if (!ruleText) {
-        set.status = 400;
-        return { error: "The tender analysis AI rule is empty (AI Rule Engine)" };
-    }
-
     const { systemPrompt, userPrompt } = buildGemTenderAnalysisPrompts({
         extractedText: existingTender.extracted_text,
-        ruleText,
     });
     return { system_prompt: systemPrompt, user_prompt: userPrompt };
 }
@@ -88,13 +79,6 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         set.status = 400;
         return { error: "No AI platform/model is configured for tender analysis (Scanner → History)" };
     }
-    const rule = await getAiRuleById({ id: GEM_AI_RULE_ID });
-    const ruleText = String(rule?.body || "").trim();
-    if (!ruleText) {
-        set.status = 400;
-        return { error: "The tender analysis AI rule is empty (AI Rule Engine)" };
-    }
-
     if (runningTenderIds.has(existingTender.id)) {
         set.status = 409;
         return { error: "An analysis is already running for this tender" };
@@ -130,7 +114,6 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         try {
             analysis = await analyzeGemTenderWithAi({
                 extractedText: existingTender.extracted_text,
-                ruleText,
                 systemPromptOverride: body?.system_prompt || null,
                 userPromptOverride: body?.user_prompt || null,
             });

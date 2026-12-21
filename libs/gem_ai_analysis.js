@@ -1,19 +1,17 @@
 import { getIstDateTime } from "./date.js";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
+import {
+    GEM_ELIGIBILITY_RULES,
+    GEM_OUTPUT_INSTRUCTION,
+    GEM_QUANTITY_SCOPE_RULES,
+    GEM_SCOPE_RULES,
+} from "./gem_ai_prompt.js";
 
-/** The AI rule (AI Rule Engine) holding the tender analysis criteria. */
+/** Only referenced by the AI_RULE_ID foreign key on the analysis tables; the prompt no longer reads the rule. */
 export const GEM_AI_RULE_ID = 6;
 
 const MAX_TENDER_CHARS = 60000;
 const MAX_OUTPUT_TOKENS = 1500;
-
-const OUTPUT_INSTRUCTION = `---
-Analyze the tender document provided by the user against the rules above.
-Respond ONLY with valid JSON (no markdown, no code fences):
-{"status":"<your assessment>","description":"<brief reason, based on the rules above>","action":"<decision>"}
-"action" is the decision to record on the tender and must be exactly one of:
-eligible, probably_eligible, in_scope, ineligible, out_of_scope, requires_review, none.
-Use "none" when the rules above do not give a clear decision.`;
 
 export const GEM_AI_ACTIONS = [
     "eligible",
@@ -37,13 +35,22 @@ function parseJsonObject(text) {
     }
 }
 
-/** Returns `{ systemPrompt, userPrompt }` for preview without calling the AI. */
-export function buildGemTenderAnalysisPrompts({ extractedText, ruleText }) {
-    const rule = String(ruleText || "").trim();
-    const tenderText = String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS);
+const SYSTEM_PROMPT = [
+    GEM_SCOPE_RULES,
+    GEM_QUANTITY_SCOPE_RULES,
+    GEM_ELIGIBILITY_RULES,
+    GEM_OUTPUT_INSTRUCTION,
+].join("\n\n");
+
+/**
+ * Returns `{ systemPrompt, userPrompt }` for preview without calling the AI.
+ * System: scope + quantity scope + eligibility + response format. User: bid text + SOW text
+ * (`extractedText` already holds both, each under its own labeled section).
+ */
+export function buildGemTenderAnalysisPrompts({ extractedText }) {
     return {
-        systemPrompt: `${rule}\n\n${OUTPUT_INSTRUCTION}`,
-        userPrompt: tenderText,
+        systemPrompt: SYSTEM_PROMPT,
+        userPrompt: String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS),
     };
 }
 
@@ -54,19 +61,14 @@ export function buildGemTenderAnalysisPrompts({ extractedText, ruleText }) {
  */
 export async function analyzeGemTenderWithAi({
     extractedText,
-    ruleText,
     systemPromptOverride = null,
     userPromptOverride = null,
 }) {
-    const rule = String(ruleText || "").trim();
-    const tenderText = String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS);
-    if (!rule && !systemPromptOverride) throw new Error("The AI rule body is empty");
-    if (!tenderText && !userPromptOverride) throw new Error("The tender has no extracted text");
+    const built = buildGemTenderAnalysisPrompts({ extractedText });
+    if (!built.userPrompt && !userPromptOverride) throw new Error("The tender has no extracted text");
 
-    const systemPrompt = systemPromptOverride
-        ? String(systemPromptOverride).trim()
-        : `${rule}\n\n${OUTPUT_INSTRUCTION}`;
-    const userPrompt = userPromptOverride ? String(userPromptOverride).trim() : tenderText;
+    const systemPrompt = systemPromptOverride ? String(systemPromptOverride).trim() : built.systemPrompt;
+    const userPrompt = userPromptOverride ? String(userPromptOverride).trim() : built.userPrompt;
 
     const result = await runAiModulePrompt({
         module: AI_MODULES.GEM_TENDER_ANALYSIS,

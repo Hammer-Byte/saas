@@ -1,7 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
-import { getAiRuleById } from "../db/ai_rules.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import {
     createGemTenderAiAnalysis,
@@ -29,9 +28,6 @@ async function runAiAnalysisCycle() {
 
         const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
         if (!resolved) return;
-        const rule = await getAiRuleById({ id: AI_RULE_ID });
-        const ruleText = String(rule?.body || "").trim();
-        if (!ruleText) return;
 
         const tenders = await getGemTendersForAiAnalysis({
             batch_size: Number(settings.batch_size),
@@ -73,7 +69,6 @@ async function runAiAnalysisCycle() {
             try {
                 const analysis = await analyzeGemTenderWithAi({
                     extractedText: tender.extracted_text,
-                    ruleText,
                 });
                 await createGemTenderAiAnalysis({
                     tender_id: tender.id,
