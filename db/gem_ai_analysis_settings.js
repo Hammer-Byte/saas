@@ -7,8 +7,6 @@ export const GEM_AI_ANALYSIS_DEFAULTS = {
     enabled: 1,
     apply_action: 0,
     batch_size: 10,
-    untouched: "yes",
-    unassigned: "yes",
     ends_from_days: 0,
     ends_within_days: 15,
 };
@@ -37,8 +35,6 @@ export async function updateGemAiAnalysisSettingById({
     enabled,
     apply_action = false,
     batch_size,
-    untouched,
-    unassigned,
     ends_from_days,
     ends_within_days,
     updated_by = null,
@@ -49,8 +45,6 @@ export async function updateGemAiAnalysisSettingById({
             SET
                 enabled = ${enabled ? 1 : 0},
                 batch_size = ${batch_size},
-                untouched = ${untouched},
-                unassigned = ${unassigned},
                 ends_from_days = ${ends_from_days},
                 ends_within_days = ${ends_within_days},
                 updated_by = ${updated_by != null && Number(updated_by) >= 1 ? Number(updated_by) : null}

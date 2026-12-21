@@ -6,7 +6,6 @@ import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
 import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
-import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import {
     GEM_AI_RULE_ID,
     analyzeGemTenderWithAi,
@@ -40,6 +39,12 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
         return { error: "This tender has no extracted text" };
     }
 
+    const previewCriteria = checkGemTenderAiCriteria(existingTender);
+    if (!previewCriteria.matches) {
+        set.status = 400;
+        return { error: `AI analysis can't be run: ${previewCriteria.reason}` };
+    }
+
     const { systemPrompt, userPrompt } = buildGemTenderAnalysisPrompts({
         extractedText: existingTender.extracted_text,
     });
@@ -68,10 +73,10 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         return { error: "This tender has no extracted text to analyse" };
     }
 
-    const criteria = checkGemTenderAiCriteria(existingTender, await getGemAiAnalysisSetting());
+    const criteria = checkGemTenderAiCriteria(existingTender);
     if (!criteria.matches) {
         set.status = 400;
-        return { error: `This tender is outside the AI analysis criteria: ${criteria.reason}` };
+        return { error: `AI analysis can't be run: ${criteria.reason}` };
     }
 
     const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);

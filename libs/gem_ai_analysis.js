@@ -1,4 +1,3 @@
-import { getIstDateTime } from "./date.js";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
 import {
     GEM_ELIGIBILITY_RULES,
@@ -102,37 +101,14 @@ export async function analyzeGemTenderWithAi({
 }
 
 /**
- * Whether a tender falls inside the AI analysis criteria (AI analysis tab). The hourly job selects the same
- * tenders in SQL; the manual button on a tender uses this. Returns { matches, reason }.
+ * Whether a tender can be analysed manually (and re-run) from its AI analysis tab: it must be assigned and not
+ * locked (and have text to analyse). The hourly job is separate: it takes unassigned, never-analysed tenders.
+ * Returns { matches, reason }.
  */
-export function checkGemTenderAiCriteria(tender, settings) {
+export function checkGemTenderAiCriteria(tender) {
     const no = (reason) => ({ matches: false, reason });
+    if (!(Number(tender.assignee_user_id) >= 1)) return no("it has no assignee");
+    if (Number(tender.locked)) return no("it is locked");
     if (!String(tender.extracted_text || "").trim()) return no("it has no extracted text");
-    if (Number(tender.missed) || Number(tender.unattended) || Number(tender.hidden)) {
-        return no("it is missed, unattended or hidden");
-    }
-
-    const untouched = !(Number(tender.assignee_user_id) >= 1);
-    if (settings.untouched === "yes" && !untouched) return no("it already has an assignee");
-    if (settings.untouched === "no" && untouched) return no("it has no assignee");
-
-    const undecided =
-        !Number(tender.eligible) &&
-        !Number(tender.probably_eligible) &&
-        !Number(tender.ineligible) &&
-        !Number(tender.in_scope) &&
-        !Number(tender.out_of_scope) &&
-        !Number(tender.requires_review);
-    if (settings.unassigned === "yes" && !undecided) return no("it already has an eligibility/scope status");
-    if (settings.unassigned === "no" && undecided) return no("it has no eligibility/scope status yet");
-
-    const dayMs = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const from = getIstDateTime(new Date(now + Number(settings.ends_from_days) * dayMs));
-    const until = getIstDateTime(new Date(now + Number(settings.ends_within_days) * dayMs));
-    const ends = String(tender.end_date_time || "");
-    if (!ends || !(ends > from && ends <= until)) {
-        return no(`its bid does not end within ${settings.ends_from_days} to ${settings.ends_within_days} days`);
-    }
     return { matches: true, reason: "" };
 }

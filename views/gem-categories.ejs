@@ -213,22 +213,6 @@
                                     <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="100" step="1" required />
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <label for="gem-ai-untouched" class="form-label">Untouched</label>
-                                    <select class="form-select" id="gem-ai-untouched">
-                                        <option value="yes">Yes — no assignee</option>
-                                        <option value="no">No — has an assignee</option>
-                                        <option value="any">Any</option>
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label for="gem-ai-unassigned" class="form-label">Unassigned</label>
-                                    <select class="form-select" id="gem-ai-unassigned">
-                                        <option value="yes">Yes — no eligibility/scope status</option>
-                                        <option value="no">No — already has a status</option>
-                                        <option value="any">Any</option>
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-3">
                                     <label class="form-label" for="gem-ai-ends-from">Bid ends in (days)</label>
                                     <div class="input-group">
                                         <input type="number" class="form-control" id="gem-ai-ends-from" min="0" max="364" step="1" required aria-label="From day" />
@@ -238,7 +222,7 @@
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text">
-                                        Always excluded: tenders already AI-analyzed, missed, unattended or hidden, and tenders without extracted text.
+                                        The hourly job only picks tenders with no assignee that have never been AI-analyzed (never missed, unattended or hidden, and with extracted text).
                                         “Bid ends in 0 to 15” means closing between now and 15 days from now.
                                     </div>
                                 </div>

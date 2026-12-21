@@ -8,7 +8,6 @@ import {
     scannerAuthError,
 } from "./gem_scanner_access.js";
 
-const TRI_STATE = ["yes", "no", "any"];
 const MAX_BATCH_SIZE = 100;
 const MAX_DAYS = 365;
 
@@ -17,8 +16,6 @@ export function toPublicGemAiAnalysisSettings(setting) {
         enabled: !!Number(setting.enabled),
         apply_action: !!Number(setting.apply_action),
         batch_size: Number(setting.batch_size),
-        untouched: setting.untouched,
-        unassigned: setting.unassigned,
         ends_from_days: Number(setting.ends_from_days),
         ends_within_days: Number(setting.ends_within_days),
     };
@@ -44,10 +41,6 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
         set.status = 400;
         return { error: `Batch size must be between 1 and ${MAX_BATCH_SIZE}` };
     }
-    if (!TRI_STATE.includes(body.untouched) || !TRI_STATE.includes(body.unassigned)) {
-        set.status = 400;
-        return { error: "Untouched and Unassigned must be yes, no or any" };
-    }
     if (
         body.ends_from_days < 0 ||
         body.ends_within_days > MAX_DAYS ||
@@ -61,8 +54,6 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
         enabled: body.enabled,
         apply_action: body.apply_action,
         batch_size: body.batch_size,
-        untouched: body.untouched,
-        unassigned: body.unassigned,
         ends_from_days: body.ends_from_days,
         ends_within_days: body.ends_within_days,
         updated_by: currentUser.id,

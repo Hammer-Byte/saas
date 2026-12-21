@@ -31,8 +31,6 @@ async function runAiAnalysisCycle() {
 
         const tenders = await getGemTendersForAiAnalysis({
             batch_size: Number(settings.batch_size),
-            untouched: settings.untouched,
-            unassigned: settings.unassigned,
             ends_from_days: Number(settings.ends_from_days),
             ends_within_days: Number(settings.ends_within_days),
         });
@@ -50,8 +48,6 @@ async function runAiAnalysisCycle() {
             settings_json: JSON.stringify({
                 apply_action: !!Number(settings.apply_action),
                 batch_size: Number(settings.batch_size),
-                untouched: settings.untouched,
-                unassigned: settings.unassigned,
                 ends_from_days: Number(settings.ends_from_days),
                 ends_within_days: Number(settings.ends_within_days),
             }),

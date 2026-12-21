@@ -2090,10 +2090,7 @@ export const uiRoutes = new Elysia()
                         smtpAccounts: await getSmtpAccountsForTenderEmail({ user_id: session?.id }),
                         GEM_TENDER_EMAIL_DEFAULT_CC,
                         buyerPhoneInfo: describePhone(tender.buyer_phone),
-                        aiCriteria: checkGemTenderAiCriteria(
-                            tender,
-                            await getGemAiAnalysisSetting(),
-                        ),
+                        aiCriteria: checkGemTenderAiCriteria(tender),
                         aiAnalysisRuns: await getAllGemTenderAiAnalysisRunsByTenderId({
                             tender_id: tender.id,
                         }),

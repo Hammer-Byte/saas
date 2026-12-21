@@ -1210,7 +1210,7 @@
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
                     <div>
                         <% if (aiCriteria && !aiCriteria.matches) { %>
-                            <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %> (see Scanner → AI analysis criteria).</p>
+                            <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %>. It must be assigned and not locked.</p>
                         <% } %>
                     </div>
                     <button
@@ -1219,7 +1219,7 @@
                         id="gem-tender-ai-open-preview-btn"
                         data-tender-id="<%= Number(tender.id) %>"
                         <% if (aiCriteria && !aiCriteria.matches) { %>
-                            disabled title="Outside the AI analysis criteria: <%= aiCriteria.reason %>"
+                            disabled title="AI analysis can't be run: <%= aiCriteria.reason %>"
                         <% } %>
                     >
                         <%= (aiAnalysisRuns || []).length ? 'Re-run AI analysis' : 'Run AI analysis' %>

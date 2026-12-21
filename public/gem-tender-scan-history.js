@@ -200,8 +200,6 @@
         </div>`;
     }
 
-    const AI_CRITERIA_LABELS = { yes: "Yes", no: "No", any: "Any" };
-
     function aiCriteriaHtml(settings) {
         if (!settings) return "";
         if (settings.manual) {
@@ -209,8 +207,6 @@
         }
         const chips = [
             `Batch size ${num(settings.batch_size)}`,
-            `Untouched: ${AI_CRITERIA_LABELS[settings.untouched] || settings.untouched}`,
-            `Unassigned: ${AI_CRITERIA_LABELS[settings.unassigned] || settings.unassigned}`,
             `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
         ]
             .map((text) => `<span class="badge text-bg-light border me-1 mb-1">${escapeHtml(text)}</span>`)

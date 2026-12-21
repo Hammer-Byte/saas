@@ -9,8 +9,6 @@
     const enabledInput = document.getElementById("gem-ai-enabled");
     const applyActionInput = document.getElementById("gem-ai-apply-action");
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
-    const untouchedSelect = document.getElementById("gem-ai-untouched");
-    const unassignedSelect = document.getElementById("gem-ai-unassigned");
     const endsFromInput = document.getElementById("gem-ai-ends-from");
     const endsWithinInput = document.getElementById("gem-ai-ends-within");
     const saveButton = document.getElementById("gem-ai-settings-save-btn");
@@ -28,8 +26,6 @@
     enabledInput.checked = !!settings.enabled;
     applyActionInput.checked = !!settings.apply_action;
     batchSizeInput.value = settings.batch_size;
-    untouchedSelect.value = settings.untouched;
-    unassignedSelect.value = settings.unassigned;
     endsFromInput.value = settings.ends_from_days;
     endsWithinInput.value = settings.ends_within_days;
 
@@ -77,8 +73,6 @@
                 enabled: enabledInput.checked,
                 apply_action: applyActionInput.checked,
                 batch_size: Number(batchSizeInput.value),
-                untouched: untouchedSelect.value,
-                unassigned: unassignedSelect.value,
                 ends_from_days: Number(endsFromInput.value),
                 ends_within_days: Number(endsWithinInput.value),
             });

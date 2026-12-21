@@ -29,8 +29,6 @@ export default function (app) {
                 enabled: t.Boolean(),
                 apply_action: t.Boolean(),
                 batch_size: t.Integer({ minimum: 1, maximum: 100 }),
-                untouched: t.Union([t.Literal("yes"), t.Literal("no"), t.Literal("any")]),
-                unassigned: t.Union([t.Literal("yes"), t.Literal("no"), t.Literal("any")]),
                 ends_from_days: t.Integer({ minimum: 0, maximum: 365 }),
                 ends_within_days: t.Integer({ minimum: 1, maximum: 365 }),
             }),
