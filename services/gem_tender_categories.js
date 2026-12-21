@@ -1,3 +1,4 @@
+import { SINGLE_WORD_PHRASE_ERROR, isSingleWordPhrase } from "../libs/phrase.js";
 import {
     GEM_TENDER_CATEGORY_KINDS,
     GEM_TENDER_CATEGORY_KIND_LABELS,
@@ -275,6 +276,10 @@ export async function linkCategoryPhrase({ params, body, cookie, set }) {
         if (existingPhrase) {
             phraseId = Number(existingPhrase.id);
         } else {
+            if (isSingleWordPhrase(phraseText)) {
+                set.status = 400;
+                return { error: SINGLE_WORD_PHRASE_ERROR };
+            }
             phraseId = await createGemInScopePhrase({
                 phrase: phraseText,
                 created_by: currentUser.id,

@@ -5,6 +5,7 @@ import {
     getGemInScopePhraseById,
     updateGemInScopePhraseById,
 } from "../db/gem_in_scope_phrases.js";
+import { SINGLE_WORD_PHRASE_ERROR, isSingleWordPhrase } from "../libs/phrase.js";
 import { getPhraseCategoryLinks } from "../db/gem_tender_category_phrases.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority } from "./gem_scanner_access.js";
 
@@ -64,6 +65,10 @@ export async function addGemInScopePhrase({ body, cookie, set }) {
         set.status = 400;
         return { error: "Phrase is required" };
     }
+    if (isSingleWordPhrase(phrase)) {
+        set.status = 400;
+        return { error: SINGLE_WORD_PHRASE_ERROR };
+    }
     if (await findDuplicate(phrase)) {
         set.status = 409;
         return { error: "This phrase already exists" };
@@ -95,6 +100,10 @@ export async function updateGemInScopePhrase({ params, body, cookie, set }) {
     if (!phrase) {
         set.status = 400;
         return { error: "Phrase is required" };
+    }
+    if (isSingleWordPhrase(phrase)) {
+        set.status = 400;
+        return { error: SINGLE_WORD_PHRASE_ERROR };
     }
     if (await findDuplicate(phrase, existingPhrase.id)) {
         set.status = 409;
