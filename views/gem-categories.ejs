@@ -9,7 +9,9 @@
     const allowedTabs = [];
     if (access.categories) allowedTabs.push("categories");
     if (access.vendors) allowedTabs.push("vendors");
+    const showAiTab = !!(access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings);
     allowedTabs.push("history");
+    if (showAiTab) allowedTabs.push("ai");
     const firstTab = allowedTabs.includes(requestedTab) ? requestedTab : (allowedTabs[0] || null);
     const paneClass = function (key, allowed) {
         if (!allowed) return "d-none";
@@ -90,6 +92,22 @@
                     History
                 </button>
             </li>
+            <% if (showAiTab) { %>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="<%= tabClass('ai') %>"
+                    id="gem-ai-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-ai-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-ai-pane"
+                    aria-selected="<%= firstTab === 'ai' %>"
+                >
+                    AI analysis
+                </button>
+            </li>
+            <% } %>
         </ul>
 
         <%# Panes of tabs the user cannot use stay hidden (d-none) and receive no data. %>
@@ -154,15 +172,15 @@
                 }) %>
             </div>
 
-            <%# History %>
-            <div class="<%= paneClass('history', true) %>" id="gem-history-pane" role="tabpanel" aria-labelledby="gem-history-tab" tabindex="0">
-                <% if (access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings) { %>
+            <%# AI analysis %>
+            <% if (showAiTab) { %>
+            <div class="<%= paneClass('ai', true) %>" id="gem-ai-pane" role="tabpanel" aria-labelledby="gem-ai-tab" tabindex="0">
                     <form class="card border-0 shadow-sm mb-4" id="gem-ai-settings-form" novalidate>
                         <div class="card-body p-4">
                             <h2 class="h5 mb-1">AI tender analysis</h2>
                             <p class="text-secondary small mb-3">
                                 Every hour the job picks a random batch of tenders that match the criteria below, asks the chosen model to assess them,
-                                and records each batch in this history. Keys are managed under Configuration → AI → Platforms.
+                                and records each batch in the History tab. Only tenders that match these criteria are analysed, and the manual “Run AI analysis” button on a tender is enabled only for tenders that match them too. Keys are managed under Configuration → AI → Platforms.
                             </p>
                             <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
                             <div class="row g-3">
@@ -230,7 +248,11 @@
                             </div>
                         </div>
                     </form>
-                <% } %>
+            </div>
+            <% } %>
+
+            <%# History %>
+            <div class="<%= paneClass('history', true) %>" id="gem-history-pane" role="tabpanel" aria-labelledby="gem-history-tab" tabindex="0">
                 <div class="mb-3">
                     <h2 class="h5 mb-1">Scan History</h2>
                     <p class="text-secondary small mb-0">

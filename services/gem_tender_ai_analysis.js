@@ -1,8 +1,13 @@
+import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
+import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
+import { getIstDateTime } from "../libs/date.js";
 import { getAiRuleById } from "../db/ai_rules.js";
 import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
-import { GEM_AI_RULE_ID, analyzeGemTenderWithAi } from "../libs/gem_ai_analysis.js";
+import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
+import { GEM_AI_RULE_ID, analyzeGemTenderWithAi, checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
 import { getCurrentUser } from "./authentication.js";
 import { applyGemTenderAiAction, canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
 
@@ -30,6 +35,12 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
         return { error: "This tender has no extracted text to analyse" };
     }
 
+    const criteria = checkGemTenderAiCriteria(existingTender, await getGemAiAnalysisSetting());
+    if (!criteria.matches) {
+        set.status = 400;
+        return { error: `This tender is outside the AI analysis criteria: ${criteria.reason}` };
+    }
+
     const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
     if (!resolved) {
         set.status = 400;
@@ -48,6 +59,31 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
     }
     runningTenderIds.add(existingTender.id);
     try {
+        // Manual runs show up in Scanner → History like the hourly batches (a batch of one).
+        const runId = await createGemTenderScanRun({
+            scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
+            keyword_count: 1,
+            created_by: currentUser.id,
+        });
+        if (runId) {
+            await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
+            await createGemTenderAiBatch({
+                run_id: runId,
+                model: `${resolved.platform.slug}/${resolved.model}`,
+                settings_json: JSON.stringify({ manual: true }),
+            });
+        }
+        const finishRun = async ({ status, error_message = null, analyzed = 0 }) => {
+            if (!runId) return;
+            await updateGemTenderScanRunById({
+                id: runId,
+                status,
+                tender_count: analyzed,
+                error_message,
+                finished_on: getIstDateTime(),
+            });
+        };
+
         let analysis;
         try {
             analysis = await analyzeGemTenderWithAi({
@@ -55,8 +91,20 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
                 ruleText,
             });
         } catch (error) {
+            const message = String(error?.message || error);
+            if (runId) {
+                await createGemTenderAiBatchItem({
+                    run_id: runId,
+                    position: 1,
+                    gem_tender_row_id: existingTender.id,
+                    tender_id: existingTender.tender_id,
+                    outcome: "failed",
+                    error_message: message,
+                });
+            }
+            await finishRun({ status: GEM_TENDER_SCAN_STATUSES.FAILED, error_message: message });
             set.status = 502;
-            return { error: `AI analysis failed: ${error?.message || error}` };
+            return { error: `AI analysis failed: ${message}` };
         }
 
         const saved = await upsertGemTenderAiAnalysis({
@@ -68,6 +116,10 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
             raw_json: analysis.raw_json,
         });
         if (!saved) {
+            await finishRun({
+                status: GEM_TENDER_SCAN_STATUSES.FAILED,
+                error_message: "Could not save the analysis",
+            });
             set.status = 500;
             return { error: "Could not save the analysis" };
         }
@@ -90,6 +142,21 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
                 action = { applied: false, message: `Could not apply the decision: ${error?.message || error}` };
             }
         }
+
+        if (runId) {
+            await createGemTenderAiBatchItem({
+                run_id: runId,
+                position: 1,
+                gem_tender_row_id: existingTender.id,
+                tender_id: existingTender.tender_id,
+                outcome: "analyzed",
+                status: analysis.status,
+                description: [analysis.description, `Action: ${action.message}`]
+                    .filter(Boolean)
+                    .join("\n"),
+            });
+        }
+        await finishRun({ status: GEM_TENDER_SCAN_STATUSES.COMPLETED, analyzed: 1 });
 
         set.status = 200;
         return {

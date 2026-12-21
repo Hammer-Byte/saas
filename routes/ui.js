@@ -140,6 +140,7 @@ import { AI_MODULES } from "../libs/ai_platforms.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { describePhone } from "../libs/phone.js";
+import { checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
 import { getAllGemTenderEmailsByTenderId } from "../db/gem_tender_emails.js";
 import { getSmtpAccountsForTenderEmail } from "../services/gem_tender_emails.js";
 import { canUseJobs } from "../services/jobs.js";
@@ -2088,6 +2089,10 @@ export const uiRoutes = new Elysia()
                         smtpAccounts: await getSmtpAccountsForTenderEmail({ user_id: session?.id }),
                         GEM_TENDER_EMAIL_DEFAULT_CC,
                         buyerPhoneInfo: describePhone(tender.buyer_phone),
+                        aiCriteria: checkGemTenderAiCriteria(
+                            tender,
+                            await getGemAiAnalysisSetting(),
+                        ),
                     }));
                 },
             ),

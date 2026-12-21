@@ -10,6 +10,14 @@
             <label for="gem-history-to" class="form-label small text-secondary mb-1">To</label>
             <input type="date" id="gem-history-to" class="form-control form-control-sm" value="<%= range?.to || '' %>" required>
         </div>
+        <div>
+            <label for="gem-history-type" class="form-label small text-secondary mb-1">Type</label>
+            <select id="gem-history-type" class="form-select form-select-sm">
+                <option value="">All (scanning + AI analysis)</option>
+                <option value="scan">GEM scanning</option>
+                <option value="ai">AI analysis</option>
+            </select>
+        </div>
         <button type="submit" class="btn btn-primary btn-sm">Apply</button>
         <div class="btn-group btn-group-sm" role="group" aria-label="Quick ranges">
             <button type="button" class="btn btn-outline-secondary" data-range="today">Today</button>
@@ -23,7 +31,7 @@
 
 <div class="card border-0 shadow-sm">
     <div class="card-body p-0">
-        <div id="gem-history-empty" class="p-4 p-md-5 text-center text-secondary d-none">No scan runs in this date range.</div>
+        <div id="gem-history-empty" class="p-4 p-md-5 text-center text-secondary d-none">No runs of this type in this date range.</div>
         <div class="table-responsive" id="gem-history-table-wrap">
             <table class="table align-middle mb-0">
                 <thead class="table-light">

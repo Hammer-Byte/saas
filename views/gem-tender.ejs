@@ -1115,10 +1115,14 @@
                         <h2 class="h6 mb-0">AI analysis</h2>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-tender-ai-run-btn"
                             data-tender-id="<%= Number(tender.id) %>"
-                            <%= extractedText ? '' : 'disabled' %>>
+                            <% if (aiCriteria && !aiCriteria.matches) { %>title="Outside the AI analysis criteria: <%= aiCriteria.reason %>"<% } %>
+                            <%= aiCriteria && aiCriteria.matches ? '' : 'disabled' %>>
                             <%= tender.ai_analysis_id ? 'Re-run AI analysis & action' : 'Run AI analysis & action' %>
                         </button>
                     </div>
+                    <% if (aiCriteria && !aiCriteria.matches) { %>
+                        <p class="form-text mb-2">AI analysis can't be run: <%= aiCriteria.reason %> (see Scanner → AI analysis criteria).</p>
+                    <% } %>
                     <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
                     <% if (tender.ai_analysis_id) { %>
                         <p class="mb-2">

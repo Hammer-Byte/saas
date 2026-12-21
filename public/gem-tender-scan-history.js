@@ -66,6 +66,15 @@
     }
 
     const isAiRun = (run) => run?.scan_type === "ai_analysis";
+    const starterOf = (run) =>
+        run.created_by_name || run.created_by_email || (isAiRun(run) ? "Hourly job" : "—");
+    const typeFilter = document.getElementById("gem-history-type");
+    const visibleRuns = () => {
+        const wanted = typeFilter?.value || "";
+        if (wanted === "ai") return state.runs.filter(isAiRun);
+        if (wanted === "scan") return state.runs.filter((run) => !isAiRun(run));
+        return state.runs;
+    };
 
     function stopButton(run) {
         if (!canStop || !isActive(run) || isAiRun(run)) return "";
@@ -93,7 +102,7 @@
             <td>${run.id}</td>
             <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
             <td>${statusBadge(run)}</td>
-            <td>${escapeHtml(run.created_by_name || run.created_by_email || "—")}</td>
+            <td>${escapeHtml(starterOf(run))}</td>
             <td class="text-end fw-semibold">${num(run.tender_count)}${
                 isAiRun(run) ? ' <span class="text-secondary small fw-normal">analyzed</span>' : ""
             }</td>
@@ -195,6 +204,9 @@
 
     function aiCriteriaHtml(settings) {
         if (!settings) return "";
+        if (settings.manual) {
+            return '<p class="small text-secondary mb-2">Run by hand from the tender page (a batch of one).</p>';
+        }
         const chips = [
             `Batch size ${num(settings.batch_size)}`,
             `Untouched: ${AI_CRITERIA_LABELS[settings.untouched] || settings.untouched}`,
@@ -368,7 +380,7 @@
     }
 
     function runMetaHtml(run) {
-        const starter = isAiRun(run) ? "Hourly job" : run.created_by_name || run.created_by_email || "—";
+        const starter = starterOf(run);
         const aiModel = state.details.get(run.id)?.ai?.model || "—";
         const rows = [
             ["Type", labels.type?.[run.scan_type] || run.scan_type || "—"],
@@ -428,16 +440,19 @@
 
     // ---------- render / data ----------
 
+    typeFilter?.addEventListener("change", () => render());
+
     function render() {
-        const hasRuns = state.runs.length > 0;
+        const runs = visibleRuns();
+        const hasRuns = runs.length > 0;
         emptyState.classList.toggle("d-none", hasRuns);
         tableWrap.classList.toggle("d-none", !hasRuns);
         const countLabel = document.getElementById("gem-history-count");
         if (countLabel) {
-            countLabel.textContent = `${state.runs.length} run${state.runs.length === 1 ? "" : "s"}`;
+            countLabel.textContent = `${runs.length} run${runs.length === 1 ? "" : "s"}`;
         }
 
-        const html = state.runs.map(runRowHtml).join("");
+        const html = runs.map(runRowHtml).join("");
         if (html !== lastSignature) {
             // Only touch the DOM when something changed: keeps scroll, selection and focus.
             lastSignature = html;
