@@ -2,11 +2,11 @@ import { addIstCalendarDays, getIstDate } from "./date.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Default scan window: start = end = today (IST) + 10 days. */
+/** Default scan window: start = today (IST), end = today + 10 days. */
 export function defaultGemScanDateRange(now = new Date()) {
     const today = getIstDate(now);
     const target = addIstCalendarDays(today, 10);
-    return { start: target, end: target };
+    return { start: today, end: target };
 }
 
 /**
