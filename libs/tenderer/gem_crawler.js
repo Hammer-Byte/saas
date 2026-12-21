@@ -14,6 +14,7 @@ import {
     getAllGemTenderIds,
     getGemTendersMissingExtractedText,
     updateGemTenderById,
+    updateGemTenderDateAndContactById,
     updateGemTenderExtractedScopeById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
@@ -1891,7 +1892,7 @@ export const searchTendersByKeyword = async (
     try {
         await ensureTenderStorage();
 
-        const knownTenderIds = new Set(await getAllGemTenderIds());
+        const knownTenderIds = await getAllGemTenderIds();
         const missingTextByTenderId = new Map();
         for (const row of await getGemTendersMissingExtractedText()) {
             const key = String(row?.tender_id || "").trim();
@@ -2004,7 +2005,7 @@ export const searchTendersByDateRange = async (
     try {
         await ensureTenderStorage();
 
-        const knownTenderIds = new Set(await getAllGemTenderIds());
+        const knownTenderIds = await getAllGemTenderIds();
         const missingTextByTenderId = new Map();
         for (const row of await getGemTendersMissingExtractedText()) {
             const key = String(row?.tender_id || "").trim();
@@ -2159,6 +2160,42 @@ async function crawlSearchResultPages({
                 if (!tenderId) continue;
 
                 if (knownTenderIds.has(tenderId)) {
+                    const rowId = knownTenderIds.get(tenderId);
+
+                    // Refresh dates/emails/contacts from fresh PDF for pre-existing tenders
+                    if (rowId >= 1) {
+                        try {
+                            const { tenderFile, buffer } = await downloadTender(driver, tender);
+                            let bidDigitalText = "";
+                            try {
+                                bidDigitalText = await readPdfDigitalText(tenderFile);
+                            } catch (e) {
+                                logger.error(
+                                    `PDF read failed for existing tender ${tenderId}: ${e}`,
+                                );
+                            }
+                            const details = extractTenderDetails(bidDigitalText, buffer);
+                            await updateGemTenderDateAndContactById({
+                                id: rowId,
+                                end_date_time: details.end_date_time,
+                                start_date_time: details.start_date_time,
+                                hod_email: details.hod_email,
+                                buyer_email: details.buyer_email,
+                                buyer_phone: details.buyer_phone,
+                                buyer_name: details.buyer_name,
+                            });
+                            await removeLocalTenderPdf(tenderFile, tenderId);
+                            logger.info(
+                                `Refreshed dates/contacts for existing tender: ${tenderId}`,
+                            );
+                        } catch (error) {
+                            logger.error(
+                                `Failed to refresh existing tender ${tenderId}: ${error}`,
+                            );
+                        }
+                    }
+
+                    // Backfill extracted text from cached media if still missing
                     const pendingBackfill = missingTextByTenderId.get(tenderId);
                     if (pendingBackfill) {
                         try {
@@ -2225,7 +2262,7 @@ async function crawlSearchResultPages({
                         scanUserId,
                     });
                     if (changed) {
-                        knownTenderIds.add(tenderId);
+                        knownTenderIds.set(tenderId, null);
                         result.inserted += 1;
                         recordScanTender(result, "inserted", { tender_id: tenderId });
                         const assignedNames = Array.isArray(report.tender_category_names)

@@ -290,19 +290,51 @@ export async function clearGemTenderCachedSourceMedia({ id, specification_links 
 export async function getAllGemTenderIds() {
     return await executeSQLQuery(
         (sql) => sql`
-            SELECT tender_id
+            SELECT id, tender_id
             FROM GEM_TENDERS
         `,
     )
-        .then((rows) =>
-            (rows || [])
-                .map((row) => String(row?.tender_id || "").trim())
-                .filter(Boolean),
-        )
+        .then((rows) => {
+            const map = new Map();
+            for (const row of rows || []) {
+                const tid = String(row?.tender_id || "").trim();
+                const id = Number(row?.id);
+                if (tid && id >= 1) map.set(tid, id);
+            }
+            return map;
+        })
         .catch((error) => {
             logger.error(`getAllGemTenderIds: ${error}`);
-            return [];
+            return new Map();
         });
+}
+
+export async function updateGemTenderDateAndContactById({
+    id,
+    end_date_time = null,
+    start_date_time = null,
+    hod_email = null,
+    buyer_email = null,
+    buyer_phone = null,
+    buyer_name = null,
+}) {
+    const endDt = toDbDateTime(end_date_time);
+    const startDt = toDbDateTime(start_date_time);
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDERS
+            SET
+                end_date_time = COALESCE(${endDt}, end_date_time),
+                start_date_time = COALESCE(${startDt}, start_date_time),
+                hod_email = COALESCE(${hod_email}, hod_email),
+                buyer_email = COALESCE(${buyer_email}, buyer_email),
+                buyer_phone = COALESCE(${buyer_phone}, buyer_phone),
+                buyer_name = COALESCE(${buyer_name}, buyer_name)
+            WHERE id = ${id}
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemTenderDateAndContactById: ${error}`);
+    });
 }
 
 /** Tenders missing extracted PDF text (for scan-time backfill from cached MEDIA). */
