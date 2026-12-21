@@ -233,6 +233,12 @@
         }
     });
 
+    field("port").addEventListener("input", () => {
+        const port = Number(field("port").value);
+        if (port === 465) field("secure").checked = true;
+        if (port === 587) field("secure").checked = false;
+    });
+
     modalTestButton.addEventListener("click", testFromModal);
     addButton?.addEventListener("click", () => openModal(null));
     render();

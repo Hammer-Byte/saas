@@ -35,12 +35,34 @@ function createSmtpTransport({ host, port, secure, username, password }) {
     return nodemailer.createTransport({
         host,
         port,
-        secure,
+        // Port 465 is implicit TLS; every other port upgrades via STARTTLS.
+        secure: port === 465 ? true : port === 587 ? false : secure,
         auth: { user: username, pass: password },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
+        family: 4, // broken IPv6 routes are a common cause of connect timeouts
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 20000,
     });
+}
+
+export function describeSmtpError(error, { host, port }) {
+    const code = error?.code;
+    if (code === "EDNS" || code === "ENOTFOUND") {
+        return `Host "${host}" could not be found. Check the spelling.`;
+    }
+    if (code === "ETIMEDOUT" || code === "ESOCKET" || error?.command === "CONN") {
+        return `Could not reach ${host}:${port} (timed out). Check the host and port, and that this server allows outbound traffic on that port.`;
+    }
+    if (code === "ECONNREFUSED") {
+        return `${host}:${port} refused the connection. Check the port.`;
+    }
+    if (code === "EGREETING") {
+        return `${host}:${port} accepted the connection but did not respond like an SMTP server. The SSL/TLS setting probably does not match the port (465 = SSL on, 587 = SSL off).`;
+    }
+    if (code === "EAUTH") {
+        return "The server rejected the username or password. Gmail and similar providers need an app password.";
+    }
+    return String(error?.message || error).slice(0, 300);
 }
 
 export async function verifySmtpConnection(account) {

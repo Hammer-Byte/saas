@@ -11,6 +11,7 @@ import {
 } from "../db/user_smtp_accounts.js";
 import {
     decryptSmtpPassword,
+    describeSmtpError,
     encryptSmtpPassword,
     sendSmtpTestEmail,
     verifySmtpConnection,
@@ -222,7 +223,7 @@ export async function testUserSmtpAccount({ params, body, cookie, set }) {
         }
         result = { ok: true };
     } catch (error) {
-        result = { ok: false, error: String(error?.message || error).slice(0, 300) };
+        result = { ok: false, error: describeSmtpError(error, account) };
     }
 
     if (existingAccount) {
