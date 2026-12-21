@@ -37,33 +37,6 @@
 
         <div id="gem-scanner-alert" class="alert d-none" role="alert"></div>
 
-        <% if (access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions) { %>
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
-                    <form class="row g-2 align-items-end" id="gem-ai-model-form" novalidate>
-                        <div class="col-12">
-                            <span class="fw-semibold">AI tender analysis</span>
-                            <span class="text-secondary small ms-2">Platform and model used by the hourly AI analysis job. Keys are managed under AI Platforms on the dashboard.</span>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label for="gem-ai-platform" class="form-label">Platform</label>
-                            <select class="form-select" id="gem-ai-platform"></select>
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label for="gem-ai-model" class="form-label">Model</label>
-                            <select class="form-select" id="gem-ai-model"></select>
-                        </div>
-                        <div class="col-12 col-md-auto">
-                            <button type="submit" class="btn btn-primary" id="gem-ai-model-save-btn">Save</button>
-                        </div>
-                        <div class="col-12">
-                            <div id="gem-ai-model-alert" class="alert d-none mb-0" role="alert"></div>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        <% } %>
-
         <% if (!firstTab) { %>
             <div class="alert alert-warning">
                 You can open the Scanner, but none of its tabs are enabled for your role. Ask an admin for a Scanner tab authority.
@@ -183,6 +156,71 @@
 
             <%# History %>
             <div class="<%= paneClass('history', true) %>" id="gem-history-pane" role="tabpanel" aria-labelledby="gem-history-tab" tabindex="0">
+                <% if (access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings) { %>
+                    <form class="card border-0 shadow-sm mb-4" id="gem-ai-settings-form" novalidate>
+                        <div class="card-body p-4">
+                            <h2 class="h5 mb-1">AI tender analysis</h2>
+                            <p class="text-secondary small mb-3">
+                                Every hour the job picks a random batch of tenders that match the criteria below, asks the chosen model to assess them,
+                                and records each batch in this history. Keys are managed under Configuration → AI → Platforms.
+                            </p>
+                            <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-12 col-md-4">
+                                    <label for="gem-ai-platform" class="form-label">Platform</label>
+                                    <select class="form-select" id="gem-ai-platform"></select>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="gem-ai-model" class="form-label">Model</label>
+                                    <select class="form-select" id="gem-ai-model"></select>
+                                </div>
+                                <div class="col-12 col-md-4 d-flex align-items-end">
+                                    <div class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="gem-ai-enabled" />
+                                        <label class="form-check-label" for="gem-ai-enabled">Hourly job enabled</label>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="gem-ai-batch-size" class="form-label">Tenders per batch</label>
+                                    <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="100" step="1" required />
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="gem-ai-untouched" class="form-label">Untouched</label>
+                                    <select class="form-select" id="gem-ai-untouched">
+                                        <option value="yes">Yes — no assignee</option>
+                                        <option value="no">No — has an assignee</option>
+                                        <option value="any">Any</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label for="gem-ai-unassigned" class="form-label">Unassigned</label>
+                                    <select class="form-select" id="gem-ai-unassigned">
+                                        <option value="yes">Yes — no eligibility/scope status</option>
+                                        <option value="no">No — already has a status</option>
+                                        <option value="any">Any</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label" for="gem-ai-ends-from">Bid ends in (days)</label>
+                                    <div class="input-group">
+                                        <input type="number" class="form-control" id="gem-ai-ends-from" min="0" max="364" step="1" required aria-label="From day" />
+                                        <span class="input-group-text">to</span>
+                                        <input type="number" class="form-control" id="gem-ai-ends-within" min="1" max="365" step="1" required aria-label="To day" />
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-text">
+                                        Always excluded: tenders already AI-analyzed, missed, unattended or hidden, and tenders without extracted text.
+                                        “Bid ends in 0 to 15” means closing between now and 15 days from now.
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-primary" id="gem-ai-settings-save-btn">Save</button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                <% } %>
                 <div class="mb-3">
                     <h2 class="h5 mb-1">Scan History</h2>
                     <p class="text-secondary small mb-0">
@@ -266,6 +304,7 @@
 
 <script>
     window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
+    window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
         inScopePhrases: [],
@@ -289,7 +328,7 @@
 </script>
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
-<script src="/public/gem-scanner-ai-model.js" defer></script>
+<script src="/public/gem-ai-analysis-settings.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>
 <% if (access.vendors) { %>
 <script src="/public/gem-vendors.js" defer></script>

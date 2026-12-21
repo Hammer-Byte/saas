@@ -43,6 +43,14 @@ async function postJson(url, headers, body) {
     return await response.json();
 }
 
+async function getJson(url, headers) {
+    const response = await fetch(url, { method: "GET", headers });
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${(await response.text()).slice(0, 300)}`);
+    }
+    return await response.json();
+}
+
 async function callAnthropic({ base, apiKey, model, system, user, maxTokens }) {
     const payload = await postJson(
         `${base}/v1/messages`,
@@ -88,6 +96,43 @@ async function callGemini({ base, apiKey, model, system, user, maxTokens, json }
     return (payload?.candidates?.[0]?.content?.parts || []).map((part) => part?.text || "").join("");
 }
 
+function platformAccess(platform) {
+    const def = AI_PLATFORM_DEFS[platform?.slug];
+    if (!def) throw new Error("Unknown AI platform");
+    const apiKey = String(platform.api_key || "").trim();
+    if (!apiKey) throw new Error(`${platform.name} has no API key configured`);
+    return { def, apiKey, base: trimBase(platform.base_url) || def.base_url };
+}
+
+/** Non-chat models some OpenAI-style endpoints also list. */
+const NON_CHAT_MODEL = /embed|whisper|tts|dall-e|moderation|davinci|babbage|realtime|audio|transcribe|image|search-preview/i;
+
+/** Asks the platform which models the key can use. Throws on missing config or HTTP errors. */
+export async function listAiPlatformModels({ platform }) {
+    const { def, apiKey, base } = platformAccess(platform);
+    let ids;
+    if (def.adapter === "anthropic") {
+        const payload = await getJson(`${base}/v1/models?limit=100`, {
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+        });
+        ids = (payload?.data || []).map((item) => item?.id);
+    } else if (def.adapter === "gemini") {
+        const payload = await getJson(`${base}/v1beta/models?pageSize=1000`, {
+            "x-goog-api-key": apiKey,
+        });
+        ids = (payload?.models || [])
+            .filter((item) => (item?.supportedGenerationMethods || []).includes("generateContent"))
+            .map((item) => String(item?.name || "").replace(/^models\//, ""));
+    } else {
+        const payload = await getJson(`${base}/models`, { authorization: `Bearer ${apiKey}` });
+        ids = (payload?.data || [])
+            .map((item) => item?.id)
+            .filter((id) => !NON_CHAT_MODEL.test(String(id || "")));
+    }
+    return [...new Set(ids.map((id) => String(id || "").trim()).filter(Boolean))].sort();
+}
+
 /** Calls one platform row (AI_PLATFORMS) with a model. Throws on missing config or HTTP errors. */
 export async function callAiPlatform({
     platform,
@@ -97,13 +142,10 @@ export async function callAiPlatform({
     maxTokens = 1500,
     json = false,
 }) {
-    const def = AI_PLATFORM_DEFS[platform?.slug];
-    if (!def) throw new Error("Unknown AI platform");
-    const apiKey = String(platform.api_key || "").trim();
-    if (!apiKey) throw new Error(`${platform.name} has no API key configured`);
+    const { def, apiKey, base } = platformAccess(platform);
     if (!String(model || "").trim()) throw new Error("No model selected");
     const args = {
-        base: trimBase(platform.base_url) || def.base_url,
+        base,
         apiKey,
         model: String(model).trim(),
         system,
@@ -126,10 +168,6 @@ export async function resolveAiModule(module) {
         return null;
     }
     return { platform, model: setting.model };
-}
-
-export async function isAiModuleConfigured(module) {
-    return !!(await resolveAiModule(module));
 }
 
 /** Runs a prompt with the module's chosen platform/model. Returns null when not configured. */

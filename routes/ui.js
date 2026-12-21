@@ -135,6 +135,8 @@ import {
     toPublicAiPlatform,
 } from "../services/ai_platforms.js";
 import { AI_MODULES } from "../libs/ai_platforms.js";
+import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
+import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -429,7 +431,9 @@ export const uiRoutes = new Elysia()
                 const authorities = session?.authorities ?? [];
                 const canSee =
                     authorities.includes("USE_PAGE_ROLES") ||
-                    authorities.includes("USE_PAGE_AUTHORITIES");
+                    authorities.includes("USE_PAGE_AUTHORITIES") ||
+                    authorities.includes("USE_PAGE_AI_RULE_ENGINE") ||
+                    authorities.includes("USE_PAGE_AI_PLATFORMS");
                 if (!canSee && !session?.super_admin) {
                     return redirect("/app");
                 }
@@ -1775,12 +1779,16 @@ export const uiRoutes = new Elysia()
                 const aiModelOptions = scannerAccess.canSetAiModel
                     ? await loadAiPlatformOptions({ module: AI_MODULES.GEM_TENDER_ANALYSIS })
                     : null;
+                const aiAnalysisSettings = scannerAccess.canSetAiModel
+                    ? toPublicGemAiAnalysisSettings(await getGemAiAnalysisSetting())
+                    : null;
                 return render(
                     "gem-categories",
                     appPage(session, {
                         title: "Scanner — GEM Tenders — HammerByte",
                         scannerAccess,
                         aiModelOptions,
+                        aiAnalysisSettings,
                         tenderCategories,
                         inScopePhrases: [],
                         scannerVendors,
@@ -1838,6 +1846,17 @@ export const uiRoutes = new Elysia()
                         rules,
                     }),
                 );
+            })
+            .get("/app/ai", ({ session, redirect }) => {
+                const authorities = session?.authorities ?? [];
+                const isSuperAdmin = !!session?.super_admin;
+                if (isSuperAdmin || authorities.includes("USE_PAGE_AI_RULE_ENGINE")) {
+                    return redirect("/app/ai-rule-engine");
+                }
+                if (authorities.includes("USE_PAGE_AI_PLATFORMS")) {
+                    return redirect("/app/ai-platforms");
+                }
+                return redirect("/app");
             })
             .get("/app/ai-platforms", async ({ render, session, redirect }) => {
                 const currentUser = {

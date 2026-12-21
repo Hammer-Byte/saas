@@ -51,12 +51,26 @@ export async function getGemTenderAiAnalysisByTenderId({ tender_id }) {
         });
 }
 
-/** Random open, unassigned, untouched tenders ending within `within_days` that have no AI analysis yet. */
-export async function getGemTendersForAiAnalysis({ within_days = 15, limit = 10 }) {
-    const now = new Date();
-    const from = getIstDateTime(now);
-    const until = getIstDateTime(new Date(now.getTime() + within_days * 24 * 60 * 60 * 1000));
-    const safeLimit = Math.max(1, Math.min(Number(limit) || 10, 50));
+/**
+ * Random still-active tenders with no AI analysis yet, filtered by the saved settings.
+ * `untouched` = no assignee; `unassigned` = no eligibility/scope status yet. Each is yes | no | any.
+ */
+export async function getGemTendersForAiAnalysis({
+    batch_size = 10,
+    untouched = "yes",
+    unassigned = "yes",
+    ends_from_days = 0,
+    ends_within_days = 15,
+}) {
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const from = getIstDateTime(new Date(now + ends_from_days * dayMs));
+    const until = getIstDateTime(new Date(now + ends_within_days * dayMs));
+    const limit = Math.max(1, Math.min(Number(batch_size) || 10, 100));
+    const anyUntouched = untouched === "any" ? 1 : 0;
+    const wantUntouched = untouched === "yes" ? 1 : 0;
+    const anyUnassigned = unassigned === "any" ? 1 : 0;
+    const wantUnassigned = unassigned === "yes" ? 1 : 0;
     return await executeSQLQuery(
         (sql) => sql`
             SELECT GEM_TENDERS.id, GEM_TENDERS.tender_id, GEM_TENDERS.extracted_text
@@ -64,22 +78,24 @@ export async function getGemTendersForAiAnalysis({ within_days = 15, limit = 10 
             LEFT JOIN GEM_TENDER_AI_ANALYSES
                 ON GEM_TENDER_AI_ANALYSES.tender_id = GEM_TENDERS.id
             WHERE GEM_TENDER_AI_ANALYSES.id IS NULL
-              AND GEM_TENDERS.assignee_user_id IS NULL
-              AND GEM_TENDERS.eligible = FALSE
-              AND GEM_TENDERS.probably_eligible = FALSE
-              AND GEM_TENDERS.ineligible = FALSE
-              AND GEM_TENDERS.in_scope = FALSE
-              AND GEM_TENDERS.out_of_scope = FALSE
+              AND (${anyUntouched} = 1 OR (GEM_TENDERS.assignee_user_id IS NULL) = ${wantUntouched})
+              AND (${anyUnassigned} = 1 OR (
+                    GEM_TENDERS.eligible = FALSE
+                    AND GEM_TENDERS.probably_eligible = FALSE
+                    AND GEM_TENDERS.ineligible = FALSE
+                    AND GEM_TENDERS.in_scope = FALSE
+                    AND GEM_TENDERS.out_of_scope = FALSE
+                    AND (GEM_TENDERS.requires_review IS NULL OR GEM_TENDERS.requires_review = 0)
+                  ) = ${wantUnassigned})
               AND GEM_TENDERS.unattended = FALSE
               AND GEM_TENDERS.missed = FALSE
               AND GEM_TENDERS.hidden = FALSE
-              AND (GEM_TENDERS.requires_review IS NULL OR GEM_TENDERS.requires_review = 0)
               AND GEM_TENDERS.extracted_text IS NOT NULL
               AND GEM_TENDERS.end_date_time IS NOT NULL
               AND GEM_TENDERS.end_date_time > ${from}
               AND GEM_TENDERS.end_date_time <= ${until}
             ORDER BY RAND()
-            LIMIT ${safeLimit}
+            LIMIT ${limit}
         `,
     )
         .then((result) => Array.from(result ?? []))

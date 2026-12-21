@@ -9,14 +9,16 @@
 <main class="hb-main">
     <div class="container hb-page">
         <%- include('common/page-header', {
-            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'AI Platforms' }],
+            breadcrumbs: [{ href: '/app', label: 'App' }, { href: '/app/configuration', label: 'Configuration' }, { href: '/app/ai', label: 'AI' }, { label: 'Platforms' }],
             heading: 'AI Platforms',
             subtitle: 'Keys, API endpoints and available models per platform. Modules (for example the GEM Scanner) pick which platform and model to use.',
         }) %>
 
+        <%- include('common/ai-config-tabs', { activeAiTab: 'platforms' }) %>
+
         <div id="ai-platforms-alert" class="alert d-none" role="alert"></div>
 
-        <ul class="nav nav-tabs mb-3" id="ai-platforms-tabs" role="tablist">
+        <ul class="nav nav-pills mb-3" id="ai-platforms-tabs" role="tablist">
             <% platformRows.forEach(function (platform, index) { %>
                 <li class="nav-item" role="presentation">
                     <button
@@ -103,11 +105,12 @@
                                         id="ai-platform-models-<%= platform.slug %>"
                                         rows="5"
                                     ><%= platform.models.join('\n') %></textarea>
-                                    <div class="form-text">One model id per line. These are the choices shown in modules; the first is used for “Test connection”.</div>
+                                    <div class="form-text">One model id per line. These are the choices shown in modules; the first is used for “Test connection”. “Fetch models” loads the list from the platform using the key above (or the saved one).</div>
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2">
                                     <button type="submit" class="btn btn-primary">Save</button>
+                                    <button type="button" class="btn btn-outline-secondary ai-platform-fetch-btn">Fetch models</button>
                                     <button type="button" class="btn btn-outline-secondary ai-platform-test-btn">Test connection</button>
                                 </div>
                             </form>

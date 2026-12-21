@@ -4,6 +4,7 @@ import {
     AI_MODULES,
     AI_PLATFORM_DEFS,
     callAiPlatform,
+    listAiPlatformModels,
     parsePlatformModels,
 } from "../libs/ai_platforms.js";
 import { getAiModuleSettingByModule, upsertAiModuleSetting } from "../db/ai_module_settings.js";
@@ -152,6 +153,38 @@ export async function testAiPlatform({ params, body, cookie, set }) {
     }
 }
 
+/** Lists models via the platform API using the typed key/URL when given, else the saved ones. */
+export async function fetchAiPlatformModels({ params, body, cookie, set }) {
+    const gate = await requireManager({ cookie, set });
+    if (gate.error) return { error: gate.error };
+
+    const existingPlatform = await getAiPlatformBySlug({ slug: params.slug });
+    if (!existingPlatform) {
+        set.status = 404;
+        return { error: "AI platform not found" };
+    }
+    const typedBaseUrl = String(body?.base_url || "").trim().replace(/\/+$/, "");
+    if (typedBaseUrl && !/^https:\/\/[^\s]+$/i.test(typedBaseUrl)) {
+        set.status = 400;
+        return { error: "API URL must start with https://" };
+    }
+    const typedKey = String(body?.api_key || "").trim();
+    try {
+        const models = await listAiPlatformModels({
+            platform: {
+                ...existingPlatform,
+                api_key: typedKey || existingPlatform.api_key,
+                base_url: typedBaseUrl || existingPlatform.base_url,
+            },
+        });
+        set.status = 200;
+        return { models, message: `Fetched ${models.length} model(s). Review the list, then Save.` };
+    } catch (error) {
+        set.status = 400;
+        return { error: String(error?.message || error).slice(0, 400) };
+    }
+}
+
 /** Platforms a module can choose from (enabled, key set) plus the module's current choice. */
 export async function loadAiPlatformOptions({ module }) {
     const platforms = (await getAllAiPlatforms())
@@ -196,7 +229,7 @@ export async function updateAiModuleSetting({ params, body, cookie, set }) {
     }
     if (!String(platform.api_key || "").trim()) {
         set.status = 400;
-        return { error: `${platform.name} has no API key yet. Add it under AI Platforms.` };
+        return { error: `${platform.name} has no API key yet. Add it under Configuration → AI → Platforms.` };
     }
     const model = String(body.model || "").trim();
     if (!parsePlatformModels(platform.models).includes(model)) {

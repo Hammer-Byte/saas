@@ -11,18 +11,20 @@
 <main class="hb-main">
     <div class="container hb-page" id="ai-rule-engine-page" data-active-tab-id="<%= currentTab?.id || '' %>">
         <%- include('common/page-header', {
-            breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'AI Rule Engine' }],
+            breadcrumbs: [{ href: '/app', label: 'App' }, { href: '/app/configuration', label: 'Configuration' }, { href: '/app/ai', label: 'AI' }, { label: 'Rule Engine' }],
             heading: 'AI Rule Engine',
             subtitle: 'Organize public AI rules into tabs. Bodies are readable at /api/ai-rules/:id (GEM Scope = /api/scope, Eligibility = /api/rules).',
             actions: '<button type="button" class="btn btn-outline-primary" id="open-add-tab-btn" data-bs-toggle="modal" data-bs-target="#ai-rule-tab-modal">Add tab</button>',
         }) %>
+
+        <%- include('common/ai-config-tabs', { activeAiTab: 'rule-engine' }) %>
 
         <div id="ai-rule-engine-alert" class="alert d-none" role="alert"></div>
 
         <% if (!tabRows.length) { %>
             <div class="alert alert-warning">No tabs yet. Add a tab to start creating rules.</div>
         <% } else { %>
-            <ul class="nav nav-tabs mb-3" id="ai-rule-engine-tabs" role="tablist">
+            <ul class="nav nav-pills mb-3" id="ai-rule-engine-tabs" role="tablist">
                 <% tabRows.forEach(function (tab) { %>
                     <li class="nav-item" role="presentation">
                         <a

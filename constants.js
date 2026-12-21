@@ -219,11 +219,13 @@ export const GEM_TENDER_LOCK_MESSAGES = {
 export const GEM_TENDER_SCAN_TYPES = {
     DATE_RANGE: "date_range",
     ADHOC: "adhoc",
+    AI_ANALYSIS: "ai_analysis",
 };
 
 export const GEM_TENDER_SCAN_TYPE_LABELS = {
     [GEM_TENDER_SCAN_TYPES.DATE_RANGE]: "Date range",
     [GEM_TENDER_SCAN_TYPES.ADHOC]: "Add tender",
+    [GEM_TENDER_SCAN_TYPES.AI_ANALYSIS]: "AI analysis",
 };
 
 export const GEM_TENDER_SCAN_STATUSES = {
@@ -446,7 +448,7 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_PAGE_AI_PLATFORMS:
         "Open AI Platforms on the dashboard (manage platform keys, endpoints and models)",
     USE_GEM_SCANNER_AI_MODEL:
-        "Scanner: choose the AI platform and model used for GEM tender analysis",
+        "Scanner: configure AI tender analysis (platform, model, batch size and criteria)",
     ASSIGN_GEM_TENDER_ASSIGNEE: "Assign any user as GEM tender assignee",
     ASSIGN_GEM_TENDER_VENDOR: "Assign vendors on eligible GEM tenders",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "Bulk change GEM tender stage (comment required)",

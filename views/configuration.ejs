@@ -6,7 +6,7 @@
         <%- include('common/page-header', {
             breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Configuration' }],
             heading: 'Configuration',
-            subtitle: 'Roles and authorities for access control.',
+            subtitle: 'Roles, authorities and AI settings.',
         }) %>
 
         <div class="row g-4">
@@ -32,6 +32,20 @@
                             <div class="app-section-icon mb-3">A</div>
                             <h2 class="h5 text-dark mb-2">Authorities</h2>
                             <p class="text-secondary small mb-0">Manage authority catalog used for UI access.</p>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <% } %>
+
+            <% if (super_admin || (authorities || []).includes(AUTHORITIES.USE_PAGE_AI_RULE_ENGINE) || (authorities || []).includes(AUTHORITIES.USE_PAGE_AI_PLATFORMS)) { %>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="/app/ai" class="text-decoration-none">
+                    <div class="card border-0 shadow-sm h-100 app-section-card">
+                        <div class="card-body p-4">
+                            <div class="app-section-icon mb-3">AI</div>
+                            <h2 class="h5 text-dark mb-2">AI</h2>
+                            <p class="text-secondary small mb-0">Rule engine and AI platforms (keys, endpoints, models).</p>
                         </div>
                     </div>
                 </a>

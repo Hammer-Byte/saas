@@ -1,0 +1,90 @@
+import { logger } from "@hammerbyte/utils";
+import { executeSQLQuery } from "../libs/db.js";
+
+export async function createGemTenderAiBatch({ run_id, model, settings_json = null }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_TENDER_AI_BATCHES ${sql(
+                { run_id, model: String(model || "").slice(0, 128), settings_json },
+                "run_id",
+                "model",
+                "settings_json",
+            )}
+        `,
+    )
+        .then((result) => result.lastInsertRowid)
+        .catch((error) => {
+            logger.error(`createGemTenderAiBatch: ${error}`);
+        });
+}
+
+export async function createGemTenderAiBatchItem({
+    run_id,
+    position = 0,
+    gem_tender_row_id = null,
+    tender_id,
+    outcome,
+    status = null,
+    description = null,
+    error_message = null,
+}) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_TENDER_AI_BATCH_ITEMS ${sql(
+                {
+                    run_id,
+                    position,
+                    gem_tender_row_id,
+                    tender_id: String(tender_id || "").slice(0, 128),
+                    outcome,
+                    status: status ? String(status).slice(0, 128) : null,
+                    description: description || null,
+                    error_message: error_message ? String(error_message).slice(0, 2000) : null,
+                },
+                "run_id",
+                "position",
+                "gem_tender_row_id",
+                "tender_id",
+                "outcome",
+                "status",
+                "description",
+                "error_message",
+            )}
+        `,
+    )
+        .then((result) => result.lastInsertRowid)
+        .catch((error) => {
+            logger.error(`createGemTenderAiBatchItem: ${error}`);
+        });
+}
+
+export async function getGemTenderAiBatchByRunId({ run_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT *
+            FROM GEM_TENDER_AI_BATCHES
+            WHERE run_id = ${run_id}
+        `,
+    )
+        .then((result) => (result.length ? result[0] : null))
+        .catch((error) => {
+            logger.error(`getGemTenderAiBatchByRunId: ${error}`);
+            return null;
+        });
+}
+
+export async function getGemTenderAiBatchItemsByRunId({ run_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT *
+            FROM GEM_TENDER_AI_BATCH_ITEMS
+            WHERE run_id = ${run_id}
+            ORDER BY position ASC, id ASC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getGemTenderAiBatchItemsByRunId: ${error}`);
+            return [];
+        });
+}

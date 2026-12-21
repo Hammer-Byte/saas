@@ -1,4 +1,8 @@
-import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
+import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import {
+    getGemTenderAiBatchByRunId,
+    getGemTenderAiBatchItemsByRunId,
+} from "../db/gem_tender_ai_batches.js";
 import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
 import {
     getAllGemTenderScanRuns,
@@ -75,6 +79,25 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
     if (!run) {
         set.status = 404;
         return { error: "Scan run not found" };
+    }
+    if (run.scan_type === GEM_TENDER_SCAN_TYPES.AI_ANALYSIS) {
+        const batch = await getGemTenderAiBatchByRunId({ run_id: run.id });
+        let settings = null;
+        try {
+            settings = JSON.parse(batch?.settings_json || "null");
+        } catch {
+            settings = null;
+        }
+        set.status = 200;
+        return {
+            run,
+            items: [],
+            ai: {
+                model: batch?.model || null,
+                settings,
+                items: await getGemTenderAiBatchItemsByRunId({ run_id: run.id }),
+            },
+        };
     }
     const items = (await getGemTenderScanRunItemsByRunId({ run_id: run.id })).map((item) => ({
         ...item,

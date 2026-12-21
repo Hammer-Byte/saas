@@ -65,8 +65,10 @@
         )}</span>`;
     }
 
+    const isAiRun = (run) => run?.scan_type === "ai_analysis";
+
     function stopButton(run) {
-        if (!canStop || !isActive(run)) return "";
+        if (!canStop || !isActive(run) || isAiRun(run)) return "";
         if (run.status === "stopping") {
             return '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>Stopping…</button>';
         }
@@ -92,7 +94,9 @@
             <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
             <td>${statusBadge(run)}</td>
             <td>${escapeHtml(run.created_by_name || run.created_by_email || "—")}</td>
-            <td class="text-end fw-semibold">${num(run.tender_count)}</td>
+            <td class="text-end fw-semibold">${num(run.tender_count)}${
+                isAiRun(run) ? ' <span class="text-secondary small fw-normal">analyzed</span>' : ""
+            }</td>
             <td class="text-nowrap">${escapeHtml(formatDuration(run.duration_seconds))}${
                 isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
             }</td>
@@ -187,6 +191,88 @@
         </div>`;
     }
 
+    const AI_CRITERIA_LABELS = { yes: "Yes", no: "No", any: "Any" };
+
+    function aiCriteriaHtml(settings) {
+        if (!settings) return "";
+        const chips = [
+            `Batch size ${num(settings.batch_size)}`,
+            `Untouched: ${AI_CRITERIA_LABELS[settings.untouched] || settings.untouched}`,
+            `Unassigned: ${AI_CRITERIA_LABELS[settings.unassigned] || settings.unassigned}`,
+            `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
+        ]
+            .map((text) => `<span class="badge text-bg-light border me-1 mb-1">${escapeHtml(text)}</span>`)
+            .join("");
+        return `
+        <div class="border rounded bg-white px-3 py-2 mb-3">
+            <div class="text-secondary small mb-2">Criteria used for this batch</div>
+            <div>${chips}</div>
+        </div>`;
+    }
+
+    function aiDetailsHtml(payload) {
+        const ai = payload.ai || { items: [] };
+        const items = ai.items || [];
+        const analyzed = items.filter((item) => item.outcome === "analyzed").length;
+        const failed = items.filter((item) => item.outcome === "failed").length;
+        const stats = [
+            ["Picked", items.length, ""],
+            ["Analyzed", analyzed, analyzed ? "text-success" : ""],
+            ["Failed", failed, failed ? "text-danger" : ""],
+        ]
+            .map(
+                ([label, value, cls]) => `
+            <div class="col-4 col-md-3">
+                <div class="border rounded bg-white px-3 py-2 h-100">
+                    <div class="text-secondary small">${label}</div>
+                    <div class="h5 mb-0 ${cls}">${value}</div>
+                </div>
+            </div>`,
+            )
+            .join("");
+        const rows = items
+            .map((item) => {
+                const tender = item.gem_tender_row_id
+                    ? `<a href="/app/gem-tenders/${encodeURIComponent(item.gem_tender_row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(item.tender_id)}</code></a>`
+                    : `<code>${escapeHtml(item.tender_id)}</code>`;
+                const status =
+                    item.outcome === "failed"
+                        ? '<span class="badge bg-danger">Failed</span>'
+                        : `<span class="badge text-bg-primary text-capitalize">${escapeHtml(
+                              String(item.status || "—").replace(/_/g, " "),
+                          )}</span>`;
+                const explanation =
+                    item.outcome === "failed"
+                        ? `<span class="text-danger">${escapeHtml(item.error_message || "Unknown error")}</span>`
+                        : escapeHtml(item.description || "—");
+                return `
+                <tr>
+                    <td>${num(item.position)}</td>
+                    <td class="text-nowrap">${tender}</td>
+                    <td>${status}</td>
+                    <td>${explanation}</td>
+                </tr>`;
+            })
+            .join("");
+        const table = items.length
+            ? `
+            <div class="table-responsive bg-white border rounded">
+                <table class="table table-sm align-top mb-0 small">
+                    <thead class="table-light">
+                        <tr><th>#</th><th>Tender</th><th>Status</th><th>Explanation</th></tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`
+            : '<p class="text-secondary small mb-0">No tenders recorded for this batch.</p>';
+        return `
+        <div class="p-3">
+            <div class="row g-2 mb-3">${stats}</div>
+            ${aiCriteriaHtml(ai.settings)}
+            ${table}
+        </div>`;
+    }
+
     function detailsHtml(runId) {
         const payload = state.details.get(runId);
         if (!payload) {
@@ -194,6 +280,7 @@
                 state.loading.has(runId) ? "Loading details…" : "No details available."
             }</div>`;
         }
+        if (isAiRun(payload.run)) return aiDetailsHtml(payload);
         const items = payload.items || [];
         const run = payload.run || {};
         const sum = (key) => items.reduce((total, item) => total + num(item[key]), 0);
@@ -281,20 +368,23 @@
     }
 
     function runMetaHtml(run) {
-        const starter = run.created_by_name || run.created_by_email || "—";
+        const starter = isAiRun(run) ? "Hourly job" : run.created_by_name || run.created_by_email || "—";
+        const aiModel = state.details.get(run.id)?.ai?.model || "—";
         const rows = [
             ["Type", labels.type?.[run.scan_type] || run.scan_type || "—"],
-            [
-                "Date range",
-                run.date_start || run.date_end
-                    ? `${run.date_start || "—"} → ${run.date_end || "—"}`
-                    : "—",
-            ],
+            isAiRun(run)
+                ? ["Model", aiModel]
+                : [
+                      "Date range",
+                      run.date_start || run.date_end
+                          ? `${run.date_start || "—"} → ${run.date_end || "—"}`
+                          : "—",
+                  ],
             ["Started by", starter],
             ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
             ["Duration", formatDuration(run.duration_seconds)],
-            ["Searches", num(run.keyword_count)],
+            [isAiRun(run) ? "Tenders picked" : "Searches", num(run.keyword_count)],
         ]
             .map(
                 ([label, value]) => `
@@ -361,7 +451,7 @@
         render();
         try {
             const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
-            if (ok) state.details.set(runId, { run: data.run, items: data.items || [] });
+            if (ok) state.details.set(runId, { run: data.run, items: data.items || [], ai: data.ai || null });
         } catch (error) {
             console.error(error);
         } finally {
@@ -422,7 +512,7 @@
         try {
             const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
             if (ok) {
-                state.details.set(runId, { run: data.run, items: data.items || [] });
+                state.details.set(runId, { run: data.run, items: data.items || [], ai: data.ai || null });
                 render();
             }
         } catch (error) {

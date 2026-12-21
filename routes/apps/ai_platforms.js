@@ -1,5 +1,6 @@
 import { t } from "elysia";
 import {
+    fetchAiPlatformModels,
     getAiPlatformOptions,
     getAiPlatforms,
     testAiPlatform,
@@ -27,6 +28,14 @@ export default function (app) {
             params: t.Object({ slug: t.String({ minLength: 1, maxLength: 32 }) }),
             body: t.Object({ model: t.Optional(t.String({ maxLength: 128 })) }),
             detail: { tags: ["AI Platforms"], summary: "Send a tiny test prompt to a platform" },
+        })
+        .post("/platforms/:slug/models", fetchAiPlatformModels, {
+            params: t.Object({ slug: t.String({ minLength: 1, maxLength: 32 }) }),
+            body: t.Object({
+                api_key: t.Optional(t.String({ maxLength: 512 })),
+                base_url: t.Optional(t.String({ maxLength: 255 })),
+            }),
+            detail: { tags: ["AI Platforms"], summary: "Fetch the platform's available models" },
         })
         .get("/options", getAiPlatformOptions, {
             query: t.Object({ module: t.Optional(t.String({ maxLength: 64 })) }),

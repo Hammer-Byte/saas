@@ -1,13 +1,21 @@
 (() => {
     const options = window.__GEM_AI_MODEL__;
-    const form = document.getElementById("gem-ai-model-form");
-    if (!options || !form) return;
+    const settings = window.__GEM_AI_SETTINGS__;
+    const form = document.getElementById("gem-ai-settings-form");
+    if (!options || !settings || !form) return;
 
     const platformSelect = document.getElementById("gem-ai-platform");
     const modelSelect = document.getElementById("gem-ai-model");
-    const saveButton = document.getElementById("gem-ai-model-save-btn");
-    const alertEl = document.getElementById("gem-ai-model-alert");
+    const enabledInput = document.getElementById("gem-ai-enabled");
+    const batchSizeInput = document.getElementById("gem-ai-batch-size");
+    const untouchedSelect = document.getElementById("gem-ai-untouched");
+    const unassignedSelect = document.getElementById("gem-ai-unassigned");
+    const endsFromInput = document.getElementById("gem-ai-ends-from");
+    const endsWithinInput = document.getElementById("gem-ai-ends-within");
+    const saveButton = document.getElementById("gem-ai-settings-save-btn");
+    const alertEl = document.getElementById("gem-ai-settings-alert");
     const platforms = options.platforms || [];
+    const selected = options.selected;
 
     function fillModels(slug, selectedModel) {
         const platform = platforms.find((item) => item.slug === slug);
@@ -16,47 +24,68 @@
         );
     }
 
-    if (!platforms.length) {
+    enabledInput.checked = !!settings.enabled;
+    batchSizeInput.value = settings.batch_size;
+    untouchedSelect.value = settings.untouched;
+    unassignedSelect.value = settings.unassigned;
+    endsFromInput.value = settings.ends_from_days;
+    endsWithinInput.value = settings.ends_within_days;
+
+    if (platforms.length) {
+        platformSelect.replaceChildren(
+            ...platforms.map(
+                (platform) =>
+                    new Option(platform.name, platform.slug, false, platform.slug === selected?.platform_slug),
+            ),
+        );
+        fillModels(platformSelect.value, selected?.model);
+        platformSelect.addEventListener("change", () => fillModels(platformSelect.value, ""));
+    } else {
         platformSelect.replaceChildren(new Option("No platform is ready", ""));
-        modelSelect.replaceChildren();
         platformSelect.disabled = true;
         modelSelect.disabled = true;
-        saveButton.disabled = true;
+    }
+    if (!platforms.length) {
         window.showAlert(
             alertEl,
-            "Enable a platform and add its API key under AI Platforms first.",
+            "Enable a platform and add its API key under Configuration → AI → Platforms. The hourly job stays paused until then.",
             "warning",
         );
-        return;
+    } else if (!selected) {
+        window.showAlert(alertEl, "No model chosen yet — the hourly job stays paused until you save one.", "warning");
     }
 
-    const selected = options.selected;
-    platformSelect.replaceChildren(
-        ...platforms.map(
-            (platform) =>
-                new Option(platform.name, platform.slug, false, platform.slug === selected?.platform_slug),
-        ),
-    );
-    fillModels(platformSelect.value, selected?.model);
-    if (!selected) {
-        window.showAlert(alertEl, "No model chosen yet — AI analysis is paused until you save one.", "warning");
+    async function put(url, body) {
+        const response = await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Could not save");
+        return data;
     }
-
-    platformSelect.addEventListener("change", () => fillModels(platformSelect.value, ""));
 
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         window.hideAlert(alertEl);
         saveButton.disabled = true;
         try {
-            const response = await fetch("/api/ai-platforms/modules/gem_tender_analysis", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ platform_slug: platformSelect.value, model: modelSelect.value }),
+            await put("/api/gem-ai-analysis/settings", {
+                enabled: enabledInput.checked,
+                batch_size: Number(batchSizeInput.value),
+                untouched: untouchedSelect.value,
+                unassigned: unassignedSelect.value,
+                ends_from_days: Number(endsFromInput.value),
+                ends_within_days: Number(endsWithinInput.value),
             });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.error || "Could not save");
-            window.showAlert(alertEl, "AI model saved.", "success");
+            if (platforms.length) {
+                await put("/api/ai-platforms/modules/gem_tender_analysis", {
+                    platform_slug: platformSelect.value,
+                    model: modelSelect.value,
+                });
+            }
+            window.showAlert(alertEl, "AI analysis settings saved.", "success");
         } catch (error) {
             window.showAlert(alertEl, error.message);
         } finally {

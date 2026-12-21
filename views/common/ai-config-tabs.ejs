@@ -1,0 +1,14 @@
+<%
+    const aiTabAuthorities = authorities || [];
+    const aiTabs = [
+        { key: 'rule-engine', label: 'Rule Engine', href: '/app/ai-rule-engine', allowed: !!super_admin || aiTabAuthorities.includes(AUTHORITIES.USE_PAGE_AI_RULE_ENGINE) },
+        { key: 'platforms', label: 'Platforms', href: '/app/ai-platforms', allowed: !!super_admin || aiTabAuthorities.includes(AUTHORITIES.USE_PAGE_AI_PLATFORMS) },
+    ];
+%>
+<ul class="nav nav-tabs mb-4" aria-label="AI configuration">
+    <% aiTabs.filter(function (tab) { return tab.allowed; }).forEach(function (tab) { %>
+        <li class="nav-item">
+            <a class="nav-link <%= activeAiTab === tab.key ? 'active' : '' %>" href="<%= tab.href %>" <%- activeAiTab === tab.key ? 'aria-current="page"' : '' %>><%= tab.label %></a>
+        </li>
+    <% }) %>
+</ul>

@@ -1,4 +1,3 @@
-import { logger } from "@hammerbyte/utils";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
 
 const MAX_TENDER_CHARS = 60000;
@@ -22,35 +21,30 @@ function parseJsonObject(text) {
     }
 }
 
-/** Returns { status, description, raw_json, model } or null when skipped/failed. */
+/** Returns { status, description, raw_json, model }. Throws with a readable message on any failure. */
 export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
     const rule = String(ruleText || "").trim();
     const tenderText = String(extractedText || "").trim().slice(0, MAX_TENDER_CHARS);
-    if (!rule || !tenderText) return null;
+    if (!rule) throw new Error("The AI rule body is empty");
+    if (!tenderText) throw new Error("The tender has no extracted text");
 
-    try {
-        const result = await runAiModulePrompt({
-            module: AI_MODULES.GEM_TENDER_ANALYSIS,
-            system: `${rule}\n\n${OUTPUT_INSTRUCTION}`,
-            user: tenderText,
-            maxTokens: MAX_OUTPUT_TOKENS,
-            json: true,
-        });
-        if (!result) return null;
-        const parsed = parseJsonObject(result.text);
-        const status = String(parsed?.status || "").trim();
-        if (!status) {
-            logger.error(`gem ai analysis: unparseable response: ${result.text.slice(0, 300)}`);
-            return null;
-        }
-        return {
-            status,
-            description: String(parsed?.description || "").trim(),
-            raw_json: JSON.stringify(parsed),
-            model: `${result.platform_slug}/${result.model}`,
-        };
-    } catch (error) {
-        logger.error(`gem ai analysis: ${error}`);
-        return null;
+    const result = await runAiModulePrompt({
+        module: AI_MODULES.GEM_TENDER_ANALYSIS,
+        system: `${rule}\n\n${OUTPUT_INSTRUCTION}`,
+        user: tenderText,
+        maxTokens: MAX_OUTPUT_TOKENS,
+        json: true,
+    });
+    if (!result) throw new Error("No usable AI platform/model is configured");
+    const parsed = parseJsonObject(result.text);
+    const status = String(parsed?.status || "").trim();
+    if (!status) {
+        throw new Error(`Unparseable AI response: ${String(result.text).slice(0, 200)}`);
     }
+    return {
+        status,
+        description: String(parsed?.description || "").trim(),
+        raw_json: JSON.stringify(parsed),
+        model: `${result.platform_slug}/${result.model}`,
+    };
 }

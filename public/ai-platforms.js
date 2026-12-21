@@ -47,6 +47,23 @@
             }
         });
 
+        form.querySelector(".ai-platform-fetch-btn")?.addEventListener("click", async (event) => {
+            const button = event.currentTarget;
+            hideAlert(parts.alertEl);
+            button.disabled = true;
+            try {
+                const payload = { base_url: parts.url.value.trim() };
+                if (parts.key.value.trim()) payload.api_key = parts.key.value.trim();
+                const data = await send(`/api/ai-platforms/platforms/${parts.slug}/models`, "POST", payload);
+                parts.models.value = data.models.join("\n");
+                showAlert(parts.alertEl, data.message, "success");
+            } catch (error) {
+                showAlert(parts.alertEl, error.message);
+            } finally {
+                button.disabled = false;
+            }
+        });
+
         form.querySelector(".ai-platform-test-btn")?.addEventListener("click", async (event) => {
             const button = event.currentTarget;
             hideAlert(parts.alertEl);

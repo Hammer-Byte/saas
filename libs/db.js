@@ -1074,6 +1074,58 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_AI_ANALYSIS_SETTINGS (
+            id INT PRIMARY KEY,
+            enabled TINYINT(1) NOT NULL DEFAULT 1,
+            batch_size INT NOT NULL DEFAULT 10,
+            untouched VARCHAR(8) NOT NULL DEFAULT 'yes',
+            unassigned VARCHAR(8) NOT NULL DEFAULT 'yes',
+            ends_from_days INT NOT NULL DEFAULT 0,
+            ends_within_days INT NOT NULL DEFAULT 15,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_by INT NULL,
+            CONSTRAINT fk_gem_ai_analysis_settings_updated_by
+                FOREIGN KEY (updated_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
+        `INSERT IGNORE INTO GEM_AI_ANALYSIS_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_BATCHES (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            run_id INT NOT NULL,
+            model VARCHAR(128) NOT NULL,
+            settings_json TEXT NULL,
+            UNIQUE KEY uq_gem_tender_ai_batches_run (run_id),
+            CONSTRAINT fk_gem_tender_ai_batches_run
+                FOREIGN KEY (run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_BATCH_ITEMS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            run_id INT NOT NULL,
+            position INT NOT NULL DEFAULT 0,
+            gem_tender_row_id INT NULL,
+            tender_id VARCHAR(128) NOT NULL,
+            outcome VARCHAR(16) NOT NULL,
+            status VARCHAR(128) NULL,
+            description TEXT NULL,
+            error_message TEXT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_gem_tender_ai_batch_items_run (run_id),
+            CONSTRAINT fk_gem_tender_ai_batch_items_run
+                FOREIGN KEY (run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_ai_batch_items_tender
+                FOREIGN KEY (gem_tender_row_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVERS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(128) NOT NULL,
