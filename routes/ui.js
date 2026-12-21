@@ -139,6 +139,8 @@ import {
 import { AI_MODULES } from "../libs/ai_platforms.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
+import { getAllGemTenderEmailsByTenderId } from "../db/gem_tender_emails.js";
+import { getSmtpAccountsForTenderEmail } from "../services/gem_tender_emails.js";
 import { canUseJobs } from "../services/jobs.js";
 import {
     attachViewersToServers,
@@ -189,6 +191,7 @@ import {
     GEM_TENDER_FILING_MIN_DOCUMENTS,
     GEM_TENDER_PIPELINE_STAGES,
     GEM_TENDER_PRIORITY_LABELS,
+    GEM_TENDER_EMAIL_DEFAULT_CC,
     GEM_TENDER_STAGE_LABELS,
     GEM_TENDER_LOCK_MESSAGES,
     INQUIRY_FOLLOWUP_DAY_OFFSETS,
@@ -2078,6 +2081,11 @@ export const uiRoutes = new Elysia()
                         GEM_TENDER_PRIORITY_LABELS,
                         GEM_TENDER_FILING_MIN_DOCUMENTS,
                         GEM_TENDER_LOCK_MESSAGES,
+                        tenderEmails: await getAllGemTenderEmailsByTenderId({
+                            gem_tender_id: tender.id,
+                        }),
+                        smtpAccounts: await getSmtpAccountsForTenderEmail({ user_id: session?.id }),
+                        GEM_TENDER_EMAIL_DEFAULT_CC,
                     }));
                 },
             ),

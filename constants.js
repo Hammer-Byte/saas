@@ -216,6 +216,9 @@ export const GEM_TENDER_LOCK_MESSAGES = {
     ALREADY_FILED: "Tender Already Filed",
 };
 
+/** Prefilled CC when composing an email from a GEM tender. */
+export const GEM_TENDER_EMAIL_DEFAULT_CC = "support@hammerbyte.co.in";
+
 export const GEM_TENDER_SCAN_TYPES = {
     DATE_RANGE: "date_range",
     ADHOC: "adhoc",

@@ -47,11 +47,52 @@ export async function verifySmtpConnection(account) {
     await createSmtpTransport(account).verify();
 }
 
-export async function sendSmtpTestEmail(account, { to }) {
-    await createSmtpTransport(account).sendMail({
+/** Turns a USER_SMTP_ACCOUNTS row into the plain-password shape the send helpers expect. */
+export async function toSmtpAccount(row) {
+    return {
+        host: row.host,
+        port: row.port,
+        secure: !!row.secure,
+        username: row.username,
+        password: await decryptSmtpPassword(row.password_encrypted),
+        from_name: row.from_name || null,
+        from_email: row.from_email,
+    };
+}
+
+/** Plain-text alternative for an HTML body (also used as the text part of HTML mails). */
+export function htmlToPlainText(html) {
+    return String(html || "")
+        .replace(/<(style|script)[\s\S]*?<\/\1>/gi, "")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+}
+
+/** Sends one mail through a user's SMTP account. Give `html` and/or `text`. Returns the message id. */
+export async function sendSmtpEmail(account, { to, cc, subject, html, text }) {
+    const info = await createSmtpTransport(account).sendMail({
         from: account.from_name
             ? { name: account.from_name, address: account.from_email }
             : account.from_email,
+        to,
+        ...(cc ? { cc } : {}),
+        subject,
+        ...(html ? { html, text: text || htmlToPlainText(html) } : { text }),
+    });
+    return info?.messageId || null;
+}
+
+export async function sendSmtpTestEmail(account, { to }) {
+    await sendSmtpEmail(account, {
         to,
         subject: "SMTP test — HammerByte",
         text: "This is a test email confirming your SMTP account settings work.",

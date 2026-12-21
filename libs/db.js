@@ -1167,6 +1167,35 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_EMAILS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            gem_tender_id INT NOT NULL,
+            sent_by INT NULL,
+            smtp_account_id INT NULL,
+            from_email VARCHAR(255) NOT NULL,
+            to_emails VARCHAR(2000) NOT NULL,
+            cc_emails VARCHAR(2000) NULL,
+            subject VARCHAR(255) NOT NULL,
+            body_html MEDIUMTEXT NOT NULL,
+            message_id VARCHAR(255) NULL,
+            sent_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_gem_tender_emails_tender (gem_tender_id),
+            CONSTRAINT fk_gem_tender_emails_tender
+                FOREIGN KEY (gem_tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_emails_sent_by
+                FOREIGN KEY (sent_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_emails_smtp_account
+                FOREIGN KEY (smtp_account_id)
+                REFERENCES USER_SMTP_ACCOUNTS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS SERVERS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(128) NOT NULL,
