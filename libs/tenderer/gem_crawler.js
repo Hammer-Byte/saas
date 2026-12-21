@@ -2,6 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import { join } from "path";
 import { logger } from "@hammerbyte/utils";
 import { toDbDateTime } from "../date.js";
+import { normalizeIndianPhone } from "../phone.js";
 import {
     NO_IN_SCOPE_PHRASE_REASON,
     findAllInScopePhrases,
@@ -467,14 +468,7 @@ const extractDocumentsRequired = (text) => {
 function normalizePhoneValue(value) {
     const raw = cleanValue(value);
     if (!raw) return null;
-    // Keep digits; drop trailing separators from PDF layout (e.g. "09925-582147-").
-    const digits = raw.replace(/[^\d]/g, "");
-    if (digits.length < 10) return null;
-    if (digits.length === 10) return digits;
-    if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
-    if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
-    if (digits.length > 12) return digits.slice(-10);
-    return digits;
+    return normalizeIndianPhone(raw);
 }
 
 function buyerDetailsBlock(text) {

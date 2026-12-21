@@ -121,7 +121,11 @@
     modalElement.addEventListener("show.bs.modal", () => {
         hideAlert(modalAlert);
         setStep("compose");
-        toInput.value = page.buyerEmail || "";
+        // Every email found on the tender (buyer, HOD) is a default recipient.
+        const foundEmails = [page.buyerEmail, page.hodEmail]
+            .map((email) => String(email || "").trim())
+            .filter(Boolean);
+        toInput.value = [...new Map(foundEmails.map((email) => [email.toLowerCase(), email])).values()].join(", ");
         ccInput.value = page.defaultCc || "";
         subjectInput.value = `Regarding GeM tender ${page.tenderNumber}`;
         bodyEditor.innerHTML = "";
