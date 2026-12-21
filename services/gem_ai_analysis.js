@@ -15,6 +15,7 @@ const MAX_DAYS = 365;
 export function toPublicGemAiAnalysisSettings(setting) {
     return {
         enabled: !!Number(setting.enabled),
+        apply_action: !!Number(setting.apply_action),
         batch_size: Number(setting.batch_size),
         untouched: setting.untouched,
         unassigned: setting.unassigned,
@@ -58,6 +59,7 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
 
     await updateGemAiAnalysisSettingById({
         enabled: body.enabled,
+        apply_action: body.apply_action,
         batch_size: body.batch_size,
         untouched: body.untouched,
         unassigned: body.unassigned,

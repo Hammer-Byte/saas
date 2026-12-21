@@ -19,6 +19,7 @@ export default function (app) {
         .put("/settings", updateGemAiAnalysisSettings, {
             body: t.Object({
                 enabled: t.Boolean(),
+                apply_action: t.Boolean(),
                 batch_size: t.Integer({ minimum: 1, maximum: 100 }),
                 untouched: t.Union([t.Literal("yes"), t.Literal("no"), t.Literal("any")]),
                 unassigned: t.Union([t.Literal("yes"), t.Literal("no"), t.Literal("any")]),

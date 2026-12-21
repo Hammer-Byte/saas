@@ -1130,6 +1130,81 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
     });
 }
 
+/**
+ * Applies an AI-decided eligibility choice to one tender on behalf of `currentUser`.
+ * With `claim`, an unassigned tender is assigned to that user first; without it (the hourly job) only
+ * unassigned tenders are touched and they stay unassigned. Returns { applied, message }; never throws for a refusal.
+ */
+export async function applyGemTenderAiAction({
+    gemTender,
+    choice,
+    comment,
+    currentUser,
+    claim = true,
+}) {
+    if (!choice || !ELIGIBILITY_CHOICE_VALUES.has(choice)) {
+        return { applied: false, message: "The AI made no decision to apply" };
+    }
+    const previousChoice = eligibilityChoiceOf(gemTender);
+    if (previousChoice === choice) {
+        return { applied: false, message: `Already marked ${eligibilityLabel(choice).toLowerCase()}` };
+    }
+    if (isTenderLocked(gemTender)) {
+        return { applied: false, message: "The tender is locked, so the decision was not applied" };
+    }
+    const previousStage = knownStageOrNull(gemTender.stage);
+    if (previousStage === GEM_TENDER_STAGES.FILED) {
+        return { applied: false, message: "The tender is already filed, so the decision was not applied" };
+    }
+
+    const activities = [];
+    const assigneeId = asAssigneeId(gemTender.assignee_user_id);
+    if (!claim) {
+        if (assigneeId >= 1) {
+            return { applied: false, message: "Already assigned, so the decision was not applied" };
+        }
+    } else if (!(assigneeId >= 1)) {
+        const claimed = await claimUnassignedGemTenderById({
+            id: gemTender.id,
+            assignee_user_id: currentUser.id,
+        });
+        if (!claimed) {
+            return { applied: false, message: "The tender was just taken by someone else" };
+        }
+        activities.push("Assigned to themselves (AI analysis action)");
+    } else if (!canBulkManageAnyTender(currentUser) && assigneeId !== Number(currentUser.id)) {
+        return { applied: false, message: "Assigned to someone else, so the decision was not applied" };
+    }
+
+    const choicePatch = eligibilityPatch({ choice });
+    await updateGemTenderById({ id: gemTender.id, ...choicePatch });
+    try {
+        await assignGemTenderPriorityById({ id: gemTender.id });
+    } catch (error) {
+        logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
+    }
+    if (!claim) activities.push("Decision applied by the hourly AI analysis");
+    activities.push(
+        ...eligibilityActivities({ previousChoice, choice, previousStage, patch: choicePatch }),
+    );
+    const reason = String(comment || "").trim();
+    if (reason && REASON_COMMENT_CHOICES.has(choice)) {
+        const commentId = await createGemTenderComment({
+            gem_tender_id: gemTender.id,
+            user_id: currentUser.id,
+            comment: `AI analysis: ${reason}`,
+            kind: choice,
+        });
+        if (commentId) activities.push(`Added comment: "${quotePreview(reason)}"`);
+    }
+    await logActivities({
+        gem_tender_id: gemTender.id,
+        user_id: currentUser.id,
+        activities,
+    });
+    return { applied: true, message: `Marked ${eligibilityLabel(choice).toLowerCase()}` };
+}
+
 /** Bulk Eligible / Not eligible / Out of scope; the negative choices lock and hide the tender. */
 export async function bulkSetGemTenderEligibility({ body, cookie, set }) {
     const start = await startBulk({ body, cookie, set });

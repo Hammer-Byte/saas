@@ -180,6 +180,16 @@
                                         <label class="form-check-label" for="gem-ai-enabled">Hourly job enabled</label>
                                     </div>
                                 </div>
+                                <div class="col-12">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="gem-ai-apply-action" />
+                                        <label class="form-check-label" for="gem-ai-apply-action">Apply the AI decision to the tender</label>
+                                    </div>
+                                    <div class="form-text">
+                                        When on, the hourly job also marks each analysed tender eligible / not eligible / out of scope etc. as the AI decides
+                                        (only tenders with no assignee; they stay unassigned). Changes are recorded under the user who last saved these settings.
+                                    </div>
+                                </div>
                                 <div class="col-6 col-md-3">
                                     <label for="gem-ai-batch-size" class="form-label">Tenders per batch</label>
                                     <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="100" step="1" required />

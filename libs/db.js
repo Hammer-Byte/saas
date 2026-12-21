@@ -1132,6 +1132,11 @@ export async function generateDBTables() {
                 ON UPDATE CASCADE
         )`,
         `INSERT IGNORE INTO GEM_AI_ANALYSIS_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_AI_ANALYSIS_ACTION_SETTINGS (
+            id INT PRIMARY KEY,
+            apply_action TINYINT(1) NOT NULL DEFAULT 0
+        )`,
+        `INSERT IGNORE INTO GEM_AI_ANALYSIS_ACTION_SETTINGS (id) VALUES (1)`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_BATCHES (
             id INT AUTO_INCREMENT PRIMARY KEY,
             run_id INT NOT NULL,

@@ -9,7 +9,19 @@ const MAX_OUTPUT_TOKENS = 1500;
 const OUTPUT_INSTRUCTION = `---
 Analyze the tender document provided by the user against the rules above.
 Respond ONLY with valid JSON (no markdown, no code fences):
-{"status":"<your assessment>","description":"<brief reason, based on the rules above>"}`;
+{"status":"<your assessment>","description":"<brief reason, based on the rules above>","action":"<decision>"}
+"action" is the decision to record on the tender and must be exactly one of:
+eligible, probably_eligible, in_scope, ineligible, out_of_scope, requires_review, none.
+Use "none" when the rules above do not give a clear decision.`;
+
+export const GEM_AI_ACTIONS = [
+    "eligible",
+    "probably_eligible",
+    "in_scope",
+    "ineligible",
+    "out_of_scope",
+    "requires_review",
+];
 
 function parseJsonObject(text) {
     const raw = String(text || "").trim();
@@ -47,6 +59,9 @@ export async function analyzeGemTenderWithAi({ extractedText, ruleText }) {
     return {
         status,
         description: String(parsed?.description || "").trim(),
+        action: GEM_AI_ACTIONS.includes(String(parsed?.action || "").trim().toLowerCase())
+            ? String(parsed.action).trim().toLowerCase()
+            : null,
         raw_json: JSON.stringify(parsed),
         model: `${result.platform_slug}/${result.model}`,
     };

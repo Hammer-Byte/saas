@@ -1,5 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { getGemTenderById } from "../db/gem_tenders.js";
 import { getAiRuleById } from "../db/ai_rules.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import {
@@ -9,6 +10,8 @@ import {
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { AI_MODULES, resolveAiModule } from "./ai_platforms.js";
+import { getUserById } from "../db/users.js";
+import { applyGemTenderAiAction } from "../services/gem_tenders.js";
 import { getIstDateTime } from "./date.js";
 import { GEM_AI_RULE_ID as AI_RULE_ID, analyzeGemTenderWithAi } from "./gem_ai_analysis.js";
 
@@ -48,6 +51,7 @@ async function runAiAnalysisCycle() {
             run_id: runId,
             model: `${resolved.platform.slug}/${resolved.model}`,
             settings_json: JSON.stringify({
+                apply_action: !!Number(settings.apply_action),
                 batch_size: Number(settings.batch_size),
                 untouched: settings.untouched,
                 unassigned: settings.unassigned,
@@ -55,6 +59,12 @@ async function runAiAnalysisCycle() {
                 ends_within_days: Number(settings.ends_within_days),
             }),
         });
+
+        // Decisions are recorded as the user who last saved the settings.
+        const actingUser =
+            Number(settings.apply_action) && Number(settings.updated_by) >= 1
+                ? await getUserById({ id: Number(settings.updated_by) })
+                : null;
 
         let analyzed = 0;
         let failed = 0;
@@ -72,6 +82,23 @@ async function runAiAnalysisCycle() {
                     description: analysis.description,
                     raw_json: analysis.raw_json,
                 });
+                let actionNote = "";
+                if (actingUser && analysis.action) {
+                    try {
+                        const gemTender = await getGemTenderById({ id: tender.id });
+                        const action = await applyGemTenderAiAction({
+                            gemTender,
+                            choice: analysis.action,
+                            comment: analysis.description,
+                            currentUser: actingUser,
+                            claim: false,
+                        });
+                        actionNote = `Action: ${action.message}`;
+                    } catch (error) {
+                        logger.error(`gem ai action ${tender.tender_id}: ${error}`);
+                        actionNote = "Action: could not be applied";
+                    }
+                }
                 await createGemTenderAiBatchItem({
                     run_id: runId,
                     position: index + 1,
@@ -79,7 +106,7 @@ async function runAiAnalysisCycle() {
                     tender_id: tender.tender_id,
                     outcome: "analyzed",
                     status: analysis.status,
-                    description: analysis.description,
+                    description: [analysis.description, actionNote].filter(Boolean).join("\n"),
                 });
                 analyzed += 1;
             } catch (error) {

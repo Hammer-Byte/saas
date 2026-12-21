@@ -4,7 +4,7 @@ import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import { GEM_AI_RULE_ID, analyzeGemTenderWithAi } from "../libs/gem_ai_analysis.js";
 import { getCurrentUser } from "./authentication.js";
-import { canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
+import { applyGemTenderAiAction, canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
 
 const runningTenderIds = new Set();
 
@@ -77,6 +77,20 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
             activity: `Ran AI analysis: ${analysis.status}`,
         });
 
+        let action = { applied: false, message: "The AI made no decision to apply" };
+        if (analysis.action) {
+            try {
+                action = await applyGemTenderAiAction({
+                    gemTender: existingTender,
+                    choice: analysis.action,
+                    comment: analysis.description,
+                    currentUser,
+                });
+            } catch (error) {
+                action = { applied: false, message: `Could not apply the decision: ${error?.message || error}` };
+            }
+        }
+
         set.status = 200;
         return {
             message: "AI analysis completed",
@@ -84,7 +98,10 @@ export async function addGemTenderAiAnalysis({ params, cookie, set }) {
                 status: analysis.status,
                 description: analysis.description,
                 model: analysis.model,
+                action: analysis.action,
             },
+            action_applied: action.applied,
+            action_message: action.message,
         };
     } finally {
         runningTenderIds.delete(existingTender.id);

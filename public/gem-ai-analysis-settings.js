@@ -7,6 +7,7 @@
     const platformSelect = document.getElementById("gem-ai-platform");
     const modelSelect = document.getElementById("gem-ai-model");
     const enabledInput = document.getElementById("gem-ai-enabled");
+    const applyActionInput = document.getElementById("gem-ai-apply-action");
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
     const untouchedSelect = document.getElementById("gem-ai-untouched");
     const unassignedSelect = document.getElementById("gem-ai-unassigned");
@@ -25,6 +26,7 @@
     }
 
     enabledInput.checked = !!settings.enabled;
+    applyActionInput.checked = !!settings.apply_action;
     batchSizeInput.value = settings.batch_size;
     untouchedSelect.value = settings.untouched;
     unassignedSelect.value = settings.unassigned;
@@ -73,6 +75,7 @@
         try {
             await put("/api/gem-ai-analysis/settings", {
                 enabled: enabledInput.checked,
+                apply_action: applyActionInput.checked,
                 batch_size: Number(batchSizeInput.value),
                 untouched: untouchedSelect.value,
                 unassigned: unassignedSelect.value,
