@@ -203,7 +203,7 @@
     function aiCriteriaHtml(settings) {
         if (!settings) return "";
         if (settings.manual) {
-            return '<p class="small text-secondary mb-2">Run by hand from the tender page (a batch of one).</p>';
+            return '<p class="small text-secondary mb-2">Run by hand (tender page or Add tenders).</p>';
         }
         const chips = [
             `Batch size ${num(settings.batch_size)}`,
@@ -223,9 +223,11 @@
         const items = ai.items || [];
         const analyzed = items.filter((item) => item.outcome === "analyzed").length;
         const failed = items.filter((item) => item.outcome === "failed").length;
+        const skipped = items.filter((item) => item.outcome === "skipped").length;
         const stats = [
             ["Picked", items.length, ""],
             ["Analyzed", analyzed, analyzed ? "text-success" : ""],
+            ...(skipped ? [["Skipped", skipped, "text-secondary"]] : []),
             ["Failed", failed, failed ? "text-danger" : ""],
         ]
             .map(
@@ -244,13 +246,17 @@
                     ? `<a href="/app/gem-tenders/${encodeURIComponent(item.gem_tender_row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(item.tender_id)}</code></a>`
                     : `<code>${escapeHtml(item.tender_id)}</code>`;
                 const status =
-                    item.outcome === "failed"
+                    item.outcome === "skipped"
+                        ? '<span class="badge bg-secondary">Skipped</span>'
+                        : item.outcome === "failed"
                         ? '<span class="badge bg-danger">Failed</span>'
                         : `<span class="badge text-bg-primary text-capitalize">${escapeHtml(
                               String(item.status || "—").replace(/_/g, " "),
                           )}</span>`;
                 const explanation =
-                    item.outcome === "failed"
+                    item.outcome === "skipped"
+                        ? `<span class="text-secondary">${escapeHtml(item.error_message || "Skipped")}</span>`
+                        : item.outcome === "failed"
                         ? `<span class="text-danger">${escapeHtml(item.error_message || "Unknown error")}</span>`
                         : escapeHtml(item.description || "—");
                 return `

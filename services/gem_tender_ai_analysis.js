@@ -1,12 +1,18 @@
+import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getIstDateTime } from "../libs/date.js";
 import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
 import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
-import { getGemTenderById } from "../db/gem_tenders.js";
+import { getAllGemTenderIds, getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
-import { GEM_AI_RULE_ID, analyzeGemTenderWithAi, checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
+import {
+    GEM_AI_RULE_ID,
+    analyzeGemTenderWithAi,
+    checkGemTenderAiCriteria,
+    checkGemTenderAiJobCriteria,
+} from "../libs/gem_ai_analysis.js";
 import {
     effectiveGemAiPromptTemplate,
     resolveGemAiPrompt,
@@ -228,5 +234,134 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         };
     } finally {
         runningTenderIds.delete(existingTender.id);
+    }
+}
+
+/** Why AI analysis cannot run at all right now (no model configured), or null when it can. */
+export async function getGemTenderAiSetupError() {
+    const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
+    return resolved
+        ? null
+        : "No AI platform/model is configured for tender analysis (Scanner → AI analysis)";
+}
+
+/**
+ * "Add tenders" with the AI box ticked: for each newly added tender (GeM bid numbers) inside the hourly job's
+ * criteria run analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
+ * Never throws: the tenders are already added whatever happens here.
+ */
+export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser }) {
+    try {
+        const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
+        if (!resolved || !tenderIds?.length) return;
+        const settings = await getGemAiAnalysisSetting();
+        const rowIds = await getAllGemTenderIds();
+
+        const runId = await createGemTenderScanRun({
+            scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
+            keyword_count: tenderIds.length,
+            created_by: currentUser.id,
+        });
+        if (!runId) return;
+        await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
+        await createGemTenderAiBatch({
+            run_id: runId,
+            model: `${resolved.platform.slug}/${resolved.model}`,
+            settings_json: JSON.stringify({ manual: true, source: "add_tender" }),
+        });
+
+        let analyzed = 0;
+        let failed = 0;
+        for (const [index, bidNumber] of tenderIds.entries()) {
+            const position = index + 1;
+            const rowId = rowIds.get(String(bidNumber));
+            const item = { run_id: runId, position, gem_tender_row_id: rowId || null, tender_id: bidNumber };
+            try {
+                const tender = rowId ? await getGemTenderById({ id: rowId }) : null;
+                if (!tender) throw new Error("Tender not found after adding");
+                const criteria = checkGemTenderAiJobCriteria(tender, settings);
+                if (!criteria.matches) {
+                    await createGemTenderAiBatchItem({
+                        ...item,
+                        outcome: "skipped",
+                        error_message: `Outside the AI analysis criteria: ${criteria.reason}`,
+                    });
+                    continue;
+                }
+                const analysis = await analyzeGemTenderWithAi({
+                    extractedText: tender.extracted_text,
+                    promptTemplate: settings.prompt_template,
+                });
+                await upsertGemTenderAiAnalysis({
+                    tender_id: tender.id,
+                    ai_rule_id: GEM_AI_RULE_ID,
+                    model: analysis.model,
+                    status: analysis.status,
+                    description: analysis.description,
+                    raw_json: analysis.raw_json,
+                });
+                await createGemTenderAiAnalysisRun({
+                    tender_id: tender.id,
+                    ai_rule_id: GEM_AI_RULE_ID,
+                    model: analysis.model,
+                    platform: analysis.platform_slug,
+                    status: analysis.status,
+                    description: analysis.description,
+                    action: analysis.action,
+                    system_prompt: null,
+                    user_prompt: analysis.prompt,
+                    raw_response: analysis.rawResponse,
+                    input_tokens: analysis.input_tokens,
+                    output_tokens: analysis.output_tokens,
+                });
+                await logGemTenderActivity({
+                    gem_tender_id: tender.id,
+                    user_id: currentUser.id,
+                    activity: `Ran AI analysis: ${analysis.status}`,
+                });
+                let actionNote = "Action: the AI made no decision to apply";
+                if (analysis.action) {
+                    try {
+                        const action = await applyGemTenderAiAction({
+                            gemTender: tender,
+                            choice: analysis.action,
+                            comment: analysis.description,
+                            currentUser,
+                        });
+                        actionNote = `Action: ${action.message}`;
+                    } catch (error) {
+                        actionNote = `Action: could not be applied (${error?.message || error})`;
+                    }
+                }
+                await createGemTenderAiBatchItem({
+                    ...item,
+                    outcome: "analyzed",
+                    status: analysis.status,
+                    description: [analysis.description, actionNote].filter(Boolean).join("\n"),
+                });
+                analyzed += 1;
+            } catch (error) {
+                failed += 1;
+                await createGemTenderAiBatchItem({
+                    ...item,
+                    outcome: "failed",
+                    error_message: String(error?.message || error),
+                });
+            }
+        }
+
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: !failed
+                ? GEM_TENDER_SCAN_STATUSES.COMPLETED
+                : analyzed
+                  ? GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS
+                  : GEM_TENDER_SCAN_STATUSES.FAILED,
+            tender_count: analyzed,
+            error_message: failed ? `${failed} of ${tenderIds.length} tender(s) failed` : null,
+            finished_on: getIstDateTime(),
+        });
+    } catch (error) {
+        logger.error(`runGemTenderAiAnalysisForTenders: ${error}`);
     }
 }

@@ -1485,6 +1485,17 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         };
     });
 
+    const runAiAnalysis = !!body?.run_ai_analysis;
+    // Services import each other both ways, so load the AI service lazily.
+    const aiService = runAiAnalysis ? await import("./gem_tender_ai_analysis.js") : null;
+    if (aiService) {
+        const setupError = await aiService.getGemTenderAiSetupError();
+        if (setupError) {
+            set.status = 400;
+            return { error: setupError, processing: false };
+        }
+    }
+
     const runId = await createGemTenderScanRun({
         keyword_count: keywords.length,
         created_by: currentUser.id,
@@ -1499,6 +1510,10 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         runId,
         keywords,
         createdBy: currentUser.id,
+        onInserted: aiService
+            ? (tenderIds) =>
+                  aiService.runGemTenderAiAnalysisForTenders({ tenderIds, currentUser })
+            : null,
     });
     if (!job) {
         set.status = 400;

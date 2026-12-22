@@ -146,7 +146,7 @@ async function loadScanPhraseCatalogs(scanUserId, runId) {
     return { categoryPhraseCatalog: catalog };
 }
 
-async function runGemScan({ runId, keywords, createdBy = null }) {
+async function runGemScan({ runId, keywords, createdBy = null, onInserted = null }) {
     const keywordList = normalizeKeywords(keywords);
     if (!keywordList.length) {
         throw new Error("No keywords to scan");
@@ -214,6 +214,7 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
     };
     let stopped = false;
     let searchesDone = 0;
+    const insertedTenderIds = [];
     // While a stop is pending the run shows "stopping" instead of "running".
     const liveStatus = () =>
         stopRequested() ? GEM_TENDER_SCAN_STATUSES.STOPPING : GEM_TENDER_SCAN_STATUSES.RUNNING;
@@ -262,6 +263,9 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
             totals.outOfScope += result.out_of_scope || 0;
             totals.vendorsAssigned += result.vendors_assigned || 0;
             mergeCategoryCounts(totals.categoryCounts, result.category_counts);
+            for (const entry of result.tenders?.inserted || []) {
+                if (entry?.tender_id) insertedTenderIds.push(String(entry.tender_id));
+            }
             searchesDone += 1;
             if (result.stopped) stopped = true;
             if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
@@ -355,6 +359,14 @@ async function runGemScan({ runId, keywords, createdBy = null }) {
 
     // Always tell whoever started the scan how it went (completed, errors, failed or stopped).
     if (trackRun) await notifyGemScanFinished({ runId });
+    // Optional follow-up on the tenders this scan added (e.g. AI analysis); never fails the scan.
+    if (onInserted && insertedTenderIds.length) {
+        try {
+            await onInserted(insertedTenderIds);
+        } catch (error) {
+            logger.error(`gem scan ${runId || "adhoc"} onInserted failed: ${error}`);
+        }
+    }
     await assignPrioritiesAfterScan();
 }
 
@@ -552,6 +564,7 @@ export function enqueueGemScanJob({
     keywords = null,
     dateRange = null,
     createdBy = null,
+    onInserted = null,
 }) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
     queueTail = queueTail
@@ -563,7 +576,7 @@ export function enqueueGemScanJob({
                     createdBy,
                 });
             }
-            return runGemScan({ runId: Number(runId), keywords, createdBy });
+            return runGemScan({ runId: Number(runId), keywords, createdBy, onInserted });
         })
         .catch((error) => {
             const message = error instanceof Error ? error.message : String(error);

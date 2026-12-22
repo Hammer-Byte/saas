@@ -706,7 +706,10 @@
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ queries }),
+                body: JSON.stringify({
+                    queries,
+                    run_ai_analysis: !!document.getElementById("gem-add-tender-run-ai")?.checked,
+                }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {

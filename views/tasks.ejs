@@ -200,21 +200,6 @@
         </div>
 
         <div id="tasks-board-view" class="d-none">
-            <style>
-                .task-board-column { min-height: 12rem; transition: background-color 0.15s ease; }
-                .task-board-column.drag-over { background-color: #eef5ff; outline: 2px dashed #6ea8fe; outline-offset: -2px; }
-                .task-board-card { cursor: grab; }
-                .task-board-card.dragging { opacity: 0.55; cursor: grabbing; }
-                .task-board-card-readonly { cursor: pointer; opacity: 0.92; }
-                .task-item.task-overdue, .task-board-card.task-overdue {
-                    background-color: #ffe5e5;
-                    animation: task-overdue-blink 1.2s ease-in-out infinite;
-                }
-                @keyframes task-overdue-blink {
-                    0%, 100% { background-color: #ffe5e5; }
-                    50% { background-color: #ffc9c9; }
-                }
-            </style>
             <div class="row g-3">
                 <% stateValues.forEach(function (state) { %>
                     <div class="col-12 col-md-6 col-xl">
