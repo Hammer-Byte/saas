@@ -4,7 +4,8 @@ import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTe
 /** Only referenced by the AI_RULE_ID foreign key on the analysis tables; the prompt no longer reads the rule. */
 export const GEM_AI_RULE_ID = 6;
 
-const MAX_OUTPUT_TOKENS = 1500;
+// Generous: some models spend part of this on hidden reasoning, and a cut-off reply is unusable JSON.
+const MAX_OUTPUT_TOKENS = 8000;
 
 export const GEM_AI_ACTIONS = [
     "eligible",
@@ -52,7 +53,16 @@ export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) 
     const parsed = parseJsonObject(rawResponse);
     const status = String(parsed?.status || "").trim();
     if (!status) {
-        throw new Error(`Unparseable AI response: ${rawResponse.slice(0, 200)}`);
+        if (result.truncated) {
+            throw new Error(
+                `The AI reply was cut off at the ${MAX_OUTPUT_TOKENS}-token output limit, so it is not valid JSON` +
+                    (result.output_tokens ? ` (${result.output_tokens} tokens used)` : ""),
+            );
+        }
+        throw new Error(
+            `Unparseable AI response (${rawResponse.length} characters): ${rawResponse.slice(0, 300)}` +
+                (rawResponse.length > 300 ? "…" : ""),
+        );
     }
     return {
         status,

@@ -63,6 +63,7 @@ async function callAnthropic({ base, apiKey, model, system, user, maxTokens }) {
         .join("");
     return {
         text,
+        truncated: payload?.stop_reason === "max_tokens",
         input_tokens: payload?.usage?.input_tokens ?? null,
         output_tokens: payload?.usage?.output_tokens ?? null,
     };
@@ -84,6 +85,7 @@ async function callOpenAiCompatible({ base, apiKey, model, system, user, maxToke
     );
     return {
         text: String(payload?.choices?.[0]?.message?.content || ""),
+        truncated: payload?.choices?.[0]?.finish_reason === "length",
         input_tokens: payload?.usage?.prompt_tokens ?? null,
         output_tokens: payload?.usage?.completion_tokens ?? null,
     };
@@ -104,6 +106,7 @@ async function callGemini({ base, apiKey, model, system, user, maxTokens, json }
     );
     return {
         text: (payload?.candidates?.[0]?.content?.parts || []).map((part) => part?.text || "").join(""),
+        truncated: payload?.candidates?.[0]?.finishReason === "MAX_TOKENS",
         input_tokens: payload?.usageMetadata?.promptTokenCount ?? null,
         output_tokens: payload?.usageMetadata?.candidatesTokenCount ?? null,
     };
@@ -200,6 +203,7 @@ export async function runAiModulePrompt({ module, system, user, maxTokens, json 
     });
     return {
         text: result.text,
+        truncated: !!result.truncated,
         platform_slug: resolved.platform.slug,
         model: resolved.model,
         input_tokens: result.input_tokens,
