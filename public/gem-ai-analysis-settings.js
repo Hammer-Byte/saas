@@ -12,6 +12,8 @@
     const dateToInput = document.getElementById("gem-ai-date-to");
     const categoriesSelect = document.getElementById("gem-ai-categories");
     const scanButton = document.getElementById("gem-ai-scan-btn");
+    const categoriesClearButton = document.getElementById("gem-ai-categories-clear-btn");
+    const categoriesHint = document.getElementById("gem-ai-categories-hint");
     const scanPage = window.__GEM_AI_SCAN__ || {};
     const promptInput = document.getElementById("gem-ai-prompt-template");
     const promptResetButton = document.getElementById("gem-ai-prompt-reset-btn");
@@ -36,6 +38,20 @@
             (category) => new Option(category.active ? category.name : `${category.name} (inactive)`, category.id),
         ),
     );
+    // Nothing selected: categories are not considered at all. Something selected: only tenders in those categories.
+    function showCategoryChoice() {
+        const count = categoriesSelect.selectedOptions.length;
+        categoriesClearButton.classList.toggle("d-none", !count);
+        categoriesHint.textContent = count
+            ? `Only tenders in the ${count} selected categor${count === 1 ? "y" : "ies"} are scanned.`
+            : "None selected: categories are ignored and tenders of any category (or none) are scanned. Ctrl/Cmd-click to pick several.";
+    }
+    categoriesSelect.addEventListener("change", showCategoryChoice);
+    categoriesClearButton.addEventListener("click", () => {
+        categoriesSelect.selectedIndex = -1;
+        showCategoryChoice();
+    });
+    showCategoryChoice();
     promptInput.value = settings.prompt_template;
     promptResetButton.addEventListener("click", () => {
         promptInput.value = settings.default_prompt_template;

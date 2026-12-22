@@ -226,7 +226,7 @@ export const GEM_TENDER_SCAN_TYPES = {
 };
 
 export const GEM_TENDER_SCAN_TYPE_LABELS = {
-    [GEM_TENDER_SCAN_TYPES.DATE_RANGE]: "Date range",
+    [GEM_TENDER_SCAN_TYPES.DATE_RANGE]: "GEM Scanner",
     [GEM_TENDER_SCAN_TYPES.ADHOC]: "Add tender",
     [GEM_TENDER_SCAN_TYPES.AI_ANALYSIS]: "AI analysis",
 };

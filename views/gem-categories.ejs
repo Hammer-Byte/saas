@@ -245,9 +245,12 @@
                                     </div>
                                 </div>
                                 <div class="col-12 col-lg-4">
-                                    <label for="gem-ai-categories" class="form-label small mb-1">Categories</label>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="gem-ai-categories" class="form-label small mb-0">Categories</label>
+                                        <button type="button" class="btn btn-link btn-sm p-0 d-none" id="gem-ai-categories-clear-btn">Clear selection</button>
+                                    </div>
                                     <select class="form-select form-select-sm" id="gem-ai-categories" multiple size="6"></select>
-                                    <div class="form-text">None selected = all categories (also uncategorized). Ctrl/Cmd-click for several.</div>
+                                    <div class="form-text" id="gem-ai-categories-hint"></div>
                                 </div>
                                 <div class="col-12">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
