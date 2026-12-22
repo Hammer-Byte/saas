@@ -35,7 +35,6 @@ export default function (app) {
         })
         .put("/settings", updateGemAiAnalysisSettings, {
             body: t.Object({
-                apply_action: t.Boolean(),
                 batch_size: t.Integer({ minimum: 1, maximum: 2000 }),
                 prompt_template: t.String({ minLength: 1, maxLength: 100000 }),
             }),

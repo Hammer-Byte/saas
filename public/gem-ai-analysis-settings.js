@@ -6,7 +6,6 @@
 
     const platformSelect = document.getElementById("gem-ai-platform");
     const modelSelect = document.getElementById("gem-ai-model");
-    const applyActionInput = document.getElementById("gem-ai-apply-action");
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
     const dateFromInput = document.getElementById("gem-ai-date-from");
     const dateToInput = document.getElementById("gem-ai-date-to");
@@ -27,7 +26,6 @@
         );
     }
 
-    applyActionInput.checked = !!settings.apply_action;
     batchSizeInput.value = settings.batch_size;
     dateFromInput.value = scanPage.defaults?.start || "";
     dateToInput.value = scanPage.defaults?.end || "";
@@ -78,7 +76,6 @@
 
     async function saveSettings() {
         await put("/api/gem-ai-analysis/settings", {
-            apply_action: applyActionInput.checked,
             batch_size: Number(batchSizeInput.value),
             prompt_template: promptInput.value,
         });

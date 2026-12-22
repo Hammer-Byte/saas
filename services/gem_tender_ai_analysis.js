@@ -243,28 +243,35 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
 }
 
 /**
- * Analyses one tender, stores the result (+ run record, activity) and applies the AI's decision as `currentUser`.
- * With `applyAction` the tender must have an assignee first: it is assigned to `currentUser` (or must already
- * be theirs), otherwise nothing is analysed and `{ skipped, reason }` is returned. Without it, analysis only.
- * Throws when the AI call fails.
+ * AI analysis + action for one tender, in this order (nothing changes if step 1 fails):
+ * 1. call the AI (throws when there is no usable response: the tender is left untouched);
+ * 2. assign the tender to `currentUser` (or require it to be theirs); otherwise `{ skipped, reason }`;
+ * 3. store the analysis (+ run record, activity);
+ * 4. apply the AI's decision.
+ * `unlockScannerFlags` lets a tender the scan marked out of scope (locked, hidden) be acted on.
  */
 export async function analyzeAndRecordGemTender({
     tender,
     promptTemplate,
     currentUser,
-    applyAction = true,
+    unlockScannerFlags = false,
 }) {
-    if (applyAction) {
-        const claim = await claimGemTenderForAiAction({ gemTender: tender, currentUser });
-        if (!claim.ok) return { skipped: true, reason: `Not analysed: ${claim.message}` };
-        if (claim.claimed) tender = { ...tender, assignee_user_id: currentUser.id };
-    }
     const analysis = await analyzeGemTenderWithAi({
         extractedText: tender.extracted_text,
         promptTemplate,
     });
+
+    const claim = await claimGemTenderForAiAction({
+        gemTender: tender,
+        currentUser,
+        unlockScannerFlags,
+    });
+    if (!claim.ok) return { skipped: true, reason: `Not applied: ${claim.message}` };
+    // Fresh copy: assignee / lock state changed above.
+    const current = (await getGemTenderById({ id: tender.id })) || tender;
+
     await upsertGemTenderAiAnalysis({
-        tender_id: tender.id,
+        tender_id: current.id,
         ai_rule_id: GEM_AI_RULE_ID,
         model: analysis.model,
         status: analysis.status,
@@ -272,7 +279,7 @@ export async function analyzeAndRecordGemTender({
         raw_json: analysis.raw_json,
     });
     await createGemTenderAiAnalysisRun({
-        tender_id: tender.id,
+        tender_id: current.id,
         ai_rule_id: GEM_AI_RULE_ID,
         model: analysis.model,
         platform: analysis.platform_slug,
@@ -286,27 +293,25 @@ export async function analyzeAndRecordGemTender({
         output_tokens: analysis.output_tokens,
     });
     await logGemTenderActivity({
-        gem_tender_id: tender.id,
+        gem_tender_id: current.id,
         user_id: currentUser.id,
         activity: `Ran AI analysis: ${analysis.status}`,
     });
-    let actionNote = "";
+
+    let actionNote = "Action: the AI made no decision to apply";
     let actionApplied = false;
-    if (applyAction) {
-        actionNote = "Action: the AI made no decision to apply";
-        if (analysis.action) {
-            try {
-                const action = await applyGemTenderAiAction({
-                    gemTender: tender,
-                    choice: analysis.action,
-                    comment: analysis.description,
-                    currentUser,
-                });
-                actionNote = `Action: ${action.message}`;
-                actionApplied = !!action.applied;
-            } catch (error) {
-                actionNote = `Action: could not be applied (${error?.message || error})`;
-            }
+    if (analysis.action) {
+        try {
+            const action = await applyGemTenderAiAction({
+                gemTender: current,
+                choice: analysis.action,
+                comment: analysis.description,
+                currentUser,
+            });
+            actionNote = `Action: ${action.message}`;
+            actionApplied = !!action.applied;
+        } catch (error) {
+            actionNote = `Action: could not be applied (${error?.message || error})`;
         }
     }
     return { analysis, actionNote, actionApplied };
@@ -367,6 +372,7 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser 
                     tender,
                     promptTemplate: settings.prompt_template,
                     currentUser,
+                    unlockScannerFlags: true,
                 });
                 if (recorded.skipped) {
                     await createGemTenderAiBatchItem({

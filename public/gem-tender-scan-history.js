@@ -231,7 +231,7 @@
             settings.date_from
                 ? `Categories: ${(settings.categories || []).length ? settings.categories.join(", ") : "all"}`
                 : "",
-            settings.apply_action ? "Assigned to starter + decision applied" : "Analysis only",
+            "Assigned to starter + decision applied",
         ]
             .filter(Boolean)
             .map((text) => `<span class="badge text-bg-light border me-1 mb-1">${escapeHtml(text)}</span>`)

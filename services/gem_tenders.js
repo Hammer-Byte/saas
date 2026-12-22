@@ -1135,9 +1135,22 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
  * tender is assigned to `currentUser`; an assigned one must already be theirs (or they manage all tenders).
  * Returns { ok, claimed, message }.
  */
-export async function claimGemTenderForAiAction({ gemTender, currentUser }) {
+export async function claimGemTenderForAiAction({
+    gemTender,
+    currentUser,
+    unlockScannerFlags = false,
+}) {
     if (isTenderLocked(gemTender)) {
-        return { ok: false, message: "The tender is locked" };
+        // The scan locks + hides a new tender with no in-scope phrase (out of scope, no assignee). When the user
+        // explicitly asked for AI action on it, open it up; the AI decision locks it again if it is negative.
+        const scannerFlagged =
+            unlockScannerFlags &&
+            !(asAssigneeId(gemTender.assignee_user_id) >= 1) &&
+            Number(gemTender.out_of_scope) &&
+            !Number(gemTender.missed) &&
+            !Number(gemTender.unattended);
+        if (!scannerFlagged) return { ok: false, message: "The tender is locked" };
+        await unlockGemTenderById({ id: gemTender.id });
     }
     const assigneeId = asAssigneeId(gemTender.assignee_user_id);
     if (assigneeId >= 1) {
@@ -1169,7 +1182,10 @@ export async function applyGemTenderAiAction({ gemTender, choice, comment, curre
         return { applied: false, message: "The AI made no decision to apply" };
     }
     const previousChoice = eligibilityChoiceOf(gemTender);
-    if (previousChoice === choice) {
+    const choicePatch = eligibilityPatch({ choice });
+    // Same choice and same lock state: nothing to change. (A scanner-flagged tender that was just unlocked
+    // has the same choice but a different lock state, so it is re-applied and locked again.)
+    if (previousChoice === choice && isTenderLocked(gemTender) === !!choicePatch.locked) {
         return { applied: false, message: `Already marked ${eligibilityLabel(choice).toLowerCase()}` };
     }
     const previousStage = knownStageOrNull(gemTender.stage);
@@ -1182,18 +1198,19 @@ export async function applyGemTenderAiAction({ gemTender, choice, comment, curre
     }
     const activities = [];
 
-    const choicePatch = eligibilityPatch({ choice });
     await updateGemTenderById({ id: gemTender.id, ...choicePatch });
     try {
         await assignGemTenderPriorityById({ id: gemTender.id });
     } catch (error) {
         logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
     }
-    activities.push(
-        ...eligibilityActivities({ previousChoice, choice, previousStage, patch: choicePatch }),
-    );
+    if (previousChoice !== choice) {
+        activities.push(
+            ...eligibilityActivities({ previousChoice, choice, previousStage, patch: choicePatch }),
+        );
+    }
     const reason = String(comment || "").trim();
-    if (reason && REASON_COMMENT_CHOICES.has(choice)) {
+    if (reason && REASON_COMMENT_CHOICES.has(choice) && previousChoice !== choice) {
         const commentId = await createGemTenderComment({
             gem_tender_id: gemTender.id,
             user_id: currentUser.id,

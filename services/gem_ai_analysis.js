@@ -17,7 +17,6 @@ export const MAX_AI_SCAN_TENDERS = 2000;
 
 export function toPublicGemAiAnalysisSettings(setting) {
     return {
-        apply_action: !!Number(setting.apply_action),
         batch_size: Number(setting.batch_size),
         prompt_template: effectiveGemAiPromptTemplate(setting.prompt_template),
         default_prompt_template: GEM_AI_DEFAULT_PROMPT_TEMPLATE,
@@ -52,7 +51,6 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
     }
 
     await updateGemAiAnalysisSettingById({
-        apply_action: body.apply_action,
         batch_size: body.batch_size,
         prompt_template: body.prompt_template,
         updated_by: currentUser.id,

@@ -184,6 +184,8 @@
                             <p class="text-secondary small mb-3">
                                 Pick the bid end dates, categories, number of tenders and model, then press Scan. It randomly picks that many unassigned tenders that have never been analysed,
                                 asks the model to assess each with the prompt below, and records the run in the History tab. Scans only run when you start them.
+                                For every tender the model answers for, the tender is assigned to you, the analysis is saved on the tender (AI analysis tab) and the AI's decision is applied.
+                                Tenders the model could not answer for (connection errors etc.) are skipped and left untouched.
                                 The manual “Run AI analysis” button on a tender works for tenders that are assigned and not locked.
                                 Keys are managed under Configuration → AI → Platforms.
                             </p>
@@ -215,20 +217,9 @@
                                     <div class="form-text">None selected = all categories (also uncategorized). Ctrl/Cmd-click for several.</div>
                                 </div>
                                 <div class="col-12">
-                                    <div class="form-check form-switch">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="gem-ai-apply-action" />
-                                        <label class="form-check-label" for="gem-ai-apply-action">Apply the AI decision to the tender</label>
-                                    </div>
-                                    <div class="form-text">
-                                        When on, each tender in the scan is first assigned to you (a decision and stage need an assignee), then analysed, and the AI's
-                                        decision (eligible / not eligible / out of scope etc.) is applied. Tenders someone else grabbed meanwhile are skipped.
-                                        When off, tenders are only analysed and stay unassigned.
-                                    </div>
-                                </div>
-                                <div class="col-12">
                                     <div class="form-text">
                                         Only unassigned tenders that have never been AI-analyzed are picked (never missed, unattended or hidden, and with extracted text).
-                                        Date and category choices apply to this scan only; platform, model, number of tenders, the switch and the prompt are saved.
+                                        Date and category choices apply to this scan only; platform, model, number of tenders and the prompt are saved.
                                     </div>
                                 </div>
                                 <div class="col-12">

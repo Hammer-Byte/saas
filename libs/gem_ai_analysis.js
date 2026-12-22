@@ -84,15 +84,14 @@ export function checkGemTenderAiCriteria(tender) {
 }
 
 /**
- * Whether a tender can go through AI analysis without a person having picked it (AI scan / "Add tenders"):
- * has text, still active, and no assignee. Returns { matches, reason }.
+ * Whether a tender added through "Add tenders" can go through AI analysis + action: it has text, is not
+ * missed/unattended, and has no assignee. (The scan may have locked + hidden it as out of scope; that is fine,
+ * the user asked for AI to decide.) Returns { matches, reason }.
  */
 export function checkGemTenderAiJobCriteria(tender) {
     const no = (reason) => ({ matches: false, reason });
     if (!String(tender.extracted_text || "").trim()) return no("it has no extracted text");
-    if (Number(tender.missed) || Number(tender.unattended) || Number(tender.hidden)) {
-        return no("it is missed, unattended or hidden");
-    }
+    if (Number(tender.missed) || Number(tender.unattended)) return no("it is missed or unattended");
     if (Number(tender.assignee_user_id) >= 1) return no("it already has an assignee");
     return { matches: true, reason: "" };
 }

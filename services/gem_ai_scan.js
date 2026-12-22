@@ -48,7 +48,6 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
                     tender,
                     promptTemplate: settings.prompt_template,
                     currentUser,
-                    applyAction: !!Number(settings.apply_action),
                 });
                 if (recorded.skipped) {
                     await createGemTenderAiBatchItem({
@@ -211,7 +210,6 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
                 date_from: range.start,
                 date_to: range.end,
                 categories: categoryNames,
-                apply_action: !!Number(settings.apply_action),
             }),
         });
 
