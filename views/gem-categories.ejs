@@ -203,6 +203,11 @@
                                     <label for="gem-ai-batch-size" class="form-label">Tenders to scan</label>
                                     <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
                                 </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="gem-ai-parallel" class="form-label">Tenders sent at once</label>
+                                    <input type="number" class="form-control" id="gem-ai-parallel" min="1" max="20" step="1" required />
+                                    <div class="form-text">Sent to the AI in groups of this size; the next group starts when the group finishes. Lower it if you hit rate limits.</div>
+                                </div>
                                 <div class="col-6 col-md-4">
                                     <label for="gem-ai-date-from" class="form-label">Bid ends from</label>
                                     <input type="date" class="form-control" id="gem-ai-date-from" />

@@ -610,9 +610,39 @@
         tableWrap?.setAttribute("aria-busy", listLoading ? "true" : "false");
     }
 
+    /** A bid number (GEM/2026/B/8383977) or its digits: looked up on the server, every other filter ignored. */
+    function isBidNumberSearch(text) {
+        const value = String(text || "").trim();
+        return /^gem\/[\w/-]+$/i.test(value) || /^\d{6,}$/.test(value);
+    }
+
+    function isBidSearchActive() {
+        return (
+            !!searchMode &&
+            isBidNumberSearch(searchMode) &&
+            String(appliedFilters.search || "").trim() === searchMode
+        );
+    }
+
     /** Applies the filter bar as it is now; only a date change needs a server reload. */
     async function commitFilters({ forceReload = false } = {}) {
         const filters = normalizeStoredFilters(readFiltersFromDom());
+        if (isBidNumberSearch(filters.search) && !forceReload) {
+            appliedFilters = { ...appliedFilters, ...filters };
+            writeStoredFilters(appliedFilters);
+            if (searchMode === filters.search) {
+                applyFilters();
+            } else {
+                searchMode = filters.search;
+                await reloadTendersFromServer();
+            }
+            return true;
+        }
+        if (searchMode && isBidNumberSearch(searchMode)) {
+            // The bid number was edited into something else: back to the normal date range.
+            searchMode = "";
+            forceReload = true;
+        }
         const from = filters.from;
         const to = filters.to;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
@@ -1743,7 +1773,9 @@
         if (searchModeBanner) {
             searchModeBanner.classList.toggle("d-none", !searchMode);
             if (searchModeText) {
-                searchModeText.textContent = `Showing tenders matching "${searchMode}" across all end dates (newest first, up to 300).`;
+                searchModeText.textContent = isBidNumberSearch(searchMode)
+                    ? `Showing bid number "${searchMode}" straight from the server. Dates and other filters are ignored.`
+                    : `Showing tenders matching "${searchMode}" across all end dates (newest first, up to 300).`;
             }
         }
     }
@@ -1794,6 +1826,8 @@
         const viewCounts = Object.fromEntries([...QUICK_VIEWS].map((key) => [key, 0]));
 
         let visibleCount = 0;
+        // A bid-number search shows what the server found, whatever the other filters say.
+        const bidOnly = isBidSearchActive();
 
         for (const row of rows) {
             const rowStage = String(row.dataset.stage || "unassigned");
@@ -1931,7 +1965,7 @@
                 if (showableIn(key)) viewCounts[key] += 1;
             }
 
-            const visible = showableIn(view);
+            const visible = bidOnly || showableIn(view);
             row.classList.toggle("d-none", !visible);
             if (!visible) {
                 const checkbox = row.querySelector(".gem-tender-select");
@@ -2256,6 +2290,8 @@
         enterSearchMode();
     });
     searchModeBackBtn?.addEventListener("click", () => {
+        if (searchInput && isBidNumberSearch(searchInput.value)) searchInput.value = "";
+        searchMode = "";
         void commitFilters({ forceReload: true });
     });
 

@@ -5,6 +5,7 @@ export const GEM_AI_ANALYSIS_SETTINGS_ID = 1;
 
 export const GEM_AI_ANALYSIS_DEFAULTS = {
     batch_size: 10,
+    parallel_count: 5,
 };
 
 export async function getGemAiAnalysisSetting() {
@@ -12,8 +13,11 @@ export async function getGemAiAnalysisSetting() {
         (sql) => sql`
             SELECT
                 GEM_AI_ANALYSIS_SETTINGS.*,
-                GEM_AI_ANALYSIS_PROMPTS.prompt_template AS prompt_template
+                GEM_AI_ANALYSIS_PROMPTS.prompt_template AS prompt_template,
+                COALESCE(GEM_AI_ANALYSIS_PARALLEL_SETTINGS.parallel_count, 5) AS parallel_count
             FROM GEM_AI_ANALYSIS_SETTINGS
+            LEFT JOIN GEM_AI_ANALYSIS_PARALLEL_SETTINGS
+                ON GEM_AI_ANALYSIS_PARALLEL_SETTINGS.id = GEM_AI_ANALYSIS_SETTINGS.id
             LEFT JOIN GEM_AI_ANALYSIS_PROMPTS
                 ON GEM_AI_ANALYSIS_PROMPTS.id = GEM_AI_ANALYSIS_SETTINGS.id
             WHERE GEM_AI_ANALYSIS_SETTINGS.id = ${GEM_AI_ANALYSIS_SETTINGS_ID}
@@ -29,6 +33,7 @@ export async function getGemAiAnalysisSetting() {
 export async function updateGemAiAnalysisSettingById({
     id = GEM_AI_ANALYSIS_SETTINGS_ID,
     batch_size,
+    parallel_count = 5,
     prompt_template,
     updated_by = null,
 }) {
@@ -42,6 +47,15 @@ export async function updateGemAiAnalysisSettingById({
         `,
     ).catch((error) => {
         logger.error(`updateGemAiAnalysisSettingById: ${error}`);
+    });
+    await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_AI_ANALYSIS_PARALLEL_SETTINGS (id, parallel_count)
+            VALUES (${id}, ${parallel_count})
+            ON DUPLICATE KEY UPDATE parallel_count = VALUES(parallel_count)
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemAiAnalysisSettingById parallel: ${error}`);
     });
     await executeSQLQuery(
         (sql) => sql`

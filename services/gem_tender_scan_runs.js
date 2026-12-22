@@ -27,6 +27,7 @@ const EMPTY_DETAILS = {
     in_scope: [],
     out_of_scope: [],
     category_counts: {},
+    phrase_counts: {},
     vendors_assigned: 0,
 };
 

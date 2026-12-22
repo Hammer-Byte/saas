@@ -36,6 +36,7 @@ export default function (app) {
         .put("/settings", updateGemAiAnalysisSettings, {
             body: t.Object({
                 batch_size: t.Integer({ minimum: 1, maximum: 2000 }),
+                parallel_count: t.Integer({ minimum: 1, maximum: 20 }),
                 prompt_template: t.String({ minLength: 1, maxLength: 100000 }),
             }),
             detail: { tags: TAGS, summary: "Update AI analysis scan settings" },

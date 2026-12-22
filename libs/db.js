@@ -1157,6 +1157,11 @@ export async function generateDBTables() {
             apply_action TINYINT(1) NOT NULL DEFAULT 0
         )`,
         `INSERT IGNORE INTO GEM_AI_ANALYSIS_ACTION_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_AI_ANALYSIS_PARALLEL_SETTINGS (
+            id INT PRIMARY KEY,
+            parallel_count INT NOT NULL DEFAULT 5
+        )`,
+        `INSERT IGNORE INTO GEM_AI_ANALYSIS_PARALLEL_SETTINGS (id) VALUES (1)`,
         `CREATE TABLE IF NOT EXISTS GEM_AI_ANALYSIS_PROMPTS (
             id INT PRIMARY KEY,
             prompt_template MEDIUMTEXT NULL,

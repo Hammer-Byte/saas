@@ -31,16 +31,30 @@ function trimBase(url) {
     return String(url || "").trim().replace(/\/+$/, "");
 }
 
+const RATE_LIMIT_RETRIES = 5;
+const RETRYABLE_STATUSES = new Set([429, 503, 529]);
+
+/** Waits out a rate limit: the platform's retry-after if it sends one, else 15s, 30s, 60s… (max 90s). */
+function retryDelayMs(response, attempt) {
+    const seconds = Number(response.headers.get("retry-after"));
+    const base = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 15000 * 2 ** attempt;
+    return Math.min(base, 90000) + Math.floor(Math.random() * 2000);
+}
+
 async function postJson(url, headers, body) {
-    const response = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify(body),
-    });
-    if (!response.ok) {
+    for (let attempt = 0; ; attempt++) {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "content-type": "application/json", ...headers },
+            body: JSON.stringify(body),
+        });
+        if (response.ok) return await response.json();
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < RATE_LIMIT_RETRIES) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response, attempt)));
+            continue;
+        }
         throw new Error(`HTTP ${response.status} ${(await response.text()).slice(0, 300)}`);
     }
-    return await response.json();
 }
 
 async function getJson(url, headers) {

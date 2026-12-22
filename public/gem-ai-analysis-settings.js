@@ -7,6 +7,7 @@
     const platformSelect = document.getElementById("gem-ai-platform");
     const modelSelect = document.getElementById("gem-ai-model");
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
+    const parallelInput = document.getElementById("gem-ai-parallel");
     const dateFromInput = document.getElementById("gem-ai-date-from");
     const dateToInput = document.getElementById("gem-ai-date-to");
     const categoriesSelect = document.getElementById("gem-ai-categories");
@@ -27,6 +28,7 @@
     }
 
     batchSizeInput.value = settings.batch_size;
+    parallelInput.value = settings.parallel_count;
     dateFromInput.value = scanPage.defaults?.start || "";
     dateToInput.value = scanPage.defaults?.end || "";
     categoriesSelect.replaceChildren(
@@ -77,6 +79,7 @@
     async function saveSettings() {
         await put("/api/gem-ai-analysis/settings", {
             batch_size: Number(batchSizeInput.value),
+            parallel_count: Number(parallelInput.value),
             prompt_template: promptInput.value,
         });
         if (platforms.length) {

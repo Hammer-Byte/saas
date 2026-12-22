@@ -20,11 +20,11 @@ import {
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
 import {
-    GEM_TENDER_MAX_ASSIGNED_CATEGORIES,
     gemTenderTypeFlagsFromCategoryKinds,
     gemTenderTypeIsUnset,
 } from "../../constants.js";
 import { replaceGemTenderAssignedCategories } from "../../db/gem_tender_assigned_categories.js";
+import { createGemTenderActivity } from "../../db/gem_tender_activities.js";
 import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
     buildCombinedExtractedText,
@@ -1386,7 +1386,8 @@ function resolveCategoryPhraseMatch({
             pdfText: extractedText,
             categories: categoryPhraseCatalog,
             quantity,
-            limit: GEM_TENDER_MAX_ASSIGNED_CATEGORIES,
+            // Only the best-matching category is assigned (highest phrase hits).
+            limit: 1,
         });
         if (matches.length) {
             const matchedPhrases = [];
@@ -1684,9 +1685,22 @@ export const processTender = async ({
 
             logger.info(`Stored tender details: ${tender_id}`);
 
+            if (scanUserId) {
+                const categoryNote = assignedCategoryNames.length
+                    ? `category ${assignedCategoryNames[0]}` +
+                      (matchedPhrases.length ? ` (phrases: ${matchedPhrases.join(", ")})` : "")
+                    : "no category matched";
+                await createGemTenderActivity({
+                    gem_tender_id: tenderRowId,
+                    user_id: scanUserId,
+                    activity: `Added by GeM scan, ${categoryNote}`,
+                });
+            }
+
             if (report) {
                 report.tender_category_id = assignedCategoryId;
                 report.tender_category_names = assignedCategoryNames;
+                report.matched_phrases = matchedPhrases;
                 if (assignedCategoryNames.length) {
                     report.tender_category_name = assignedCategoryNames[0];
                 }
@@ -1802,6 +1816,7 @@ function createScanResult(searchKeyword, searchMode) {
         out_of_scope: 0,
         vendors_assigned: 0,
         category_counts: {},
+        phrase_counts: {},
         stopped: false,
         error: null,
         tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
@@ -1811,6 +1826,16 @@ function createScanResult(searchKeyword, searchMode) {
 function bumpCategoryCount(result, categoryName) {
     const key = String(categoryName || "").trim() || "Uncategorized";
     result.category_counts[key] = (result.category_counts[key] || 0) + 1;
+}
+
+function bumpPhraseCounts(result, categoryName, phrases) {
+    const category = String(categoryName || "").trim() || "Uncategorized";
+    for (const phrase of phrases || []) {
+        const text = String(phrase || "").trim();
+        if (!text) continue;
+        const bucket = (result.phrase_counts[category] ||= {});
+        bucket[text] = (bucket[text] || 0) + 1;
+    }
 }
 
 function recordScanTender(result, kind, entry) {
@@ -2273,6 +2298,11 @@ async function crawlSearchResultPages({
                                     (report.tender_category_id ? null : "Uncategorized"),
                             );
                         }
+                        bumpPhraseCounts(
+                            result,
+                            assignedNames[0] || report.tender_category_name,
+                            report.matched_phrases,
+                        );
                         if (report.in_scope_phrase) {
                             result.in_scope += 1;
                             recordScanTender(result, "in_scope", {

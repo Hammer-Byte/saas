@@ -31,11 +31,8 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
     let stopped = false;
     try {
         await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
-        for (const [index, picked] of tenders.entries()) {
-            if (isGemScanStopRequested(runId)) {
-                stopped = true;
-                break;
-            }
+        const groupSize = Math.max(1, Number(settings.parallel_count) || 5);
+        const processTender = async (picked, index) => {
             const item = {
                 run_id: runId,
                 position: index + 1,
@@ -56,7 +53,7 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
                         error_message: recorded.reason,
                     });
                     skipped += 1;
-                    continue;
+                    return;
                 }
                 const { analysis, actionNote, actionApplied } = recorded;
                 await createGemTenderAiBatchItem({
@@ -77,6 +74,16 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
                 });
                 failed += 1;
             }
+        };
+        // A group is sent together; the next group starts once every tender in it has finished.
+        for (let start = 0; start < tenders.length; start += groupSize) {
+            if (isGemScanStopRequested(runId)) {
+                stopped = true;
+                break;
+            }
+            await Promise.all(
+                tenders.slice(start, start + groupSize).map((picked, offset) => processTender(picked, start + offset)),
+            );
             await updateGemTenderScanRunById({
                 id: runId,
                 status: isGemScanStopRequested(runId)
@@ -210,6 +217,7 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
                 date_from: range.start,
                 date_to: range.end,
                 categories: categoryNames,
+                parallel_count: settings.parallel_count,
             }),
         });
 

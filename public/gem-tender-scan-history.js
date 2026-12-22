@@ -197,6 +197,54 @@
         return { rows, vendorsAssigned };
     }
 
+    function phraseBreakdownHtml(items) {
+        const byCategory = {};
+        for (const item of items || []) {
+            const counts = (item.details || {}).phrase_counts || {};
+            for (const [category, phrases] of Object.entries(counts)) {
+                const bucket = (byCategory[category] ||= {});
+                for (const [phrase, count] of Object.entries(phrases || {})) {
+                    bucket[phrase] = (bucket[phrase] || 0) + num(count);
+                }
+            }
+        }
+        const rows = [];
+        for (const [category, phrases] of Object.entries(byCategory)) {
+            for (const [phrase, count] of Object.entries(phrases)) {
+                rows.push({ category, phrase, count });
+            }
+        }
+        if (!rows.length) return "";
+        rows.sort(
+            (a, b) =>
+                a.category.localeCompare(b.category) ||
+                b.count - a.count ||
+                a.phrase.localeCompare(b.phrase),
+        );
+        const body = rows
+            .map(
+                (row) => `
+                <tr>
+                    <td>${escapeHtml(row.category)}</td>
+                    <td>${escapeHtml(row.phrase)}</td>
+                    <td class="text-end">${row.count}</td>
+                </tr>`,
+            )
+            .join("");
+        return `
+        <div class="border rounded bg-white px-3 py-2 mb-3">
+            <div class="text-secondary small mb-2">By category and matched phrase (new tenders)</div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Category</th><th>Phrase</th><th class="text-end">Tenders</th></tr>
+                    </thead>
+                    <tbody>${body}</tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+
     function categoryBreakdownHtml(items) {
         const { rows, vendorsAssigned } = aggregateCategoryBreakdown(items);
         if (!rows.length && !vendorsAssigned) return "";
@@ -225,6 +273,7 @@
         }
         const chips = [
             `Tenders to scan ${num(settings.count ?? settings.batch_size)}`,
+            settings.parallel_count ? `${num(settings.parallel_count)} at once` : "",
             settings.date_from
                 ? `Bid ends ${settings.date_from} → ${settings.date_to}`
                 : `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
@@ -468,6 +517,7 @@
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
             ${categoryBreakdownHtml(items)}
+            ${phraseBreakdownHtml(items)}
             ${table}
         </div>${aiSection}`;
     }

@@ -296,6 +296,11 @@ export async function deleteGemTenderDocument({ params, cookie, set }) {
             }
         }
 
+        await logActivities({
+            gem_tender_id: tender.id,
+            user_id: currentUser.id,
+            activities: [`Deleted document: "${document.name || "Document"}"`],
+        });
         set.status = 200;
         return { message: "Document deleted" };
     } catch (error) {

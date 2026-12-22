@@ -14,10 +14,12 @@ import {
 } from "./gem_scanner_access.js";
 
 export const MAX_AI_SCAN_TENDERS = 2000;
+export const MAX_AI_PARALLEL_TENDERS = 20;
 
 export function toPublicGemAiAnalysisSettings(setting) {
     return {
         batch_size: Number(setting.batch_size),
+        parallel_count: Number(setting.parallel_count) || 5,
         prompt_template: effectiveGemAiPromptTemplate(setting.prompt_template),
         default_prompt_template: GEM_AI_DEFAULT_PROMPT_TEMPLATE,
     };
@@ -44,6 +46,11 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
         return { error: `Tenders to scan must be between 1 and ${MAX_AI_SCAN_TENDERS}` };
     }
 
+    if (body.parallel_count < 1 || body.parallel_count > MAX_AI_PARALLEL_TENDERS) {
+        set.status = 400;
+        return { error: `Tenders sent at once must be between 1 and ${MAX_AI_PARALLEL_TENDERS}` };
+    }
+
     const promptError = validateGemAiPromptTemplate(body.prompt_template);
     if (promptError) {
         set.status = 400;
@@ -52,6 +59,7 @@ export async function updateGemAiAnalysisSettings({ body, cookie, set }) {
 
     await updateGemAiAnalysisSettingById({
         batch_size: body.batch_size,
+        parallel_count: body.parallel_count,
         prompt_template: body.prompt_template,
         updated_by: currentUser.id,
     });

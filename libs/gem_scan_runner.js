@@ -129,6 +129,7 @@ function scanItemDetailsPayload(result) {
     return {
         ...result.tenders,
         category_counts: result.category_counts || {},
+        phrase_counts: result.phrase_counts || {},
         vendors_assigned: result.vendors_assigned || 0,
     };
 }
