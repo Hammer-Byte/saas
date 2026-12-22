@@ -1,16 +1,33 @@
 import { t } from "elysia";
-import { startGemScannerScan } from "../../services/gem_scanner.js";
+import {
+    getGemScanAutoSettings,
+    startGemScannerScan,
+    updateGemScanAutoSettings,
+} from "../../services/gem_scanner.js";
+
+const TAGS = ["GEM Scanner"];
 
 export default function (app) {
-    return app.post("/scan", startGemScannerScan, {
-        body: t.Object({
-            start: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
-            end: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
-        }),
-        detail: {
-            tags: ["GEM Scanner"],
-            summary:
-                "Start a queued GeM advance-search scan for Bid End Date From/To range (default today+10 IST)",
-        },
-    });
+    return app
+        .post("/scan", startGemScannerScan, {
+            body: t.Object({
+                start: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
+                end: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
+            }),
+            detail: {
+                tags: TAGS,
+                summary:
+                    "Start a queued GeM advance-search scan for Bid End Date From/To range (default today+10 IST)",
+            },
+        })
+        .get("/auto-scan", getGemScanAutoSettings, {
+            detail: { tags: TAGS, summary: "Automatic scan schedule" },
+        })
+        .put("/auto-scan", updateGemScanAutoSettings, {
+            body: t.Object({
+                enabled: t.Boolean(),
+                interval_hours: t.Integer({ minimum: 1, maximum: 336 }),
+            }),
+            detail: { tags: TAGS, summary: "Switch the automatic scan on/off and set its interval in hours" },
+        });
 }

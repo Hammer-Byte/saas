@@ -1,3 +1,4 @@
+import { applyGemAiTextExclusions } from "./gem_ai_text_exclusions.js";
 import { cleanExtractedText } from "./text_clean.js";
 
 const GEM_SCOPE_RULES = `Mark 'In Scope' Only If Strictly All Items Asked Fall To Following Else Mark 'Out Of Scope' , With Appropriate Comment Of Decision :-
@@ -224,8 +225,11 @@ export function splitGemTenderText(extractedText) {
 }
 
 /** Fills the placeholders in one pass, so tender text that happens to contain a placeholder is left alone. */
-export function resolveGemAiPrompt({ template, extractedText }) {
-    const { bid, scope } = splitGemTenderText(extractedText);
+export function resolveGemAiPrompt({ template, extractedText, exclusions = [] }) {
+    const split = splitGemTenderText(extractedText);
+    // Exclusion rules (Scanner → AI analysis) cut standard boilerplate out of what is sent.
+    const bid = applyGemAiTextExclusions(split.bid, exclusions);
+    const scope = applyGemAiTextExclusions(split.scope, exclusions);
     const values = {
         "${bid}": bid || NOT_AVAILABLE,
         "${scope_documents}": scope || NOT_AVAILABLE,

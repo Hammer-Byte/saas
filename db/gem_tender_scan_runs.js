@@ -84,6 +84,22 @@ export async function getUnfinishedGemTenderScanRunIds() {
         });
 }
 
+export async function hasActiveDateRangeGemScanRun() {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id FROM GEM_TENDER_SCAN_RUNS
+            WHERE scan_type = 'date_range'
+              AND status IN ('queued', 'running', 'stopping')
+            LIMIT 1
+        `,
+    )
+        .then((result) => Array.from(result ?? []).length > 0)
+        .catch((error) => {
+            logger.error(`hasActiveDateRangeGemScanRun: ${error}`);
+            return false;
+        });
+}
+
 export async function recoverStaleGemTenderScanRuns({ finished_on }) {
     const message = "Interrupted by server restart";
     await executeSQLQuery(

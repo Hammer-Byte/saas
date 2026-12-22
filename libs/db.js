@@ -1162,6 +1162,25 @@ export async function generateDBTables() {
             parallel_count INT NOT NULL DEFAULT 5
         )`,
         `INSERT IGNORE INTO GEM_AI_ANALYSIS_PARALLEL_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_SCAN_AUTO_SETTINGS (
+            id INT PRIMARY KEY,
+            enabled TINYINT(1) NOT NULL DEFAULT 1,
+            interval_hours INT NOT NULL DEFAULT 24,
+            last_started_ms BIGINT NULL,
+            updated_by INT NULL
+        )`,
+        `INSERT IGNORE INTO GEM_SCAN_AUTO_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_AI_TEXT_EXCLUSIONS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(128) NOT NULL,
+            pattern TEXT NOT NULL,
+            flags VARCHAR(8) NOT NULL DEFAULT 'gmi',
+            active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            updated_by INT NULL,
+            UNIQUE KEY uq_gem_ai_text_exclusions_name (name)
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_AI_ANALYSIS_PROMPTS (
             id INT PRIMARY KEY,
             prompt_template MEDIUMTEXT NULL,

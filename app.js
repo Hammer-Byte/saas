@@ -3,6 +3,7 @@ import { generateDBTables } from "./libs/db.js";
 import { initGemScanRunner } from "./libs/gem_scan_runner.js";
 import transporter from "./libs/transporter.js";
 import { allowTraffic } from "./server.js";
+import { startGemAutoScanWatcher } from "./libs/gem_auto_scan.js";
 import { startGemTenderEligibilityReminderWatcher } from "./libs/gem_tender_eligibility_remind.js";
 import { startGemTenderUnattendedWatcher } from "./libs/gem_tender_unattended.js";
 import { startInquiryFollowupReminderWatcher } from "./libs/inquiry_followup_remind.js";
@@ -24,6 +25,8 @@ try {
     logger.success("Database Ready (Tables Verified)");
     await initGemScanRunner();
     logger.success("GeM Scan Runner Ready");
+    startGemAutoScanWatcher();
+    logger.success("GEM Auto Scan Watcher Ready");
     startGemTenderEligibilityReminderWatcher();
     logger.success("GEM Tender Eligibility Reminder Watcher Ready");
     startGemTenderUnattendedWatcher();

@@ -1,5 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { getActiveGemAiTextExclusions } from "../db/gem_ai_text_exclusions.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getIstDateTime } from "../libs/date.js";
@@ -62,6 +63,7 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
     const { bid, scope } = resolveGemAiPrompt({
         template: promptTemplate,
         extractedText: existingTender.extracted_text,
+        exclusions: await getActiveGemAiTextExclusions(),
     });
     return { prompt_template: promptTemplate, bid_text: bid, scope_documents_text: scope };
 }

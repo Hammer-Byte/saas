@@ -2,6 +2,13 @@ import { t } from "elysia";
 import { addGemTenderAiAnalysis, getGemTenderAiAnalysisPreview } from "../../services/gem_tender_ai_analysis.js";
 import { startGemAiAnalysisScan } from "../../services/gem_ai_scan.js";
 import {
+    addDefaultGemAiTextExclusions,
+    addGemAiTextExclusion,
+    deleteGemAiTextExclusion,
+    getGemAiTextExclusions,
+    updateGemAiTextExclusion,
+} from "../../services/gem_ai_text_exclusions.js";
+import {
     getGemAiAnalysisSettings,
     updateGemAiAnalysisSettings,
 } from "../../services/gem_ai_analysis.js";
@@ -32,6 +39,35 @@ export default function (app) {
                 tender_category_ids: t.Optional(t.Array(t.Integer({ minimum: 1 }), { maxItems: 500 })),
             }),
             detail: { tags: TAGS, summary: "Start an AI analysis scan for tenders ending in a date range" },
+        })
+        .get("/exclusions", getGemAiTextExclusions, {
+            detail: { tags: TAGS, summary: "Regex rules that cut text out of what is sent to the AI" },
+        })
+        .post("/exclusions", addGemAiTextExclusion, {
+            body: t.Object({
+                name: t.String({ minLength: 1, maxLength: 128 }),
+                pattern: t.String({ minLength: 1, maxLength: 4000 }),
+                flags: t.String({ maxLength: 5 }),
+                active: t.Boolean(),
+            }),
+            detail: { tags: TAGS, summary: "Add a text exclusion rule" },
+        })
+        .post("/exclusions/defaults", addDefaultGemAiTextExclusions, {
+            detail: { tags: TAGS, summary: "Add the standard GeM boilerplate rules that are missing" },
+        })
+        .put("/exclusions/:id", updateGemAiTextExclusion, {
+            params: t.Object({ id: t.Numeric() }),
+            body: t.Object({
+                name: t.String({ minLength: 1, maxLength: 128 }),
+                pattern: t.String({ minLength: 1, maxLength: 4000 }),
+                flags: t.String({ maxLength: 5 }),
+                active: t.Boolean(),
+            }),
+            detail: { tags: TAGS, summary: "Update a text exclusion rule" },
+        })
+        .delete("/exclusions/:id", deleteGemAiTextExclusion, {
+            params: t.Object({ id: t.Numeric() }),
+            detail: { tags: TAGS, summary: "Delete a text exclusion rule" },
         })
         .put("/settings", updateGemAiAnalysisSettings, {
             body: t.Object({

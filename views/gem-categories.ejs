@@ -118,7 +118,7 @@
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
                                     Open a category to configure kind, active state, quantity range, phrases, and vendors.
-                                    “Scan GeM” runs an Advance Search by bid end date From/To to add and update tenders. Scans only run when you start them.
+                                    “Scan GeM” runs an Advance Search by bid end date From/To (today + 10 days) to add and update tenders. It also runs by itself at the interval set below.
                                 </p>
                             </div>
                             <div class="d-flex flex-wrap gap-2">
@@ -130,6 +130,22 @@
                                 </button>
                             </div>
                         </div>
+                        <% if (access.canStartScan) { %>
+                        <form class="border rounded bg-light px-3 py-2 mb-3 d-flex flex-wrap align-items-center gap-3" id="gem-auto-scan-form" novalidate>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="gem-auto-scan-enabled" />
+                                <label class="form-check-label" for="gem-auto-scan-enabled">Automatic scan</label>
+                            </div>
+                            <div class="input-group input-group-sm" style="width: 12rem;">
+                                <span class="input-group-text">Every</span>
+                                <input type="number" class="form-control" id="gem-auto-scan-hours" min="1" max="336" step="1" aria-label="Hours between automatic scans" required />
+                                <span class="input-group-text">hours</span>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm" id="gem-auto-scan-save-btn">Save</button>
+                            <span class="text-secondary small" id="gem-auto-scan-status"></span>
+                            <div id="gem-auto-scan-alert" class="alert d-none mb-0 py-1 px-2 small" role="alert"></div>
+                        </form>
+                        <% } %>
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="gem-tender-categories-toolbar">
                             <div class="input-group" style="max-width: 360px;">
                                 <input
@@ -180,73 +196,126 @@
             <div class="<%= paneClass('ai', true) %>" id="gem-ai-pane" role="tabpanel" aria-labelledby="gem-ai-tab" tabindex="0">
                     <form class="card border-0 shadow-sm mb-4" id="gem-ai-settings-form" novalidate>
                         <div class="card-body p-4">
-                            <h2 class="h5 mb-1">AI tender analysis</h2>
-                            <p class="text-secondary small mb-3">
-                                Pick the bid end dates, categories, number of tenders and model, then press Scan. It randomly picks that many unassigned tenders that have never been analysed,
-                                asks the model to assess each with the prompt below, and records the run in the History tab. Scans only run when you start them.
-                                For every tender the model answers for, the tender is assigned to you, the analysis is saved on the tender (AI analysis tab) and the AI's decision is applied.
-                                Tenders the model could not answer for (connection errors etc.) are skipped and left untouched.
-                                The manual “Run AI analysis” button on a tender works for tenders that are assigned and not locked.
-                                Keys are managed under Configuration → AI → Platforms.
-                            </p>
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                                <div>
+                                    <h2 class="h5 mb-1">AI tender analysis</h2>
+                                    <p class="text-secondary small mb-0">
+                                        Press Scan to pick that many unassigned, never-analysed tenders and have the model assess each with the prompt below (results in the History tab).
+                                        A tender the model answers for is assigned to you, gets the analysis on its AI analysis tab and the decision applied.
+                                        Tenders with no answer (connection errors etc.) are skipped and left untouched.
+                                        Keys are managed under Configuration → AI → Platforms.
+                                    </p>
+                                </div>
+                                <button type="button" class="btn btn-success btn-sm" id="gem-ai-scan-btn">Scan</button>
+                            </div>
                             <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
                             <div class="row g-3">
-                                <div class="col-12 col-md-4">
-                                    <label for="gem-ai-platform" class="form-label">Platform</label>
-                                    <select class="form-select" id="gem-ai-platform"></select>
+                                <div class="col-12 col-lg-8">
+                                    <div class="row g-2">
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-platform" class="form-label small mb-1">Platform</label>
+                                            <select class="form-select form-select-sm" id="gem-ai-platform"></select>
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-model" class="form-label small mb-1">Model</label>
+                                            <select class="form-select form-select-sm" id="gem-ai-model"></select>
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-batch-size" class="form-label small mb-1">Tenders to scan</label>
+                                            <input type="number" class="form-control form-control-sm" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-parallel" class="form-label small mb-1">Sent at once</label>
+                                            <input type="number" class="form-control form-control-sm" id="gem-ai-parallel" min="1" max="20" step="1" required />
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-date-from" class="form-label small mb-1">Bid ends from</label>
+                                            <input type="date" class="form-control form-control-sm" id="gem-ai-date-from" />
+                                        </div>
+                                        <div class="col-6 col-md-4">
+                                            <label for="gem-ai-date-to" class="form-label small mb-1">Bid ends to</label>
+                                            <input type="date" class="form-control form-control-sm" id="gem-ai-date-to" />
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="form-text mt-0">
+                                                “Sent at once”: tenders go to the AI in groups of this size, the next group starts when the group finishes (lower it if you hit rate limits).
+                                                Dates and categories apply to this scan only; platform, model, counts and the prompt are saved.
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="col-12 col-md-4">
-                                    <label for="gem-ai-model" class="form-label">Model</label>
-                                    <select class="form-select" id="gem-ai-model"></select>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label for="gem-ai-batch-size" class="form-label">Tenders to scan</label>
-                                    <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label for="gem-ai-parallel" class="form-label">Tenders sent at once</label>
-                                    <input type="number" class="form-control" id="gem-ai-parallel" min="1" max="20" step="1" required />
-                                    <div class="form-text">Sent to the AI in groups of this size; the next group starts when the group finishes. Lower it if you hit rate limits.</div>
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <label for="gem-ai-date-from" class="form-label">Bid ends from</label>
-                                    <input type="date" class="form-control" id="gem-ai-date-from" />
-                                </div>
-                                <div class="col-6 col-md-4">
-                                    <label for="gem-ai-date-to" class="form-label">Bid ends to</label>
-                                    <input type="date" class="form-control" id="gem-ai-date-to" />
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label for="gem-ai-categories" class="form-label">Categories</label>
-                                    <select class="form-select" id="gem-ai-categories" multiple size="5"></select>
+                                <div class="col-12 col-lg-4">
+                                    <label for="gem-ai-categories" class="form-label small mb-1">Categories</label>
+                                    <select class="form-select form-select-sm" id="gem-ai-categories" multiple size="6"></select>
                                     <div class="form-text">None selected = all categories (also uncategorized). Ctrl/Cmd-click for several.</div>
                                 </div>
                                 <div class="col-12">
-                                    <div class="form-text">
-                                        Only unassigned tenders that have never been AI-analyzed are picked (never missed, unattended or hidden, and with extracted text).
-                                        Date and category choices apply to this scan only; platform, model, number of tenders and the prompt are saved.
-                                    </div>
-                                </div>
-                                <div class="col-12">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label for="gem-ai-prompt-template" class="form-label mb-0">Prompt</label>
+                                        <label for="gem-ai-prompt-template" class="form-label small mb-0">Prompt</label>
                                         <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-ai-prompt-reset-btn">Reset to default</button>
                                     </div>
-                                    <textarea class="form-control font-monospace small" id="gem-ai-prompt-template" rows="18" spellcheck="false" required></textarea>
+                                    <textarea class="form-control form-control-sm font-monospace" id="gem-ai-prompt-template" rows="18" spellcheck="false" required></textarea>
                                     <div class="form-text">
                                         Sent to the model as one message per tender, by scans and manual runs. Keep both placeholders:
                                         <code>${bid}</code> is replaced with the bid document text and <code>${scope_documents}</code> with the
-                                        Scope of Work / specification documents' text. The reply must stay JSON with
-                                        <code>status</code>, <code>description</code> and <code>action</code>. On a tender, a manual run lets you edit this prompt for that run only.
+                                        Scope of Work / specification documents' text (after the text exclusion rules below). The reply must stay JSON with
+                                        <code>status</code>, <code>description</code> and <code>action</code>.
                                     </div>
                                 </div>
-                                <div class="col-12 d-flex flex-wrap gap-2">
-                                    <button type="submit" class="btn btn-primary" id="gem-ai-settings-save-btn">Save</button>
-                                    <button type="button" class="btn btn-success" id="gem-ai-scan-btn">Scan</button>
+                                <div class="col-12">
+                                    <button type="submit" class="btn btn-primary btn-sm" id="gem-ai-settings-save-btn">Save</button>
                                 </div>
                             </div>
                         </div>
                     </form>
+
+                    <div class="card border-0 shadow-sm mb-4" id="gem-ai-exclusions-card">
+                        <div class="card-body p-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                                <div>
+                                    <h2 class="h5 mb-1">Text exclusions</h2>
+                                    <p class="text-secondary small mb-0">
+                                        Regular expressions (JavaScript syntax) that cut standard text, like GeM's disclaimer, out of the bid and scope texts before they are sent to the AI.
+                                        Rules run top to bottom (oldest first) on each text; the saved tender text is never changed.
+                                        Use <code>g m i</code> flags for per-line anchors (<code>^</code>/<code>$</code>) and <code>[\s\S]*?</code> to span lines.
+                                    </p>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-ai-exclusion-defaults-btn">Add standard GeM rules</button>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="gem-ai-exclusion-add-btn">+ Add rule</button>
+                                </div>
+                            </div>
+                            <div id="gem-ai-exclusions-alert" class="alert d-none" role="alert"></div>
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th>Name</th>
+                                                    <th>Pattern</th>
+                                                    <th>Flags</th>
+                                                    <th>Status</th>
+                                                    <th class="text-end">Actions</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="gem-ai-exclusions-list"></tbody>
+                                        </table>
+                                    </div>
+                                    <div class="hb-empty d-none" id="gem-ai-exclusions-empty">No rules yet. Add the standard GeM rules or your own.</div>
+                                </div>
+                            </div>
+                            <details class="mt-3">
+                                <summary class="text-primary small">Test the active rules on sample text</summary>
+                                <textarea class="form-control form-control-sm font-monospace mt-2" id="gem-ai-exclusion-sample" rows="6" spellcheck="false" placeholder="Paste tender text here"></textarea>
+                                <div class="d-flex align-items-center gap-2 mt-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-ai-exclusion-test-btn">Test</button>
+                                    <span class="small text-secondary" id="gem-ai-exclusion-test-summary"></span>
+                                </div>
+                                <pre class="bg-light border rounded p-2 small mt-2 mb-0 d-none" id="gem-ai-exclusion-test-output" style="max-height: 24rem; overflow: auto; white-space: pre-wrap;"></pre>
+                            </details>
+                        </div>
+                    </div>
             </div>
             <% } %>
 
@@ -263,7 +332,7 @@
                         <ol class="mb-0 ps-3">
                             <li>Bid document and scope-of-work / specification PDFs are converted to text and combined.</li>
                             <li>Each <em>active</em> category’s linked phrases are matched as whole phrases in that text. Quantity-gated categories only compete when quantity is in range.</li>
-                            <li>Categories with at least one phrase hit are ranked by hit count; ties prefer longer matched phrases, then the older category. The top 10 are assigned. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
+                            <li>Categories with at least one phrase hit are ranked by hit count; ties prefer longer matched phrases, then the older category. Only the top category is assigned. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
                             <li>Tender type is set from those categories: Product, Service, or both. Vendors are not assigned at scan; pick them later on the tender.</li>
                         </ol>
                     </div>
@@ -333,6 +402,48 @@
     </div>
 </div>
 
+<% if (showAiTab) { %>
+<div class="modal fade" id="gem-ai-exclusion-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <form class="modal-content" id="gem-ai-exclusion-form" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="gem-ai-exclusion-modal-title">Add rule</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="gem-ai-exclusion-form-alert" class="alert alert-danger d-none" role="alert"></div>
+                <div class="mb-3">
+                    <label for="gem-ai-exclusion-name" class="form-label">Name</label>
+                    <input type="text" class="form-control" id="gem-ai-exclusion-name" maxlength="128" required />
+                </div>
+                <div class="mb-3">
+                    <label for="gem-ai-exclusion-pattern" class="form-label">Regular expression</label>
+                    <textarea class="form-control font-monospace" id="gem-ai-exclusion-pattern" rows="4" maxlength="4000" spellcheck="false" required></textarea>
+                    <div class="form-text">Everything this matches is removed. Example: <code>^\s*\d+\s*/\s*\d+\s*$</code> removes page numbers like 3/7.</div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label for="gem-ai-exclusion-flags" class="form-label">Flags</label>
+                        <input type="text" class="form-control font-monospace" id="gem-ai-exclusion-flags" maxlength="5" value="gm" />
+                        <div class="form-text">g (all matches), m (^ $ per line), i (ignore case), s (dot matches newline), u.</div>
+                    </div>
+                    <div class="col-6 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="gem-ai-exclusion-active" checked />
+                            <label class="form-check-label" for="gem-ai-exclusion-active">Active</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="gem-ai-exclusion-save-btn">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+<% } %>
+
 <script>
     window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
     window.__GEM_AI_SCAN__ = <%- JSON.stringify({
@@ -365,6 +476,8 @@
 <script src="/public/app.js" defer></script>
 <script src="/public/utils.js" defer></script>
 <script src="/public/gem-ai-analysis-settings.js" defer></script>
+<script src="/public/gem-ai-text-exclusions.js" defer></script>
+<script src="/public/gem-auto-scan.js" defer></script>
 <script src="/public/gem-categories.js" defer></script>
 <% if (access.vendors) { %>
 <script src="/public/gem-vendors.js" defer></script>

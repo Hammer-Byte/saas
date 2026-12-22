@@ -1,3 +1,4 @@
+import { getActiveGemAiTextExclusions } from "../db/gem_ai_text_exclusions.js";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
 import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTemplate } from "./gem_ai_prompt.js";
 
@@ -39,7 +40,11 @@ export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) 
     const templateError = validateGemAiPromptTemplate(template);
     if (templateError) throw new Error(templateError);
     if (!String(extractedText || "").trim()) throw new Error("The tender has no extracted text");
-    const { prompt } = resolveGemAiPrompt({ template, extractedText });
+    const { prompt } = resolveGemAiPrompt({
+        template,
+        extractedText,
+        exclusions: await getActiveGemAiTextExclusions(),
+    });
 
     const result = await runAiModulePrompt({
         module: AI_MODULES.GEM_TENDER_ANALYSIS,

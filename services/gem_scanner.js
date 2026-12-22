@@ -2,7 +2,13 @@ import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import {
     createGemTenderScanRun,
     getGemTenderScanRunById,
+    hasActiveDateRangeGemScanRun,
 } from "../db/gem_tender_scan_runs.js";
+import {
+    getGemScanAutoSetting,
+    updateGemScanAutoSettingById,
+} from "../db/gem_scan_auto_settings.js";
+import { getAllSuperAdminUsers, getUserByEmail } from "../db/users.js";
 import {
     defaultGemScanDateRange,
     parseGemScanDateRange,
@@ -21,6 +27,14 @@ async function requireScannerAuthority({ cookie, set }) {
     });
 }
 
+/** Actor for scheduled scans when nobody saved the schedule: first super admin, else the seeded support user. */
+export async function resolveGemScanSystemUserId() {
+    const supers = await getAllSuperAdminUsers();
+    if (supers?.[0]?.id) return Number(supers[0].id);
+    const support = await getUserByEmail({ email: "support@hammerbyte.co.in" });
+    return support?.id ? Number(support.id) : null;
+}
+
 /**
  * Queue a date-range Advance Search scan (started manually from Scanner → Categories).
  * @param {{ start?: string, end?: string, createdBy?: number|null }} args
@@ -29,6 +43,7 @@ export async function enqueueGemDateRangeScan({
     start = null,
     end = null,
     createdBy = null,
+    skipIfActive = false,
 } = {}) {
     const defaults = defaultGemScanDateRange();
     const parsed = parseGemScanDateRange({
@@ -37,6 +52,10 @@ export async function enqueueGemDateRangeScan({
     });
     if (!parsed.ok) {
         return { ok: false, error: parsed.error };
+    }
+
+    if (skipIfActive && (await hasActiveDateRangeGemScanRun())) {
+        return { ok: false, error: "A date-range scan is already queued or running", skipped: true };
     }
 
     const actorId = Number(createdBy) >= 1 ? Number(createdBy) : null;
@@ -104,5 +123,46 @@ export async function startGemScannerScan({ body, cookie, set }) {
         end: queued.end,
         job_id: queued.jobId,
         run: queued.run,
+    };
+}
+
+export const MAX_AUTO_SCAN_INTERVAL_HOURS = 24 * 14;
+
+export function toPublicGemScanAutoSettings(setting) {
+    const intervalHours = Number(setting.interval_hours) || 24;
+    const last = Number(setting.last_started_ms);
+    return {
+        enabled: !!Number(setting.enabled),
+        interval_hours: intervalHours,
+        last_started_ms: last > 0 ? last : null,
+        next_run_ms: Number(setting.enabled) && last > 0 ? last + intervalHours * 3600000 : null,
+    };
+}
+
+export async function getGemScanAutoSettings({ cookie, set }) {
+    const currentUser = await requireScannerAuthority({ cookie, set });
+    if (!currentUser) return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
+    set.status = 200;
+    return { settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()) };
+}
+
+export async function updateGemScanAutoSettings({ body, cookie, set }) {
+    const currentUser = await requireScannerAuthority({ cookie, set });
+    if (!currentUser) return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
+    if (body.interval_hours < 1 || body.interval_hours > MAX_AUTO_SCAN_INTERVAL_HOURS) {
+        set.status = 400;
+        return { error: `Interval must be between 1 and ${MAX_AUTO_SCAN_INTERVAL_HOURS} hours` };
+    }
+    await updateGemScanAutoSettingById({
+        enabled: body.enabled,
+        interval_hours: body.interval_hours,
+        updated_by: currentUser.id,
+    });
+    set.status = 200;
+    return {
+        message: body.enabled
+            ? `Automatic scan saved: every ${body.interval_hours} hour(s)`
+            : "Automatic scan switched off",
+        settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()),
     };
 }
