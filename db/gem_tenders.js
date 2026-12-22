@@ -309,6 +309,24 @@ export async function getAllGemTenderIds() {
         });
 }
 
+/** GeM bid number -> row id for the given bid numbers (to link scan results to the tender page). */
+export async function getGemTenderRowIdsByTenderIds({ tender_ids }) {
+    const ids = [...new Set((tender_ids || []).map((id) => String(id || "").trim()).filter(Boolean))];
+    if (!ids.length) return new Map();
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id, tender_id
+            FROM GEM_TENDERS
+            WHERE tender_id IN ${sql(ids)}
+        `,
+    )
+        .then((rows) => new Map(Array.from(rows ?? []).map((row) => [String(row.tender_id), Number(row.id)])))
+        .catch((error) => {
+            logger.error(`getGemTenderRowIdsByTenderIds: ${error}`);
+            return new Map();
+        });
+}
+
 export async function updateGemTenderDateAndContactById({
     id,
     end_date_time = null,

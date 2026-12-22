@@ -220,13 +220,14 @@
                                         <label class="form-check-label" for="gem-ai-apply-action">Apply the AI decision to the tender</label>
                                     </div>
                                     <div class="form-text">
-                                        When on, each analysed tender is also marked eligible / not eligible / out of scope etc. as the AI decides
-                                        (only tenders with no assignee; they stay unassigned). Changes are recorded under the user who starts the scan.
+                                        When on, each tender in the scan is first assigned to you (a decision and stage need an assignee), then analysed, and the AI's
+                                        decision (eligible / not eligible / out of scope etc.) is applied. Tenders someone else grabbed meanwhile are skipped.
+                                        When off, tenders are only analysed and stay unassigned.
                                     </div>
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text">
-                                        Only tenders with no assignee that have never been AI-analyzed are picked (never missed, unattended or hidden, and with extracted text).
+                                        Only unassigned tenders that have never been AI-analyzed are picked (never missed, unattended or hidden, and with extracted text).
                                         Date and category choices apply to this scan only; platform, model, number of tenders, the switch and the prompt are saved.
                                     </div>
                                 </div>

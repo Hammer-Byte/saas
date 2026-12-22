@@ -121,6 +121,23 @@
 
     // ---------- inline details ----------
 
+    // A tender code, linked to its page when the tender exists in the database.
+    function tenderRef(entry) {
+        const code = `<code>${escapeHtml(entry.tender_id)}</code>`;
+        return entry.row_id
+            ? `<a href="/app/gem-tenders/${encodeURIComponent(entry.row_id)}" target="_blank" rel="noopener">${code}</a>`
+            : code;
+    }
+
+    // The one tender a search found/added, so the search row can link to it.
+    function singleFoundTender(item) {
+        const found = [...(item.details?.inserted || []), ...(item.details?.existing || [])].filter(
+            (entry) => entry.row_id,
+        );
+        const unique = [...new Map(found.map((entry) => [entry.row_id, entry])).values()];
+        return unique.length === 1 ? unique[0] : null;
+    }
+
     function listBlock(title, titleClass, entries, renderEntry, totalCount, colClass) {
         if (!entries.length) return "";
         const more = num(totalCount) > entries.length ? ` of ${num(totalCount)}` : "";
@@ -136,19 +153,19 @@
         const key = `${runId}:${item.id}`;
         const blocks = [
             listBlock("Failed", "text-danger", d.failed || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.error || "Unknown error")}</li>`,
+                (t) => `<li>${tenderRef(t)} — ${escapeHtml(t.error || "Unknown error")}</li>`,
                 item.failed_count, "col-12 col-xl-6"),
             listBlock("Kept in scope", "text-success", d.in_scope || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — matched “${escapeHtml(t.phrase)}”</li>`,
+                (t) => `<li>${tenderRef(t)} — matched “${escapeHtml(t.phrase)}”</li>`,
                 item.in_scope_count, "col-12 col-xl-6"),
             listBlock("Marked out of scope", "text-warning", d.out_of_scope || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.reason || "No in scope phrase matched")}</li>`,
+                (t) => `<li>${tenderRef(t)} — ${escapeHtml(t.reason || "No in scope phrase matched")}</li>`,
                 item.out_of_scope_count, "col-12 col-xl-6"),
             listBlock("Added", "text-success", d.inserted || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
+                (t) => `<li>${tenderRef(t)}</li>`,
                 item.inserted_count, "col-12 col-md-6 col-xl-3"),
             listBlock("Already in DB", "", d.existing || [],
-                (t) => `<li><code>${escapeHtml(t.tender_id)}</code></li>`,
+                (t) => `<li>${tenderRef(t)}</li>`,
                 item.skipped_existing_count, "col-12 col-md-6 col-xl-3 text-secondary"),
             listBlock("RA skipped", "", d.ra || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code>${t.bid ? ` (bid ${escapeHtml(t.bid)})` : ""}</li>`,
@@ -214,7 +231,7 @@
             settings.date_from
                 ? `Categories: ${(settings.categories || []).length ? settings.categories.join(", ") : "all"}`
                 : "",
-            settings.apply_action ? "Decision applied" : "Analysis only",
+            settings.apply_action ? "Assigned to starter + decision applied" : "Analysis only",
         ]
             .filter(Boolean)
             .map((text) => `<span class="badge text-bg-light border me-1 mb-1">${escapeHtml(text)}</span>`)
@@ -232,6 +249,39 @@
         const analyzed = items.filter((item) => item.outcome === "analyzed").length;
         const failed = items.filter((item) => item.outcome === "failed").length;
         const skipped = items.filter((item) => item.outcome === "skipped").length;
+        const decisionLabel = (action) =>
+            ({ ineligible: "Not eligible" })[action] ||
+            String(action).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+        const decisionCounts = new Map();
+        let noDecision = 0;
+        let appliedCount = 0;
+        for (const item of items) {
+            if (item.outcome !== "analyzed") continue;
+            if (!item.decision) {
+                noDecision += 1;
+                continue;
+            }
+            decisionCounts.set(item.decision, (decisionCounts.get(item.decision) || 0) + 1);
+            if (num(item.decision_applied)) appliedCount += 1;
+        }
+        const decisionChips = [
+            ...[...decisionCounts.entries()].sort((a, b) => b[1] - a[1]).map(([action, count]) => [decisionLabel(action), count]),
+            ...(noDecision && decisionCounts.size ? [["No decision", noDecision]] : []),
+        ]
+            .map(
+                ([label, count]) =>
+                    `<span class="badge text-bg-light border me-1 mb-1 fs-6 fw-normal">${escapeHtml(label)} <strong>${count}</strong></span>`,
+            )
+            .join("");
+        const decisionsBlock = decisionCounts.size
+            ? `
+            <div class="border rounded bg-white px-3 py-2 mb-3">
+                <div class="text-secondary small mb-2">AI decisions${
+                    appliedCount ? ` — applied to ${appliedCount} tender(s)` : " — not applied to the tenders"
+                }</div>
+                <div>${decisionChips}</div>
+            </div>`
+            : "";
         const stats = [
             ["Picked", num(payload.run?.keyword_count) || items.length, ""],
             ["Analyzed", analyzed, analyzed ? "text-success" : ""],
@@ -272,6 +322,13 @@
                     <td>${num(item.position)}</td>
                     <td class="text-nowrap">${tender}</td>
                     <td>${status}</td>
+                    <td class="text-nowrap">${
+                        item.decision
+                            ? `${escapeHtml(decisionLabel(item.decision))}${
+                                  num(item.decision_applied) ? ' <span class="badge text-bg-success">applied</span>' : ""
+                              }`
+                            : "—"
+                    }</td>
                     <td>${explanation}</td>
                 </tr>`;
             })
@@ -281,7 +338,7 @@
             <div class="table-responsive bg-white border rounded">
                 <table class="table table-sm align-top mb-0 small">
                     <thead class="table-light">
-                        <tr><th>#</th><th>Tender</th><th>Status</th><th>Explanation</th></tr>
+                        <tr><th>#</th><th>Tender</th><th>Status</th><th>Decision</th><th>Explanation</th></tr>
                     </thead>
                     <tbody>${rows}</tbody>
                 </table>
@@ -290,6 +347,7 @@
         return `
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
+            ${decisionsBlock}
             ${aiCriteriaHtml(ai.settings)}
             ${table}
         </div>`;
@@ -346,7 +404,12 @@
                 <tr>
                     <td>${index + 1}</td>
                     <td>${escapeHtml(labels.itemType?.[item.item_type] || item.item_type)}</td>
-                    <td class="fw-semibold">${escapeHtml(item.label)}</td>
+                    <td class="fw-semibold">${escapeHtml(item.label)}${(() => {
+                        const found = singleFoundTender(item);
+                        return found
+                            ? ` <a class="small fw-normal" href="/app/gem-tenders/${encodeURIComponent(found.row_id)}" target="_blank" rel="noopener">Open tender ↗</a>`
+                            : "";
+                    })()}</td>
                     <td class="text-secondary">${escapeHtml(item.matched_category_text || "—")}</td>
                     <td><span class="badge ${OUTCOME_BADGES[outcome] || "bg-secondary"}">${escapeHtml(
                         labels.outcome?.[outcome] || outcome || "—",

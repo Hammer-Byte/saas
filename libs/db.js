@@ -1199,6 +1199,16 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_BATCH_ITEM_DECISIONS (
+            item_id INT PRIMARY KEY,
+            action VARCHAR(32) NOT NULL,
+            applied TINYINT(1) NOT NULL DEFAULT 0,
+            CONSTRAINT fk_gem_tender_ai_batch_item_decisions_item
+                FOREIGN KEY (item_id)
+                REFERENCES GEM_TENDER_AI_BATCH_ITEMS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_EMAILS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             gem_tender_id INT NOT NULL,

@@ -20,7 +20,12 @@ import {
 } from "../libs/gem_ai_prompt.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { getCurrentUser } from "./authentication.js";
-import { applyGemTenderAiAction, canUseGemTenders, logGemTenderActivity } from "./gem_tenders.js";
+import {
+    applyGemTenderAiAction,
+    canUseGemTenders,
+    claimGemTenderForAiAction,
+    logGemTenderActivity,
+} from "./gem_tenders.js";
 
 const runningTenderIds = new Set();
 
@@ -239,16 +244,21 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
 
 /**
  * Analyses one tender, stores the result (+ run record, activity) and applies the AI's decision as `currentUser`.
- * `claim` assigns an unassigned tender to that user; without it the tender stays unassigned.
- * `applyAction` false stores the analysis only. Throws when the AI call fails.
+ * With `applyAction` the tender must have an assignee first: it is assigned to `currentUser` (or must already
+ * be theirs), otherwise nothing is analysed and `{ skipped, reason }` is returned. Without it, analysis only.
+ * Throws when the AI call fails.
  */
 export async function analyzeAndRecordGemTender({
     tender,
     promptTemplate,
     currentUser,
-    claim = true,
     applyAction = true,
 }) {
+    if (applyAction) {
+        const claim = await claimGemTenderForAiAction({ gemTender: tender, currentUser });
+        if (!claim.ok) return { skipped: true, reason: `Not analysed: ${claim.message}` };
+        if (claim.claimed) tender = { ...tender, assignee_user_id: currentUser.id };
+    }
     const analysis = await analyzeGemTenderWithAi({
         extractedText: tender.extracted_text,
         promptTemplate,
@@ -281,6 +291,7 @@ export async function analyzeAndRecordGemTender({
         activity: `Ran AI analysis: ${analysis.status}`,
     });
     let actionNote = "";
+    let actionApplied = false;
     if (applyAction) {
         actionNote = "Action: the AI made no decision to apply";
         if (analysis.action) {
@@ -290,15 +301,15 @@ export async function analyzeAndRecordGemTender({
                     choice: analysis.action,
                     comment: analysis.description,
                     currentUser,
-                    claim,
                 });
                 actionNote = `Action: ${action.message}`;
+                actionApplied = !!action.applied;
             } catch (error) {
                 actionNote = `Action: could not be applied (${error?.message || error})`;
             }
         }
     }
-    return { analysis, actionNote };
+    return { analysis, actionNote, actionApplied };
 }
 
 /** Why AI analysis cannot run at all right now (no model configured), or null when it can. */
@@ -352,17 +363,27 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser 
                     });
                     continue;
                 }
-                const { analysis, actionNote } = await analyzeAndRecordGemTender({
+                const recorded = await analyzeAndRecordGemTender({
                     tender,
                     promptTemplate: settings.prompt_template,
                     currentUser,
-                    claim: true,
                 });
+                if (recorded.skipped) {
+                    await createGemTenderAiBatchItem({
+                        ...item,
+                        outcome: "skipped",
+                        error_message: recorded.reason,
+                    });
+                    continue;
+                }
+                const { analysis, actionNote, actionApplied } = recorded;
                 await createGemTenderAiBatchItem({
                     ...item,
                     outcome: "analyzed",
                     status: analysis.status,
                     description: [analysis.description, actionNote].filter(Boolean).join("\n"),
+                    action: analysis.action,
+                    action_applied: actionApplied,
                 });
                 analyzed += 1;
             } catch (error) {

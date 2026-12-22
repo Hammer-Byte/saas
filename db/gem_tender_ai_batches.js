@@ -27,8 +27,10 @@ export async function createGemTenderAiBatchItem({
     status = null,
     description = null,
     error_message = null,
+    action = null,
+    action_applied = false,
 }) {
-    return await executeSQLQuery(
+    const itemId = await executeSQLQuery(
         (sql) => sql`
             INSERT INTO GEM_TENDER_AI_BATCH_ITEMS ${sql(
                 {
@@ -56,6 +58,18 @@ export async function createGemTenderAiBatchItem({
         .catch((error) => {
             logger.error(`createGemTenderAiBatchItem: ${error}`);
         });
+    // The decision the AI made (and whether it was applied) powers the per-decision counts in History.
+    if (itemId && action) {
+        await executeSQLQuery(
+            (sql) => sql`
+                INSERT INTO GEM_TENDER_AI_BATCH_ITEM_DECISIONS (item_id, action, applied)
+                VALUES (${itemId}, ${String(action).slice(0, 32)}, ${action_applied ? 1 : 0})
+            `,
+        ).catch((error) => {
+            logger.error(`createGemTenderAiBatchItem decision: ${error}`);
+        });
+    }
+    return itemId;
 }
 
 export async function getGemTenderAiBatchByRunId({ run_id }) {
@@ -76,10 +90,15 @@ export async function getGemTenderAiBatchByRunId({ run_id }) {
 export async function getGemTenderAiBatchItemsByRunId({ run_id }) {
     return await executeSQLQuery(
         (sql) => sql`
-            SELECT *
+            SELECT
+                GEM_TENDER_AI_BATCH_ITEMS.*,
+                GEM_TENDER_AI_BATCH_ITEM_DECISIONS.action AS decision,
+                GEM_TENDER_AI_BATCH_ITEM_DECISIONS.applied AS decision_applied
             FROM GEM_TENDER_AI_BATCH_ITEMS
-            WHERE run_id = ${run_id}
-            ORDER BY position ASC, id ASC
+            LEFT JOIN GEM_TENDER_AI_BATCH_ITEM_DECISIONS
+                ON GEM_TENDER_AI_BATCH_ITEM_DECISIONS.item_id = GEM_TENDER_AI_BATCH_ITEMS.id
+            WHERE GEM_TENDER_AI_BATCH_ITEMS.run_id = ${run_id}
+            ORDER BY GEM_TENDER_AI_BATCH_ITEMS.position ASC, GEM_TENDER_AI_BATCH_ITEMS.id ASC
         `,
     )
         .then((result) => Array.from(result ?? []))

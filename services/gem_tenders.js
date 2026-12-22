@@ -1131,17 +1131,40 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
 }
 
 /**
- * Applies an AI-decided eligibility choice to one tender on behalf of `currentUser`.
- * With `claim`, an unassigned tender is assigned to that user first; without it (the AI analysis scan) only
- * unassigned tenders are touched and they stay unassigned. Returns { applied, message }; never throws for a refusal.
+ * An AI analysis + action needs an assignee (stage and eligibility can't be set without one). An unassigned
+ * tender is assigned to `currentUser`; an assigned one must already be theirs (or they manage all tenders).
+ * Returns { ok, claimed, message }.
  */
-export async function applyGemTenderAiAction({
-    gemTender,
-    choice,
-    comment,
-    currentUser,
-    claim = true,
-}) {
+export async function claimGemTenderForAiAction({ gemTender, currentUser }) {
+    if (isTenderLocked(gemTender)) {
+        return { ok: false, message: "The tender is locked" };
+    }
+    const assigneeId = asAssigneeId(gemTender.assignee_user_id);
+    if (assigneeId >= 1) {
+        if (!canBulkManageAnyTender(currentUser) && assigneeId !== Number(currentUser.id)) {
+            return { ok: false, message: "It is assigned to someone else" };
+        }
+        return { ok: true, claimed: false };
+    }
+    const claimed = await claimUnassignedGemTenderById({
+        id: gemTender.id,
+        assignee_user_id: currentUser.id,
+    });
+    if (!claimed) return { ok: false, message: "It was just taken by someone else" };
+    await logGemTenderActivity({
+        gem_tender_id: gemTender.id,
+        user_id: currentUser.id,
+        activity: "Assigned to themselves (AI analysis and action)",
+    });
+    return { ok: true, claimed: true };
+}
+
+/**
+ * Applies an AI-decided eligibility choice to one tender on behalf of `currentUser`. The tender must have an
+ * assignee (see claimGemTenderForAiAction): an unassigned tender is assigned to that user first.
+ * Returns { applied, message }; never throws for a refusal.
+ */
+export async function applyGemTenderAiAction({ gemTender, choice, comment, currentUser }) {
     if (!choice || !ELIGIBILITY_CHOICE_VALUES.has(choice)) {
         return { applied: false, message: "The AI made no decision to apply" };
     }
@@ -1149,32 +1172,15 @@ export async function applyGemTenderAiAction({
     if (previousChoice === choice) {
         return { applied: false, message: `Already marked ${eligibilityLabel(choice).toLowerCase()}` };
     }
-    if (isTenderLocked(gemTender)) {
-        return { applied: false, message: "The tender is locked, so the decision was not applied" };
-    }
     const previousStage = knownStageOrNull(gemTender.stage);
     if (previousStage === GEM_TENDER_STAGES.FILED) {
         return { applied: false, message: "The tender is already filed, so the decision was not applied" };
     }
-
-    const activities = [];
-    const assigneeId = asAssigneeId(gemTender.assignee_user_id);
-    if (!claim) {
-        if (assigneeId >= 1) {
-            return { applied: false, message: "Already assigned, so the decision was not applied" };
-        }
-    } else if (!(assigneeId >= 1)) {
-        const claimed = await claimUnassignedGemTenderById({
-            id: gemTender.id,
-            assignee_user_id: currentUser.id,
-        });
-        if (!claimed) {
-            return { applied: false, message: "The tender was just taken by someone else" };
-        }
-        activities.push("Assigned to themselves (AI analysis action)");
-    } else if (!canBulkManageAnyTender(currentUser) && assigneeId !== Number(currentUser.id)) {
-        return { applied: false, message: "Assigned to someone else, so the decision was not applied" };
+    const claim = await claimGemTenderForAiAction({ gemTender, currentUser });
+    if (!claim.ok) {
+        return { applied: false, message: `${claim.message}, so the decision was not applied` };
     }
+    const activities = [];
 
     const choicePatch = eligibilityPatch({ choice });
     await updateGemTenderById({ id: gemTender.id, ...choicePatch });
@@ -1183,7 +1189,6 @@ export async function applyGemTenderAiAction({
     } catch (error) {
         logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
     }
-    if (!claim) activities.push("Decision applied by an AI analysis scan");
     activities.push(
         ...eligibilityActivities({ previousChoice, choice, previousStage, patch: choicePatch }),
     );

@@ -3,6 +3,7 @@ import {
     getGemTenderAiBatchByRunId,
     getGemTenderAiBatchItemsByRunId,
 } from "../db/gem_tender_ai_batches.js";
+import { getGemTenderRowIdsByTenderIds } from "../db/gem_tenders.js";
 import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
 import {
     getAllGemTenderScanRuns,
@@ -103,6 +104,20 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
         ...item,
         details: parseItemDetails(item),
     }));
+    // Tender entries get the tender page id so History can link to them.
+    const LINKED_KINDS = ["inserted", "existing", "in_scope", "out_of_scope", "failed"];
+    const rowIds = await getGemTenderRowIdsByTenderIds({
+        tender_ids: items.flatMap((item) =>
+            LINKED_KINDS.flatMap((kind) => (item.details?.[kind] || []).map((entry) => entry?.tender_id)),
+        ),
+    });
+    for (const item of items) {
+        for (const kind of LINKED_KINDS) {
+            for (const entry of item.details?.[kind] || []) {
+                entry.row_id = rowIds.get(String(entry?.tender_id)) || null;
+            }
+        }
+    }
     set.status = 200;
     return { run, items };
 }

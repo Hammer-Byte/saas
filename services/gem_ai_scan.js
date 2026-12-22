@@ -27,6 +27,7 @@ let scanRunning = false;
 async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
     let analyzed = 0;
     let failed = 0;
+    let skipped = 0;
     let stopped = false;
     try {
         await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
@@ -43,18 +44,29 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
             };
             try {
                 const tender = await getGemTenderById({ id: picked.id });
-                const { analysis, actionNote } = await analyzeAndRecordGemTender({
+                const recorded = await analyzeAndRecordGemTender({
                     tender,
                     promptTemplate: settings.prompt_template,
                     currentUser,
-                    claim: false,
                     applyAction: !!Number(settings.apply_action),
                 });
+                if (recorded.skipped) {
+                    await createGemTenderAiBatchItem({
+                        ...item,
+                        outcome: "skipped",
+                        error_message: recorded.reason,
+                    });
+                    skipped += 1;
+                    continue;
+                }
+                const { analysis, actionNote, actionApplied } = recorded;
                 await createGemTenderAiBatchItem({
                     ...item,
                     outcome: "analyzed",
                     status: analysis.status,
                     description: [analysis.description, actionNote].filter(Boolean).join("\n"),
+                    action: analysis.action,
+                    action_applied: actionApplied,
                 });
                 analyzed += 1;
             } catch (error) {
@@ -74,7 +86,7 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
                 tender_count: analyzed,
             });
         }
-        const notStarted = tenders.length - analyzed - failed;
+        const notStarted = tenders.length - analyzed - failed - skipped;
         await updateGemTenderScanRunById({
             id: runId,
             status: stopped
