@@ -1,6 +1,7 @@
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import {
     getGemTenderAiBatchByRunId,
+    getGemTenderAiBatchBySourceRunId,
     getGemTenderAiBatchItemsByRunId,
 } from "../db/gem_tender_ai_batches.js";
 import { getGemTenderRowIdsByTenderIds } from "../db/gem_tenders.js";
@@ -72,6 +73,22 @@ export async function getGemTenderScanRuns({ cookie, set, query }) {
     };
 }
 
+/** Model, settings snapshot and per-tender results of an AI analysis run. */
+async function buildAiRunPayload(run) {
+    const batch = await getGemTenderAiBatchByRunId({ run_id: run.id });
+    let settings = null;
+    try {
+        settings = JSON.parse(batch?.settings_json || "null");
+    } catch {
+        settings = null;
+    }
+    return {
+        model: batch?.model || null,
+        settings,
+        items: await getGemTenderAiBatchItemsByRunId({ run_id: run.id }),
+    };
+}
+
 /** One run with its per-search results (shown inline on the history page). */
 export async function getGemTenderScanRun({ params, cookie, set }) {
     if (!(await requireGemScannerAuthority({ cookie, set }))) return scannerAuthError(set);
@@ -82,23 +99,8 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
         return { error: "Scan run not found" };
     }
     if (run.scan_type === GEM_TENDER_SCAN_TYPES.AI_ANALYSIS) {
-        const batch = await getGemTenderAiBatchByRunId({ run_id: run.id });
-        let settings = null;
-        try {
-            settings = JSON.parse(batch?.settings_json || "null");
-        } catch {
-            settings = null;
-        }
         set.status = 200;
-        return {
-            run,
-            items: [],
-            ai: {
-                model: batch?.model || null,
-                settings,
-                items: await getGemTenderAiBatchItemsByRunId({ run_id: run.id }),
-            },
-        };
+        return { run, items: [], ai: await buildAiRunPayload(run) };
     }
     const items = (await getGemTenderScanRunItemsByRunId({ run_id: run.id })).map((item) => ({
         ...item,
@@ -118,8 +120,15 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
             }
         }
     }
+    // "Add tenders" with the AI box ticked: its AI results are shown under the search results.
+    let aiRun = null;
+    if (run.scan_type === GEM_TENDER_SCAN_TYPES.ADHOC) {
+        const batch = await getGemTenderAiBatchBySourceRunId({ source_run_id: run.id });
+        const batchRun = batch ? await getGemTenderScanRunById({ id: batch.run_id }) : null;
+        if (batchRun) aiRun = { run: batchRun, ai: await buildAiRunPayload(batchRun) };
+    }
     set.status = 200;
-    return { run, items };
+    return { run, items, ai_run: aiRun };
 }
 
 /** Ask a queued or running scan to stop; what it already added is kept. */

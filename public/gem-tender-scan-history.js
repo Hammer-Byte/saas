@@ -264,22 +264,24 @@
             decisionCounts.set(item.decision, (decisionCounts.get(item.decision) || 0) + 1);
             if (num(item.decision_applied)) appliedCount += 1;
         }
+        const chip = (label, count, cls = "text-bg-light border") =>
+            `<span class="badge ${cls} me-1 mb-1 fs-6 fw-normal">${escapeHtml(label)} <strong>${count}</strong></span>`;
         const decisionChips = [
-            ...[...decisionCounts.entries()].sort((a, b) => b[1] - a[1]).map(([action, count]) => [decisionLabel(action), count]),
-            ...(noDecision && decisionCounts.size ? [["No decision", noDecision]] : []),
-        ]
-            .map(
-                ([label, count]) =>
-                    `<span class="badge text-bg-light border me-1 mb-1 fs-6 fw-normal">${escapeHtml(label)} <strong>${count}</strong></span>`,
-            )
-            .join("");
-        const decisionsBlock = decisionCounts.size
+            ...[...decisionCounts.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .map(([action, count]) => chip(decisionLabel(action), count)),
+            ...(noDecision ? [chip("No decision", noDecision)] : []),
+            // Tenders the AI could not answer for (or that were skipped) are part of the picture too.
+            ...(failed ? [chip("Failed", failed, "text-bg-danger")] : []),
+            ...(skipped ? [chip("Skipped", skipped, "text-bg-secondary")] : []),
+        ].join("");
+        const decisionsBlock = items.length
             ? `
             <div class="border rounded bg-white px-3 py-2 mb-3">
                 <div class="text-secondary small mb-2">AI decisions${
-                    appliedCount ? ` — applied to ${appliedCount} tender(s)` : " — not applied to the tenders"
+                    appliedCount ? ` — applied to ${appliedCount} tender(s)` : ""
                 }</div>
-                <div>${decisionChips}</div>
+                <div>${decisionChips || '<span class="text-secondary small">No tender was analysed.</span>'}</div>
             </div>`
             : "";
         const stats = [
@@ -303,32 +305,41 @@
                 const tender = item.gem_tender_row_id
                     ? `<a href="/app/gem-tenders/${encodeURIComponent(item.gem_tender_row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(item.tender_id)}</code></a>`
                     : `<code>${escapeHtml(item.tender_id)}</code>`;
-                const status =
-                    item.outcome === "skipped"
-                        ? '<span class="badge bg-secondary">Skipped</span>'
+                // AI analysis: did we reach the platform and get a usable response back?
+                const analysis =
+                    item.outcome === "analyzed"
+                        ? '<span class="badge text-bg-success">Success</span>'
                         : item.outcome === "failed"
-                        ? '<span class="badge bg-danger">Failed</span>'
-                        : `<span class="badge text-bg-primary text-capitalize">${escapeHtml(
-                              String(item.status || "—").replace(/_/g, " "),
-                          )}</span>`;
-                const explanation =
-                    item.outcome === "skipped"
-                        ? `<span class="text-secondary">${escapeHtml(item.error_message || "Skipped")}</span>`
-                        : item.outcome === "failed"
-                        ? `<span class="text-danger">${escapeHtml(item.error_message || "Unknown error")}</span>`
-                        : escapeHtml(item.description || "—");
+                        ? '<span class="badge text-bg-danger">Failed</span>'
+                        : '<span class="badge text-bg-secondary">Skipped</span>';
+                // Action: the decision parsed from the response.
+                const action = item.decision
+                    ? `<span class="fw-semibold">${escapeHtml(decisionLabel(item.decision))}</span>${
+                          num(item.decision_applied)
+                              ? ' <span class="badge text-bg-success">applied</span>'
+                              : ' <span class="badge text-bg-secondary">not applied</span>'
+                      }`
+                    : '<span class="text-secondary">—</span>';
+                // Explanation: the response's status + description (the stored text ends with an "Action: …" note).
+                let explanation;
+                if (item.outcome === "analyzed") {
+                    const lines = String(item.description || "").split("\n");
+                    const note = lines.length > 1 && /^Action:/.test(lines[lines.length - 1]) ? lines.pop() : "";
+                    explanation = `
+                        <div class="fw-semibold text-capitalize">${escapeHtml(String(item.status || "—").replace(/_/g, " "))}</div>
+                        <div>${escapeHtml(lines.join("\n") || "—")}</div>
+                        ${note ? `<div class="text-secondary mt-1">${escapeHtml(note)}</div>` : ""}`;
+                } else {
+                    explanation = `<span class="${item.outcome === "failed" ? "text-danger" : "text-secondary"}">${escapeHtml(
+                        item.error_message || (item.outcome === "failed" ? "Unknown error" : "Skipped"),
+                    )}</span>`;
+                }
                 return `
                 <tr>
                     <td>${num(item.position)}</td>
                     <td class="text-nowrap">${tender}</td>
-                    <td>${status}</td>
-                    <td class="text-nowrap">${
-                        item.decision
-                            ? `${escapeHtml(decisionLabel(item.decision))}${
-                                  num(item.decision_applied) ? ' <span class="badge text-bg-success">applied</span>' : ""
-                              }`
-                            : "—"
-                    }</td>
+                    <td>${analysis}</td>
+                    <td class="text-nowrap">${action}</td>
                     <td>${explanation}</td>
                 </tr>`;
             })
@@ -338,7 +349,7 @@
             <div class="table-responsive bg-white border rounded">
                 <table class="table table-sm align-top mb-0 small">
                     <thead class="table-light">
-                        <tr><th>#</th><th>Tender</th><th>Status</th><th>Decision</th><th>Explanation</th></tr>
+                        <tr><th>#</th><th>Tender</th><th>AI analysis</th><th>Action</th><th class="w-50">Explanation</th></tr>
                     </thead>
                     <tbody>${rows}</tbody>
                 </table>
@@ -444,12 +455,21 @@
             </div>`;
         }
 
+        // "Add tenders" with the AI box ticked: the AI results follow the search results, same table as AI runs.
+        const aiSection = payload.aiRun
+            ? `
+            <div class="mt-4">
+                <h3 class="h6 mb-0 px-3">AI analysis ${statusBadge(payload.aiRun.run)}</h3>
+                ${aiDetailsHtml({ run: payload.aiRun.run, ai: payload.aiRun.ai })}
+            </div>`
+            : "";
+
         return `
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
             ${categoryBreakdownHtml(items)}
             ${table}
-        </div>`;
+        </div>${aiSection}`;
     }
 
     function runMetaHtml(run) {
@@ -539,7 +559,12 @@
         render();
         try {
             const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
-            if (ok) state.details.set(runId, { run: data.run, items: data.items || [], ai: data.ai || null });
+            if (ok) state.details.set(runId, {
+                    run: data.run,
+                    items: data.items || [],
+                    ai: data.ai || null,
+                    aiRun: data.ai_run || null,
+                });
         } catch (error) {
             console.error(error);
         } finally {
@@ -589,7 +614,10 @@
             const run = state.runs.find((item) => item.id === runId);
             const cached = state.details.get(runId)?.run;
             if (!run) continue;
-            if (isActive(run) || !cached || cached.status !== run.status) {
+            const aiPending =
+                run.scan_type === "adhoc" &&
+                (!state.details.get(runId)?.aiRun || isActive(state.details.get(runId).aiRun.run));
+            if (isActive(run) || !cached || cached.status !== run.status || aiPending) {
                 refreshing.push(loadDetailsQuiet(runId));
             }
         }
@@ -600,7 +628,12 @@
         try {
             const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}`);
             if (ok) {
-                state.details.set(runId, { run: data.run, items: data.items || [], ai: data.ai || null });
+                state.details.set(runId, {
+                    run: data.run,
+                    items: data.items || [],
+                    ai: data.ai || null,
+                    aiRun: data.ai_run || null,
+                });
                 render();
             }
         } catch (error) {

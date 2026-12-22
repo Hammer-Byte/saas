@@ -87,6 +87,25 @@ export async function getGemTenderAiBatchByRunId({ run_id }) {
         });
 }
 
+/** The AI batch started for an "Add tenders" search run (its settings carry scan_run_id). */
+export async function getGemTenderAiBatchBySourceRunId({ source_run_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT *
+            FROM GEM_TENDER_AI_BATCHES
+            WHERE JSON_VALID(settings_json)
+              AND JSON_EXTRACT(settings_json, '$.scan_run_id') = ${Number(source_run_id)}
+            ORDER BY id DESC
+            LIMIT 1
+        `,
+    )
+        .then((result) => (result.length ? result[0] : null))
+        .catch((error) => {
+            logger.error(`getGemTenderAiBatchBySourceRunId: ${error}`);
+            return null;
+        });
+}
+
 export async function getGemTenderAiBatchItemsByRunId({ run_id }) {
     return await executeSQLQuery(
         (sql) => sql`

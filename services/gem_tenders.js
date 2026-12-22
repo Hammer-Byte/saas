@@ -1534,7 +1534,11 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         createdBy: currentUser.id,
         onInserted: aiService
             ? (tenderIds) =>
-                  aiService.runGemTenderAiAnalysisForTenders({ tenderIds, currentUser })
+                  aiService.runGemTenderAiAnalysisForTenders({
+                      tenderIds,
+                      currentUser,
+                      scanRunId: runId,
+                  })
             : null,
     });
     if (!job) {

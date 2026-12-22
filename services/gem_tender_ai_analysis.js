@@ -330,7 +330,7 @@ export async function getGemTenderAiSetupError() {
  * (text, active, no assignee) gets analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
  * Never throws: the tenders are already added whatever happens here.
  */
-export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser }) {
+export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser, scanRunId = null }) {
     try {
         const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
         if (!resolved || !tenderIds?.length) return;
@@ -347,7 +347,7 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser 
         await createGemTenderAiBatch({
             run_id: runId,
             model: `${resolved.platform.slug}/${resolved.model}`,
-            settings_json: JSON.stringify({ manual: true, source: "add_tender" }),
+            settings_json: JSON.stringify({ manual: true, source: "add_tender", scan_run_id: scanRunId }),
         });
 
         let analyzed = 0;
