@@ -1,7 +1,8 @@
 (() => {
     const page = window.__GEM_SCAN_HISTORY__ || {};
     const labels = page.labels || {};
-    const canStop = !!page.canStop;
+    const canStopScan = !!page.canStop;
+    const canStopAi = !!page.canStopAi;
 
     const ACTIVE_STATUSES = new Set(["queued", "running", "stopping"]);
     const STATUS_BADGES = {
@@ -67,7 +68,7 @@
 
     const isAiRun = (run) => run?.scan_type === "ai_analysis";
     const starterOf = (run) =>
-        run.created_by_name || run.created_by_email || (isAiRun(run) ? "Hourly job" : "—");
+        run.created_by_name || run.created_by_email || "—";
     const typeFilter = document.getElementById("gem-history-type");
     const visibleRuns = () => {
         const wanted = typeFilter?.value || "";
@@ -77,7 +78,7 @@
     };
 
     function stopButton(run) {
-        if (!canStop || !isActive(run) || isAiRun(run)) return "";
+        if (!(isAiRun(run) ? canStopAi : canStopScan) || !isActive(run)) return "";
         if (run.status === "stopping") {
             return '<button type="button" class="btn btn-sm btn-outline-secondary" disabled>Stopping…</button>';
         }
@@ -206,14 +207,21 @@
             return '<p class="small text-secondary mb-2">Run by hand (tender page or Add tenders).</p>';
         }
         const chips = [
-            `Batch size ${num(settings.batch_size)}`,
-            `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
+            `Tenders to scan ${num(settings.count ?? settings.batch_size)}`,
+            settings.date_from
+                ? `Bid ends ${settings.date_from} → ${settings.date_to}`
+                : `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
+            settings.date_from
+                ? `Categories: ${(settings.categories || []).length ? settings.categories.join(", ") : "all"}`
+                : "",
+            settings.apply_action ? "Decision applied" : "Analysis only",
         ]
+            .filter(Boolean)
             .map((text) => `<span class="badge text-bg-light border me-1 mb-1">${escapeHtml(text)}</span>`)
             .join("");
         return `
         <div class="border rounded bg-white px-3 py-2 mb-3">
-            <div class="text-secondary small mb-2">Criteria used for this batch</div>
+            <div class="text-secondary small mb-2">Settings used for this scan</div>
             <div>${chips}</div>
         </div>`;
     }
@@ -225,7 +233,7 @@
         const failed = items.filter((item) => item.outcome === "failed").length;
         const skipped = items.filter((item) => item.outcome === "skipped").length;
         const stats = [
-            ["Picked", items.length, ""],
+            ["Picked", num(payload.run?.keyword_count) || items.length, ""],
             ["Analyzed", analyzed, analyzed ? "text-success" : ""],
             ...(skipped ? [["Skipped", skipped, "text-secondary"]] : []),
             ["Failed", failed, failed ? "text-danger" : ""],

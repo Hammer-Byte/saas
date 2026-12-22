@@ -141,6 +141,7 @@ import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { getAllGemTenderAiAnalysisRunsByTenderId } from "../db/gem_tender_ai_analysis_runs.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { describePhone } from "../libs/phone.js";
+import { defaultGemScanDateRange } from "../libs/gem_scan_dates.js";
 import { checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
 import { getAllGemTenderEmailsByTenderId } from "../db/gem_tender_emails.js";
 import { getSmtpAccountsForTenderEmail } from "../services/gem_tender_emails.js";
@@ -1768,7 +1769,7 @@ export const uiRoutes = new Elysia()
                 // Each tab (and the Scan button) has its own authority; only load what is shown.
                 const scannerAccess = gemScannerPageAccess(session);
                 let tenderCategories = [];
-                if (scannerAccess.categories || scannerAccess.vendors) {
+                if (scannerAccess.categories || scannerAccess.vendors || scannerAccess.canSetAiModel) {
                     tenderCategories = await attachVendorsToCategories(
                         await getAllGemTenderCategories(),
                     );
@@ -1800,6 +1801,7 @@ export const uiRoutes = new Elysia()
                         scannerAccess,
                         aiModelOptions,
                         aiAnalysisSettings,
+                        aiScanDefaults: defaultGemScanDateRange(),
                         tenderCategories,
                         inScopePhrases: [],
                         scannerVendors,

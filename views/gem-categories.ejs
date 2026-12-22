@@ -10,8 +10,8 @@
     if (access.categories) allowedTabs.push("categories");
     if (access.vendors) allowedTabs.push("vendors");
     const showAiTab = !!(access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings);
-    allowedTabs.push("history");
     if (showAiTab) allowedTabs.push("ai");
+    allowedTabs.push("history");
     const firstTab = allowedTabs.includes(requestedTab) ? requestedTab : (allowedTabs[0] || null);
     const paneClass = function (key, allowed) {
         if (!allowed) return "d-none";
@@ -31,10 +31,7 @@
                 { label: 'Scanner' },
             ],
             heading: 'Scanner',
-            subtitle: 'Daily Advance Search by Bid End Date From/To (default today + 10 days IST). Manage categories, vendors, and scan history here.',
-            actions: access.canStartScan
-                ? '<button type="button" class="btn btn-success" id="gem-scanner-scan-btn">Scan</button>'
-                : '',
+            subtitle: 'Manage categories and vendors, scan GeM for tenders, run AI analysis, and review the history of both.',
         }) %>
 
         <div id="gem-scanner-alert" class="alert d-none" role="alert"></div>
@@ -78,20 +75,6 @@
                 </button>
             </li>
             <% } %>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="<%= tabClass('history') %>"
-                    id="gem-history-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#gem-history-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="gem-history-pane"
-                    aria-selected="<%= firstTab === 'history' %>"
-                >
-                    History
-                </button>
-            </li>
             <% if (showAiTab) { %>
             <li class="nav-item" role="presentation">
                 <button
@@ -108,6 +91,20 @@
                 </button>
             </li>
             <% } %>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="<%= tabClass('history') %>"
+                    id="gem-history-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-history-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-history-pane"
+                    aria-selected="<%= firstTab === 'history' %>"
+                >
+                    History
+                </button>
+            </li>
         </ul>
 
         <%# Panes of tabs the user cannot use stay hidden (d-none) and receive no data. %>
@@ -121,11 +118,17 @@
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
                                     Open a category to configure kind, active state, quantity range, phrases, and vendors.
+                                    “Scan GeM” runs an Advance Search by bid end date From/To to add and update tenders. Scans only run when you start them.
                                 </p>
                             </div>
-                            <button type="button" class="btn btn-outline-primary" id="gem-tender-category-add-btn">
-                                + Add category
-                            </button>
+                            <div class="d-flex flex-wrap gap-2">
+                                <% if (access.canStartScan) { %>
+                                    <button type="button" class="btn btn-success" id="gem-scanner-scan-btn">Scan GeM</button>
+                                <% } %>
+                                <button type="button" class="btn btn-outline-primary" id="gem-tender-category-add-btn">
+                                    + Add category
+                                </button>
+                            </div>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3" id="gem-tender-categories-toolbar">
                             <div class="input-group" style="max-width: 360px;">
@@ -179,8 +182,9 @@
                         <div class="card-body p-4">
                             <h2 class="h5 mb-1">AI tender analysis</h2>
                             <p class="text-secondary small mb-3">
-                                Every hour the job picks a random batch of unassigned tenders that have not been analysed yet, asks the chosen model to assess them
-                                with the prompt below, and records each batch in the History tab. The manual “Run AI analysis” button on a tender works for tenders that are assigned and not locked.
+                                Pick the bid end dates, categories, number of tenders and model, then press Scan. It randomly picks that many unassigned tenders that have never been analysed,
+                                asks the model to assess each with the prompt below, and records the run in the History tab. Scans only run when you start them.
+                                The manual “Run AI analysis” button on a tender works for tenders that are assigned and not locked.
                                 Keys are managed under Configuration → AI → Platforms.
                             </p>
                             <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
@@ -193,11 +197,22 @@
                                     <label for="gem-ai-model" class="form-label">Model</label>
                                     <select class="form-select" id="gem-ai-model"></select>
                                 </div>
-                                <div class="col-12 col-md-4 d-flex align-items-end">
-                                    <div class="form-check form-switch mb-2">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="gem-ai-enabled" />
-                                        <label class="form-check-label" for="gem-ai-enabled">Hourly job enabled</label>
-                                    </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="gem-ai-batch-size" class="form-label">Tenders to scan</label>
+                                    <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label for="gem-ai-date-from" class="form-label">Bid ends from</label>
+                                    <input type="date" class="form-control" id="gem-ai-date-from" />
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <label for="gem-ai-date-to" class="form-label">Bid ends to</label>
+                                    <input type="date" class="form-control" id="gem-ai-date-to" />
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label for="gem-ai-categories" class="form-label">Categories</label>
+                                    <select class="form-select" id="gem-ai-categories" multiple size="5"></select>
+                                    <div class="form-text">None selected = all categories (also uncategorized). Ctrl/Cmd-click for several.</div>
                                 </div>
                                 <div class="col-12">
                                     <div class="form-check form-switch">
@@ -205,26 +220,14 @@
                                         <label class="form-check-label" for="gem-ai-apply-action">Apply the AI decision to the tender</label>
                                     </div>
                                     <div class="form-text">
-                                        When on, the hourly job also marks each analysed tender eligible / not eligible / out of scope etc. as the AI decides
-                                        (only tenders with no assignee; they stay unassigned). Changes are recorded under the user who last saved these settings.
-                                    </div>
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label for="gem-ai-batch-size" class="form-label">Tenders per batch</label>
-                                    <input type="number" class="form-control" id="gem-ai-batch-size" min="1" max="100" step="1" required />
-                                </div>
-                                <div class="col-6 col-md-3">
-                                    <label class="form-label" for="gem-ai-ends-from">Bid ends in (days)</label>
-                                    <div class="input-group">
-                                        <input type="number" class="form-control" id="gem-ai-ends-from" min="0" max="364" step="1" required aria-label="From day" />
-                                        <span class="input-group-text">to</span>
-                                        <input type="number" class="form-control" id="gem-ai-ends-within" min="1" max="365" step="1" required aria-label="To day" />
+                                        When on, each analysed tender is also marked eligible / not eligible / out of scope etc. as the AI decides
+                                        (only tenders with no assignee; they stay unassigned). Changes are recorded under the user who starts the scan.
                                     </div>
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text">
-                                        The hourly job only picks tenders with no assignee that have never been AI-analyzed (never missed, unattended or hidden, and with extracted text).
-                                        “Bid ends in 0 to 15” means closing between now and 15 days from now.
+                                        Only tenders with no assignee that have never been AI-analyzed are picked (never missed, unattended or hidden, and with extracted text).
+                                        Date and category choices apply to this scan only; platform, model, number of tenders, the switch and the prompt are saved.
                                     </div>
                                 </div>
                                 <div class="col-12">
@@ -234,14 +237,15 @@
                                     </div>
                                     <textarea class="form-control font-monospace small" id="gem-ai-prompt-template" rows="18" spellcheck="false" required></textarea>
                                     <div class="form-text">
-                                        Sent to the model as one message by the hourly job and by manual runs. Keep both placeholders:
+                                        Sent to the model as one message per tender, by scans and manual runs. Keep both placeholders:
                                         <code>${bid}</code> is replaced with the bid document text and <code>${scope_documents}</code> with the
                                         Scope of Work / specification documents' text. The reply must stay JSON with
                                         <code>status</code>, <code>description</code> and <code>action</code>. On a tender, a manual run lets you edit this prompt for that run only.
                                     </div>
                                 </div>
-                                <div class="col-12">
+                                <div class="col-12 d-flex flex-wrap gap-2">
                                     <button type="submit" class="btn btn-primary" id="gem-ai-settings-save-btn">Save</button>
+                                    <button type="button" class="btn btn-success" id="gem-ai-scan-btn">Scan</button>
                                 </div>
                             </div>
                         </div>
@@ -334,6 +338,10 @@
 
 <script>
     window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
+    window.__GEM_AI_SCAN__ = <%- JSON.stringify({
+        categories: showAiTab ? (tenderCategories || []).map(function (c) { return { id: c.id, name: c.name, active: !!Number(c.active) }; }) : [],
+        defaults: typeof aiScanDefaults !== "undefined" ? aiScanDefaults : null,
+    }).replace(/</g, "\\u003c") %>;
     window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
@@ -347,6 +355,7 @@
         runs: typeof runs !== "undefined" ? runs || [] : [],
         range: typeof range !== "undefined" ? range || null : null,
         canStop: !!canStop,
+        canStopAi: !!access.canSetAiModel,
         openRunId: typeof openRunId !== "undefined" ? openRunId || null : null,
         labels: {
             status: typeof GEM_TENDER_SCAN_STATUS_LABELS !== "undefined" ? GEM_TENDER_SCAN_STATUS_LABELS || {} : {},

@@ -109,20 +109,19 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
 
 /** Ask a queued or running scan to stop; what it already added is kept. */
 export async function stopGemTenderScanRun({ params, cookie, set }) {
-    if (
-        !(await requireGemScannerAuthority({
-            cookie,
-            set,
-            all: [GEM_SCANNER_FEATURES.START_SCAN],
-        }))
-    ) {
-        return scannerAuthError(set);
-    }
-
     const run = await getGemTenderScanRunById({ id: params.id });
     if (!run) {
         set.status = 404;
         return { error: "Scan run not found" };
+    }
+
+    // AI analysis runs are started from the AI analysis tab, GeM scans from the Scan button.
+    const feature =
+        run.scan_type === GEM_TENDER_SCAN_TYPES.AI_ANALYSIS
+            ? GEM_SCANNER_FEATURES.AI_MODEL
+            : GEM_SCANNER_FEATURES.START_SCAN;
+    if (!(await requireGemScannerAuthority({ cookie, set, all: [feature] }))) {
+        return scannerAuthError(set);
     }
 
     const active = [

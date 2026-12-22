@@ -6,11 +6,13 @@
 
     const platformSelect = document.getElementById("gem-ai-platform");
     const modelSelect = document.getElementById("gem-ai-model");
-    const enabledInput = document.getElementById("gem-ai-enabled");
     const applyActionInput = document.getElementById("gem-ai-apply-action");
     const batchSizeInput = document.getElementById("gem-ai-batch-size");
-    const endsFromInput = document.getElementById("gem-ai-ends-from");
-    const endsWithinInput = document.getElementById("gem-ai-ends-within");
+    const dateFromInput = document.getElementById("gem-ai-date-from");
+    const dateToInput = document.getElementById("gem-ai-date-to");
+    const categoriesSelect = document.getElementById("gem-ai-categories");
+    const scanButton = document.getElementById("gem-ai-scan-btn");
+    const scanPage = window.__GEM_AI_SCAN__ || {};
     const promptInput = document.getElementById("gem-ai-prompt-template");
     const promptResetButton = document.getElementById("gem-ai-prompt-reset-btn");
     const saveButton = document.getElementById("gem-ai-settings-save-btn");
@@ -25,11 +27,15 @@
         );
     }
 
-    enabledInput.checked = !!settings.enabled;
     applyActionInput.checked = !!settings.apply_action;
     batchSizeInput.value = settings.batch_size;
-    endsFromInput.value = settings.ends_from_days;
-    endsWithinInput.value = settings.ends_within_days;
+    dateFromInput.value = scanPage.defaults?.start || "";
+    dateToInput.value = scanPage.defaults?.end || "";
+    categoriesSelect.replaceChildren(
+        ...(scanPage.categories || []).map(
+            (category) => new Option(category.active ? category.name : `${category.name} (inactive)`, category.id),
+        ),
+    );
     promptInput.value = settings.prompt_template;
     promptResetButton.addEventListener("click", () => {
         promptInput.value = settings.default_prompt_template;
@@ -52,11 +58,11 @@
     if (!platforms.length) {
         window.showAlert(
             alertEl,
-            "Enable a platform and add its API key under Configuration → AI → Platforms. The hourly job stays paused until then.",
+            "Enable a platform and add its API key under Configuration → AI → Platforms. Scanning needs one.",
             "warning",
         );
     } else if (!selected) {
-        window.showAlert(alertEl, "No model chosen yet — the hourly job stays paused until you save one.", "warning");
+        window.showAlert(alertEl, "No model chosen yet — pick one and Save before scanning.", "warning");
     }
 
     async function put(url, body) {
@@ -70,29 +76,74 @@
         return data;
     }
 
+    async function saveSettings() {
+        await put("/api/gem-ai-analysis/settings", {
+            apply_action: applyActionInput.checked,
+            batch_size: Number(batchSizeInput.value),
+            prompt_template: promptInput.value,
+        });
+        if (platforms.length) {
+            await put("/api/ai-platforms/modules/gem_tender_analysis", {
+                platform_slug: platformSelect.value,
+                model: modelSelect.value,
+            });
+        }
+    }
+
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         window.hideAlert(alertEl);
         saveButton.disabled = true;
         try {
-            await put("/api/gem-ai-analysis/settings", {
-                enabled: enabledInput.checked,
-                apply_action: applyActionInput.checked,
-                batch_size: Number(batchSizeInput.value),
-                ends_from_days: Number(endsFromInput.value),
-                ends_within_days: Number(endsWithinInput.value),
-                prompt_template: promptInput.value,
-            });
-            if (platforms.length) {
-                await put("/api/ai-platforms/modules/gem_tender_analysis", {
-                    platform_slug: platformSelect.value,
-                    model: modelSelect.value,
-                });
-            }
+            await saveSettings();
             window.showAlert(alertEl, "AI analysis settings saved.", "success");
         } catch (error) {
             window.showAlert(alertEl, error.message);
         } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    // Scan saves what is on screen first, so the run always uses the platform / model / prompt you see.
+    scanButton.addEventListener("click", async () => {
+        window.hideAlert(alertEl);
+        const dateFrom = dateFromInput.value;
+        const dateTo = dateToInput.value;
+        if (!dateFrom || !dateTo) {
+            window.showAlert(alertEl, "Choose the bid end dates From and To.");
+            return;
+        }
+        if (dateFrom > dateTo) {
+            window.showAlert(alertEl, "From date must be on or before the To date.");
+            return;
+        }
+        if (!platforms.length) {
+            window.showAlert(alertEl, "Enable a platform and add its API key first.", "warning");
+            return;
+        }
+        scanButton.disabled = true;
+        saveButton.disabled = true;
+        try {
+            await saveSettings();
+            const response = await fetch("/api/gem-ai-analysis/scan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    date_from: dateFrom,
+                    date_to: dateTo,
+                    count: Number(batchSizeInput.value),
+                    tender_category_ids: Array.from(categoriesSelect.selectedOptions).map((option) =>
+                        Number(option.value),
+                    ),
+                }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || "Could not start the scan");
+            window.showAlert(alertEl, data.message || "AI analysis scan started.", "success");
+        } catch (error) {
+            window.showAlert(alertEl, error.message);
+        } finally {
+            scanButton.disabled = false;
             saveButton.disabled = false;
         }
     });

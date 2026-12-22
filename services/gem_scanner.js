@@ -2,9 +2,7 @@ import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import {
     createGemTenderScanRun,
     getGemTenderScanRunById,
-    hasActiveDateRangeGemScanRun,
 } from "../db/gem_tender_scan_runs.js";
-import { getAllSuperAdminUsers, getUserByEmail } from "../db/users.js";
 import {
     defaultGemScanDateRange,
     parseGemScanDateRange,
@@ -23,23 +21,14 @@ async function requireScannerAuthority({ cookie, set }) {
     });
 }
 
-/** Actor for scheduled scans: first super admin, else seeded support user. */
-export async function resolveGemScanSystemUserId() {
-    const supers = await getAllSuperAdminUsers();
-    if (supers?.[0]?.id) return Number(supers[0].id);
-    const support = await getUserByEmail({ email: "support@hammerbyte.co.in" });
-    return support?.id ? Number(support.id) : null;
-}
-
 /**
- * Queue a date-range Advance Search scan (manual or cron).
- * @param {{ start?: string, end?: string, createdBy?: number|null, skipIfActive?: boolean }} args
+ * Queue a date-range Advance Search scan (started manually from Scanner → Categories).
+ * @param {{ start?: string, end?: string, createdBy?: number|null }} args
  */
 export async function enqueueGemDateRangeScan({
     start = null,
     end = null,
     createdBy = null,
-    skipIfActive = false,
 } = {}) {
     const defaults = defaultGemScanDateRange();
     const parsed = parseGemScanDateRange({
@@ -48,10 +37,6 @@ export async function enqueueGemDateRangeScan({
     });
     if (!parsed.ok) {
         return { ok: false, error: parsed.error };
-    }
-
-    if (skipIfActive && (await hasActiveDateRangeGemScanRun())) {
-        return { ok: false, error: "A date-range scan is already queued or running", skipped: true };
     }
 
     const actorId = Number(createdBy) >= 1 ? Number(createdBy) : null;
@@ -104,11 +89,10 @@ export async function startGemScannerScan({ body, cookie, set }) {
         start: body?.start || defaults.start,
         end: body?.end || defaults.end,
         createdBy: currentUser.id,
-        skipIfActive: false,
     });
 
     if (!queued.ok) {
-        set.status = queued.skipped ? 409 : 400;
+        set.status = 400;
         return { error: queued.error, processing: false };
     }
 

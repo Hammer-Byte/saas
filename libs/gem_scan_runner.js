@@ -45,6 +45,16 @@ export function requestGemScanStop(runId) {
     if (id >= 1) stopRequests.add(id);
 }
 
+/** True once a stop was requested for the run (used by the AI analysis scan too). */
+export function isGemScanStopRequested(runId) {
+    return stopRequests.has(Number(runId));
+}
+
+/** Forget a stop request after the run has ended. */
+export function clearGemScanStop(runId) {
+    stopRequests.delete(Number(runId));
+}
+
 function normalizeKeywords(keywords) {
     return (keywords || [])
         .map((entry) => ({

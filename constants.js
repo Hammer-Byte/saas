@@ -451,7 +451,7 @@ export const AUTHORITY_DESCRIPTIONS = {
     USE_PAGE_AI_PLATFORMS:
         "Open AI Platforms on the dashboard (manage platform keys, endpoints and models)",
     USE_GEM_SCANNER_AI_MODEL:
-        "Scanner: configure AI tender analysis (platform, model, batch size and criteria)",
+        "Scanner: configure and run AI tender analysis scans (platform, model, tenders, dates, categories)",
     ASSIGN_GEM_TENDER_ASSIGNEE: "Assign any user as GEM tender assignee",
     ASSIGN_GEM_TENDER_VENDOR: "Assign vendors on eligible GEM tenders",
     MARK_GEM_TENDER_MASS_STAGE_CHANGE: "Bulk change GEM tender stage (comment required)",

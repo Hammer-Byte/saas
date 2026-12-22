@@ -1132,7 +1132,7 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
 
 /**
  * Applies an AI-decided eligibility choice to one tender on behalf of `currentUser`.
- * With `claim`, an unassigned tender is assigned to that user first; without it (the hourly job) only
+ * With `claim`, an unassigned tender is assigned to that user first; without it (the AI analysis scan) only
  * unassigned tenders are touched and they stay unassigned. Returns { applied, message }; never throws for a refusal.
  */
 export async function applyGemTenderAiAction({
@@ -1183,7 +1183,7 @@ export async function applyGemTenderAiAction({
     } catch (error) {
         logger.error(`assignGemTenderPriorityById #${gemTender.id}: ${error}`);
     }
-    if (!claim) activities.push("Decision applied by the hourly AI analysis");
+    if (!claim) activities.push("Decision applied by an AI analysis scan");
     activities.push(
         ...eligibilityActivities({ previousChoice, choice, previousStage, patch: choicePatch }),
     );

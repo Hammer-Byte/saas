@@ -1,4 +1,3 @@
-import { getIstDateTime } from "./date.js";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
 import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTemplate } from "./gem_ai_prompt.js";
 
@@ -73,7 +72,7 @@ export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) 
 
 /**
  * Whether a tender can be analysed manually (and re-run) from its AI analysis tab: it must be assigned and not
- * locked (and have text to analyse). The hourly job is separate: it takes unassigned, never-analysed tenders.
+ * locked (and have text to analyse). The AI scan is separate: it takes unassigned, never-analysed tenders.
  * Returns { matches, reason }.
  */
 export function checkGemTenderAiCriteria(tender) {
@@ -85,23 +84,15 @@ export function checkGemTenderAiCriteria(tender) {
 }
 
 /**
- * Whether a tender falls inside the hourly job's criteria (AI analysis tab): no assignee, still active, has
- * text, bid ending within the saved window. Used for tenders added through "Add tenders". { matches, reason }.
+ * Whether a tender can go through AI analysis without a person having picked it (AI scan / "Add tenders"):
+ * has text, still active, and no assignee. Returns { matches, reason }.
  */
-export function checkGemTenderAiJobCriteria(tender, settings) {
+export function checkGemTenderAiJobCriteria(tender) {
     const no = (reason) => ({ matches: false, reason });
     if (!String(tender.extracted_text || "").trim()) return no("it has no extracted text");
     if (Number(tender.missed) || Number(tender.unattended) || Number(tender.hidden)) {
         return no("it is missed, unattended or hidden");
     }
     if (Number(tender.assignee_user_id) >= 1) return no("it already has an assignee");
-    const dayMs = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-    const from = getIstDateTime(new Date(now + Number(settings.ends_from_days) * dayMs));
-    const until = getIstDateTime(new Date(now + Number(settings.ends_within_days) * dayMs));
-    const ends = String(tender.end_date_time || "");
-    if (!ends || !(ends > from && ends <= until)) {
-        return no(`its bid does not end within ${settings.ends_from_days} to ${settings.ends_within_days} days`);
-    }
     return { matches: true, reason: "" };
 }

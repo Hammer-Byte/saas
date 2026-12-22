@@ -106,7 +106,7 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     }
     runningTenderIds.add(existingTender.id);
     try {
-        // Manual runs show up in Scanner → History like the hourly batches (a batch of one).
+        // Manual runs show up in Scanner → History like AI scans (a batch of one).
         const runId = await createGemTenderScanRun({
             scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
             keyword_count: 1,
@@ -237,6 +237,70 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     }
 }
 
+/**
+ * Analyses one tender, stores the result (+ run record, activity) and applies the AI's decision as `currentUser`.
+ * `claim` assigns an unassigned tender to that user; without it the tender stays unassigned.
+ * `applyAction` false stores the analysis only. Throws when the AI call fails.
+ */
+export async function analyzeAndRecordGemTender({
+    tender,
+    promptTemplate,
+    currentUser,
+    claim = true,
+    applyAction = true,
+}) {
+    const analysis = await analyzeGemTenderWithAi({
+        extractedText: tender.extracted_text,
+        promptTemplate,
+    });
+    await upsertGemTenderAiAnalysis({
+        tender_id: tender.id,
+        ai_rule_id: GEM_AI_RULE_ID,
+        model: analysis.model,
+        status: analysis.status,
+        description: analysis.description,
+        raw_json: analysis.raw_json,
+    });
+    await createGemTenderAiAnalysisRun({
+        tender_id: tender.id,
+        ai_rule_id: GEM_AI_RULE_ID,
+        model: analysis.model,
+        platform: analysis.platform_slug,
+        status: analysis.status,
+        description: analysis.description,
+        action: analysis.action,
+        system_prompt: null,
+        user_prompt: analysis.prompt,
+        raw_response: analysis.rawResponse,
+        input_tokens: analysis.input_tokens,
+        output_tokens: analysis.output_tokens,
+    });
+    await logGemTenderActivity({
+        gem_tender_id: tender.id,
+        user_id: currentUser.id,
+        activity: `Ran AI analysis: ${analysis.status}`,
+    });
+    let actionNote = "";
+    if (applyAction) {
+        actionNote = "Action: the AI made no decision to apply";
+        if (analysis.action) {
+            try {
+                const action = await applyGemTenderAiAction({
+                    gemTender: tender,
+                    choice: analysis.action,
+                    comment: analysis.description,
+                    currentUser,
+                    claim,
+                });
+                actionNote = `Action: ${action.message}`;
+            } catch (error) {
+                actionNote = `Action: could not be applied (${error?.message || error})`;
+            }
+        }
+    }
+    return { analysis, actionNote };
+}
+
 /** Why AI analysis cannot run at all right now (no model configured), or null when it can. */
 export async function getGemTenderAiSetupError() {
     const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
@@ -246,8 +310,8 @@ export async function getGemTenderAiSetupError() {
 }
 
 /**
- * "Add tenders" with the AI box ticked: for each newly added tender (GeM bid numbers) inside the hourly job's
- * criteria run analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
+ * "Add tenders" with the AI box ticked: each newly added tender (GeM bid number) that passes the AI scan's checks
+ * (text, active, no assignee) gets analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
  * Never throws: the tenders are already added whatever happens here.
  */
 export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser }) {
@@ -279,60 +343,21 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser 
             try {
                 const tender = rowId ? await getGemTenderById({ id: rowId }) : null;
                 if (!tender) throw new Error("Tender not found after adding");
-                const criteria = checkGemTenderAiJobCriteria(tender, settings);
+                const criteria = checkGemTenderAiJobCriteria(tender);
                 if (!criteria.matches) {
                     await createGemTenderAiBatchItem({
                         ...item,
                         outcome: "skipped",
-                        error_message: `Outside the AI analysis criteria: ${criteria.reason}`,
+                        error_message: `Not analysed: ${criteria.reason}`,
                     });
                     continue;
                 }
-                const analysis = await analyzeGemTenderWithAi({
-                    extractedText: tender.extracted_text,
+                const { analysis, actionNote } = await analyzeAndRecordGemTender({
+                    tender,
                     promptTemplate: settings.prompt_template,
+                    currentUser,
+                    claim: true,
                 });
-                await upsertGemTenderAiAnalysis({
-                    tender_id: tender.id,
-                    ai_rule_id: GEM_AI_RULE_ID,
-                    model: analysis.model,
-                    status: analysis.status,
-                    description: analysis.description,
-                    raw_json: analysis.raw_json,
-                });
-                await createGemTenderAiAnalysisRun({
-                    tender_id: tender.id,
-                    ai_rule_id: GEM_AI_RULE_ID,
-                    model: analysis.model,
-                    platform: analysis.platform_slug,
-                    status: analysis.status,
-                    description: analysis.description,
-                    action: analysis.action,
-                    system_prompt: null,
-                    user_prompt: analysis.prompt,
-                    raw_response: analysis.rawResponse,
-                    input_tokens: analysis.input_tokens,
-                    output_tokens: analysis.output_tokens,
-                });
-                await logGemTenderActivity({
-                    gem_tender_id: tender.id,
-                    user_id: currentUser.id,
-                    activity: `Ran AI analysis: ${analysis.status}`,
-                });
-                let actionNote = "Action: the AI made no decision to apply";
-                if (analysis.action) {
-                    try {
-                        const action = await applyGemTenderAiAction({
-                            gemTender: tender,
-                            choice: analysis.action,
-                            comment: analysis.description,
-                            currentUser,
-                        });
-                        actionNote = `Action: ${action.message}`;
-                    } catch (error) {
-                        actionNote = `Action: could not be applied (${error?.message || error})`;
-                    }
-                }
                 await createGemTenderAiBatchItem({
                     ...item,
                     outcome: "analyzed",

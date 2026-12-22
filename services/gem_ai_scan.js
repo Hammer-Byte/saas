@@ -1,0 +1,228 @@
+import { logger } from "@hammerbyte/utils";
+import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
+import { getGemTendersForAiScan } from "../db/gem_tender_ai_analyses.js";
+import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
+import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
+import {
+    createGemTenderScanRun,
+    getGemTenderScanRunById,
+    updateGemTenderScanRunById,
+} from "../db/gem_tender_scan_runs.js";
+import { getGemTenderById } from "../db/gem_tenders.js";
+import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
+import { getIstDateTime } from "../libs/date.js";
+import { clearGemScanStop, isGemScanStopRequested } from "../libs/gem_scan_runner.js";
+import { parseGemScanDateRange } from "../libs/gem_scan_dates.js";
+import { MAX_AI_SCAN_TENDERS } from "./gem_ai_analysis.js";
+import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
+import {
+    GEM_SCANNER_FEATURES,
+    requireGemScannerAuthority,
+    scannerAuthError,
+} from "./gem_scanner_access.js";
+
+let scanRunning = false;
+
+async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
+    let analyzed = 0;
+    let failed = 0;
+    let stopped = false;
+    try {
+        await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
+        for (const [index, picked] of tenders.entries()) {
+            if (isGemScanStopRequested(runId)) {
+                stopped = true;
+                break;
+            }
+            const item = {
+                run_id: runId,
+                position: index + 1,
+                gem_tender_row_id: picked.id,
+                tender_id: picked.tender_id,
+            };
+            try {
+                const tender = await getGemTenderById({ id: picked.id });
+                const { analysis, actionNote } = await analyzeAndRecordGemTender({
+                    tender,
+                    promptTemplate: settings.prompt_template,
+                    currentUser,
+                    claim: false,
+                    applyAction: !!Number(settings.apply_action),
+                });
+                await createGemTenderAiBatchItem({
+                    ...item,
+                    outcome: "analyzed",
+                    status: analysis.status,
+                    description: [analysis.description, actionNote].filter(Boolean).join("\n"),
+                });
+                analyzed += 1;
+            } catch (error) {
+                logger.error(`gem ai scan ${picked.tender_id}: ${error}`);
+                await createGemTenderAiBatchItem({
+                    ...item,
+                    outcome: "failed",
+                    error_message: String(error?.message || error),
+                });
+                failed += 1;
+            }
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: isGemScanStopRequested(runId)
+                    ? GEM_TENDER_SCAN_STATUSES.STOPPING
+                    : GEM_TENDER_SCAN_STATUSES.RUNNING,
+                tender_count: analyzed,
+            });
+        }
+        const notStarted = tenders.length - analyzed - failed;
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: stopped
+                ? GEM_TENDER_SCAN_STATUSES.STOPPED
+                : !failed
+                  ? GEM_TENDER_SCAN_STATUSES.COMPLETED
+                  : analyzed
+                    ? GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS
+                    : GEM_TENDER_SCAN_STATUSES.FAILED,
+            tender_count: analyzed,
+            error_message: stopped
+                ? `Stopped by user — ${analyzed} analyzed, ${failed} failed, ${notStarted} not started`
+                : failed
+                  ? `${failed} of ${tenders.length} tender(s) failed`
+                  : null,
+            finished_on: getIstDateTime(),
+        });
+        logger.info(`gem ai scan #${runId}: ${analyzed}/${tenders.length} analyzed (${criteria})`);
+    } catch (error) {
+        logger.error(`gem ai scan #${runId} failed: ${error}`);
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: GEM_TENDER_SCAN_STATUSES.FAILED,
+            tender_count: analyzed,
+            error_message: String(error?.message || error),
+            finished_on: getIstDateTime(),
+        });
+    } finally {
+        clearGemScanStop(runId);
+        scanRunning = false;
+    }
+}
+
+/** Scan button on the AI analysis tab: picks tenders for the chosen bid-end dates / categories and analyses them. */
+export async function startGemAiAnalysisScan({ body, cookie, set }) {
+    const currentUser = await requireGemScannerAuthority({
+        cookie,
+        set,
+        all: [GEM_SCANNER_FEATURES.AI_MODEL],
+    });
+    if (!currentUser) return { ...scannerAuthError(set), processing: false };
+
+    const range = parseGemScanDateRange({ start: body.date_from, end: body.date_to });
+    if (!range.ok) {
+        set.status = 400;
+        return { error: range.error, processing: false };
+    }
+    if (body.count < 1 || body.count > MAX_AI_SCAN_TENDERS) {
+        set.status = 400;
+        return {
+            error: `Tenders to scan must be between 1 and ${MAX_AI_SCAN_TENDERS}`,
+            processing: false,
+        };
+    }
+
+    const requestedCategoryIds = [...new Set(body.tender_category_ids || [])];
+    let categoryNames = [];
+    if (requestedCategoryIds.length) {
+        const known = new Map(
+            ((await getAllGemTenderCategories()) ?? []).map((category) => [
+                Number(category.id),
+                category.name,
+            ]),
+        );
+        const unknown = requestedCategoryIds.filter((id) => !known.has(Number(id)));
+        if (unknown.length) {
+            set.status = 400;
+            return { error: "One of the chosen categories no longer exists", processing: false };
+        }
+        categoryNames = requestedCategoryIds.map((id) => known.get(Number(id)));
+    }
+
+    const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
+    if (!resolved) {
+        set.status = 400;
+        return {
+            error: "Choose an AI platform and model (with an API key) and save before scanning",
+            processing: false,
+        };
+    }
+    if (scanRunning) {
+        set.status = 409;
+        return { error: "An AI analysis scan is already running", processing: false };
+    }
+    scanRunning = true;
+
+    try {
+        const settings = await getGemAiAnalysisSetting();
+        const tenders = await getGemTendersForAiScan({
+            count: body.count,
+            date_from: range.start,
+            date_to: range.end,
+            tender_category_ids: requestedCategoryIds,
+        });
+        if (!tenders.length) {
+            scanRunning = false;
+            set.status = 404;
+            return {
+                error: "No tenders match: they must be unassigned, never AI-analyzed, active, with text, ending in that date range" +
+                    (requestedCategoryIds.length ? " and in the chosen categories" : ""),
+                processing: false,
+            };
+        }
+
+        const runId = await createGemTenderScanRun({
+            scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
+            keyword_count: tenders.length,
+            created_by: currentUser.id,
+            date_start: range.start,
+            date_end: range.end,
+        });
+        if (!runId) {
+            scanRunning = false;
+            set.status = 500;
+            return { error: "Failed to create the scan run", processing: false };
+        }
+        await createGemTenderAiBatch({
+            run_id: runId,
+            model: `${resolved.platform.slug}/${resolved.model}`,
+            settings_json: JSON.stringify({
+                count: body.count,
+                date_from: range.start,
+                date_to: range.end,
+                categories: categoryNames,
+                apply_action: !!Number(settings.apply_action),
+            }),
+        });
+
+        // Runs in the background; progress and results show in Scanner → History.
+        runAiScan({
+            runId,
+            tenders,
+            settings,
+            currentUser,
+            criteria: `${range.start} → ${range.end}`,
+        });
+
+        set.status = 202;
+        return {
+            message: `AI analysis scan started for ${tenders.length} tender(s). Follow it in History.`,
+            processing: true,
+            picked: tenders.length,
+            run: await getGemTenderScanRunById({ id: runId }),
+        };
+    } catch (error) {
+        scanRunning = false;
+        logger.error(`startGemAiAnalysisScan: ${error}`);
+        set.status = 500;
+        return { error: "Failed to start the AI analysis scan", processing: false };
+    }
+}

@@ -33,14 +33,3 @@ export function parseGemScanDateRange({ start, end } = {}) {
     }
     return { ok: true, start: startKey, end: endKey };
 }
-
-/** Milliseconds until the next 00:00:00 Asia/Kolkata. */
-export function msUntilNextIstMidnight(now = new Date()) {
-    const instant = now instanceof Date ? now : new Date(now);
-    const today = getIstDate(instant);
-    const tomorrow = addIstCalendarDays(today, 1);
-    // Interpret tomorrow 00:00 IST as an absolute instant via offset +05:30.
-    const targetMs = Date.parse(`${tomorrow}T00:00:00+05:30`);
-    const wait = targetMs - instant.getTime();
-    return wait > 0 ? wait : wait + 24 * 60 * 60 * 1000;
-}

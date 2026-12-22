@@ -2,40 +2,6 @@ import { logger } from "@hammerbyte/utils";
 import { executeSQLQuery } from "../libs/db.js";
 import { getIstDateTime } from "../libs/date.js";
 
-export async function createGemTenderAiAnalysis({
-    tender_id,
-    ai_rule_id,
-    model,
-    status = null,
-    description = null,
-    raw_json = null,
-}) {
-    return await executeSQLQuery(
-        (sql) => sql`
-            INSERT IGNORE INTO GEM_TENDER_AI_ANALYSES ${sql(
-                {
-                    tender_id,
-                    ai_rule_id,
-                    model: String(model || "").slice(0, 64),
-                    status: status ? String(status).slice(0, 128) : null,
-                    description: description ? String(description) : null,
-                    raw_json: raw_json ? String(raw_json) : null,
-                },
-                "tender_id",
-                "ai_rule_id",
-                "model",
-                "status",
-                "description",
-                "raw_json",
-            )}
-        `,
-    )
-        .then((result) => result.lastInsertRowid)
-        .catch((error) => {
-            logger.error(`createGemTenderAiAnalysis: ${error}`);
-        });
-}
-
 export async function getGemTenderAiAnalysisByTenderId({ tender_id }) {
     return await executeSQLQuery(
         (sql) => sql`
@@ -52,19 +18,20 @@ export async function getGemTenderAiAnalysisByTenderId({ tender_id }) {
 }
 
 /**
- * Hourly job pick: random still-active tenders that have no assignee and no AI analysis yet,
- * within the saved bid-end window.
+ * AI scan pick: random still-active tenders with no assignee and no AI analysis yet, whose bid ends within
+ * date_from..date_to (YYYY-MM-DD, inclusive) and, when category ids are given, that belong to one of them.
  */
-export async function getGemTendersForAiAnalysis({
-    batch_size = 10,
-    ends_from_days = 0,
-    ends_within_days = 15,
+export async function getGemTendersForAiScan({
+    count = 10,
+    date_from,
+    date_to,
+    tender_category_ids = [],
 }) {
-    const now = Date.now();
-    const dayMs = 24 * 60 * 60 * 1000;
-    const from = getIstDateTime(new Date(now + ends_from_days * dayMs));
-    const until = getIstDateTime(new Date(now + ends_within_days * dayMs));
-    const limit = Math.max(1, Math.min(Number(batch_size) || 10, 100));
+    const from = `${date_from} 00:00:00`;
+    const until = `${date_to} 23:59:59`;
+    const limit = Math.max(1, Math.min(Number(count) || 10, 5000));
+    const filterCategories = tender_category_ids.length ? 1 : 0;
+    const categoryIds = tender_category_ids.length ? tender_category_ids : [0];
     return await executeSQLQuery(
         (sql) => sql`
             SELECT GEM_TENDERS.id, GEM_TENDERS.tender_id, GEM_TENDERS.extracted_text
@@ -78,15 +45,25 @@ export async function getGemTendersForAiAnalysis({
               AND GEM_TENDERS.hidden = FALSE
               AND GEM_TENDERS.extracted_text IS NOT NULL
               AND GEM_TENDERS.end_date_time IS NOT NULL
-              AND GEM_TENDERS.end_date_time > ${from}
+              AND GEM_TENDERS.end_date_time >= ${from}
               AND GEM_TENDERS.end_date_time <= ${until}
+              AND (
+                    ${filterCategories} = 0
+                    OR GEM_TENDERS.tender_category_id IN ${sql(categoryIds)}
+                    OR EXISTS (
+                        SELECT 1
+                        FROM GEM_TENDER_ASSIGNED_CATEGORIES
+                        WHERE GEM_TENDER_ASSIGNED_CATEGORIES.gem_tender_id = GEM_TENDERS.id
+                          AND GEM_TENDER_ASSIGNED_CATEGORIES.tender_category_id IN ${sql(categoryIds)}
+                    )
+                  )
             ORDER BY RAND()
             LIMIT ${limit}
         `,
     )
         .then((result) => Array.from(result ?? []))
         .catch((error) => {
-            logger.error(`getGemTendersForAiAnalysis: ${error}`);
+            logger.error(`getGemTendersForAiScan: ${error}`);
             return [];
         });
 }
