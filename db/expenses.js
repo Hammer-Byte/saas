@@ -79,9 +79,13 @@ export async function getExpenseById({ id }) {
         (sql) => sql`
             SELECT
                 EXPENSES.*,
-                MEDIA.name AS media_name
+                MEDIA.name AS media_name,
+                EXPENSE_PROJECTS.project_id AS project_id,
+                CUSTOMER_PROJECTS.title AS project_title
             FROM EXPENSES
             LEFT JOIN MEDIA ON MEDIA.id = EXPENSES.media_id
+            LEFT JOIN EXPENSE_PROJECTS ON EXPENSE_PROJECTS.expense_id = EXPENSES.id
+            LEFT JOIN CUSTOMER_PROJECTS ON CUSTOMER_PROJECTS.id = EXPENSE_PROJECTS.project_id
             WHERE EXPENSES.id = ${id}
         `,
     )
@@ -114,11 +118,15 @@ export async function getExpensesByDateRange({ start, end }) {
         (sql) => sql`
             SELECT
                 EXPENSES.*,
-                MEDIA.name AS media_name
+                MEDIA.name AS media_name,
+                EXPENSE_PROJECTS.project_id AS project_id,
+                CUSTOMER_PROJECTS.title AS project_title
             FROM EXPENSES
             LEFT JOIN MEDIA ON MEDIA.id = EXPENSES.media_id
-            WHERE expense_date >= ${toDbDate(start)} AND expense_date <= ${toDbDate(end)}
-            ORDER BY expense_date DESC, id DESC
+            LEFT JOIN EXPENSE_PROJECTS ON EXPENSE_PROJECTS.expense_id = EXPENSES.id
+            LEFT JOIN CUSTOMER_PROJECTS ON CUSTOMER_PROJECTS.id = EXPENSE_PROJECTS.project_id
+            WHERE EXPENSES.expense_date >= ${toDbDate(start)} AND EXPENSES.expense_date <= ${toDbDate(end)}
+            ORDER BY EXPENSES.expense_date DESC, EXPENSES.id DESC
         `,
     )
         .then((result) => Array.from(result ?? []))
@@ -133,16 +141,61 @@ export async function getExpensesByCreatedOnRange({ start, end }) {
         (sql) => sql`
             SELECT
                 EXPENSES.*,
-                MEDIA.name AS media_name
+                MEDIA.name AS media_name,
+                EXPENSE_PROJECTS.project_id AS project_id,
+                CUSTOMER_PROJECTS.title AS project_title
             FROM EXPENSES
             LEFT JOIN MEDIA ON MEDIA.id = EXPENSES.media_id
-            WHERE DATE(created_on) >= ${toDbDate(start)} AND DATE(created_on) <= ${toDbDate(end)}
-            ORDER BY created_on DESC, id DESC
+            LEFT JOIN EXPENSE_PROJECTS ON EXPENSE_PROJECTS.expense_id = EXPENSES.id
+            LEFT JOIN CUSTOMER_PROJECTS ON CUSTOMER_PROJECTS.id = EXPENSE_PROJECTS.project_id
+            WHERE DATE(EXPENSES.created_on) >= ${toDbDate(start)} AND DATE(EXPENSES.created_on) <= ${toDbDate(end)}
+            ORDER BY EXPENSES.created_on DESC, EXPENSES.id DESC
         `,
     )
         .then((result) => Array.from(result ?? []))
         .catch((error) => {
             logger.error(`getExpensesByCreatedOnRange: ${error}`);
+            return [];
+        });
+}
+
+export async function setExpenseProjectById({ expense_id, project_id }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO EXPENSE_PROJECTS (expense_id, project_id)
+            VALUES (${expense_id}, ${project_id})
+            ON DUPLICATE KEY UPDATE project_id = VALUES(project_id)
+        `,
+    ).catch((error) => {
+        logger.error(`setExpenseProjectById: ${error}`);
+    });
+}
+
+export async function deleteExpenseProjectById({ expense_id }) {
+    await executeSQLQuery(
+        (sql) => sql`DELETE FROM EXPENSE_PROJECTS WHERE expense_id = ${expense_id}`,
+    ).catch((error) => {
+        logger.error(`deleteExpenseProjectById: ${error}`);
+    });
+}
+
+export async function getExpensesByProjectId({ project_id }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                EXPENSES.*,
+                MEDIA.name AS media_name,
+                EXPENSE_PROJECTS.project_id AS project_id
+            FROM EXPENSE_PROJECTS
+            INNER JOIN EXPENSES ON EXPENSES.id = EXPENSE_PROJECTS.expense_id
+            LEFT JOIN MEDIA ON MEDIA.id = EXPENSES.media_id
+            WHERE EXPENSE_PROJECTS.project_id = ${project_id}
+            ORDER BY EXPENSES.expense_date DESC, EXPENSES.id DESC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getExpensesByProjectId: ${error}`);
             return [];
         });
 }

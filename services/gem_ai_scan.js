@@ -1,7 +1,7 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
-import { getGemTendersForAiScan } from "../db/gem_tender_ai_analyses.js";
+import { countGemTendersForAiScan, getGemTendersForAiScan } from "../db/gem_tender_ai_analyses.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { getAllGemTenderCategories } from "../db/gem_tender_categories.js";
 import {
@@ -187,6 +187,11 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             date_to: range.end,
             tender_category_ids: requestedCategoryIds,
         });
+        const matching = await countGemTendersForAiScan({
+            date_from: range.start,
+            date_to: range.end,
+            tender_category_ids: requestedCategoryIds,
+        });
         if (!tenders.length) {
             scanRunning = false;
             set.status = 404;
@@ -218,6 +223,7 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
                 date_to: range.end,
                 categories: categoryNames,
                 parallel_count: settings.parallel_count,
+                matching,
             }),
         });
 
@@ -232,7 +238,10 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
 
         set.status = 202;
         return {
-            message: `AI analysis scan started for ${tenders.length} tender(s). Follow it in History.`,
+            message:
+                `AI analysis scan started for ${tenders.length} tender(s)` +
+                (tenders.length >= body.count ? ` (of ${matching} that match)` : ` (all that match; you asked for ${body.count})`) +
+                ". Follow it in History.",
             processing: true,
             picked: tenders.length,
             run: await getGemTenderScanRunById({ id: runId }),

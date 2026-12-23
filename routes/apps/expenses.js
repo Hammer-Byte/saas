@@ -18,6 +18,7 @@ const expenseBody = {
     non_gst_purchase: t.Optional(
         t.Union([t.Boolean(), t.String(), t.Literal("1"), t.Literal("0")]),
     ),
+    project_id: t.Optional(t.Union([t.Numeric({ minimum: 1 }), t.Literal("")])),
     file: t.Optional(t.File()),
 };
 

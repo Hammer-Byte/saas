@@ -231,6 +231,51 @@
             </div>
         </div>
 
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-4 px-4">
+                <h2 class="h5 mb-0">Expenses</h2>
+                <span class="text-secondary small">
+                    Total: <%= (projectExpenses || []).reduce(function (sum, expense) { return sum + Number(expense.amount || 0); }, 0).toFixed(2) %>
+                </span>
+            </div>
+            <div class="card-body p-0">
+                <% if (!projectExpenses || projectExpenses.length === 0) { %>
+                    <div class="hb-empty p-4 text-center text-secondary">
+                        No expenses tagged to this project. Tag one from the Expenses page.
+                    </div>
+                <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Title</th>
+                                    <th scope="col">Amount</th>
+                                    <th scope="col">Invoice</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% projectExpenses.forEach(function (expense) { %>
+                                    <tr class="hb-row-link" tabindex="0" data-href="/app/expenses/<%= expense.id %>">
+                                        <td data-readable-date="<%= expense.expense_date %>" data-date-format="DD/MM/YYYY"></td>
+                                        <td><%= expense.title %></td>
+                                        <td><%= Number(expense.amount).toFixed(2) %></td>
+                                        <td>
+                                            <% if (expense.media_id) { %>
+                                                <a href="/api/media/<%= expense.media_id %>" target="_blank" rel="noopener noreferrer"><%= expense.media_name || "Invoice" %></a>
+                                            <% } else if (expense.non_gst_purchase) { %>
+                                                <span class="text-secondary">Non GST</span>
+                                            <% } else { %>—<% } %>
+                                        </td>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-4 px-4">
                 <h2 class="h5 mb-0">Invoices</h2>

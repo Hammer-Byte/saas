@@ -5,9 +5,20 @@ import { createMedia, deleteMediaById } from "../db/media.js";
 import {
     createExpense,
     deleteExpenseById,
+    deleteExpenseProjectById,
     getExpenseById,
+    setExpenseProjectById,
     updateExpenseById,
 } from "../db/expenses.js";
+import { getCustomerProjectById } from "../db/customer_projects.js";
+
+async function syncExpenseProject({ expense_id, project_id }) {
+    if (project_id) {
+        await setExpenseProjectById({ expense_id, project_id });
+    } else {
+        await deleteExpenseProjectById({ expense_id });
+    }
+}
 
 function parseTruthy(value) {
     if (value === true || value === 1) return true;
@@ -50,10 +61,16 @@ function parseExpenseFields(body) {
 export async function addExpense({ body, set }) {
     const fields = parseExpenseFields(body);
     const uploadedFile = body.file;
+    const projectId = body.project_id ? Number(body.project_id) : null;
 
     if (!fields.title || !fields.expense_date || !Number.isFinite(fields.amount)) {
         set.status = 400;
         return { error: "Please fill in title, amount, and date." };
+    }
+
+    if (projectId && !(await getCustomerProjectById({ id: projectId }))) {
+        set.status = 400;
+        return { error: "Selected project not found." };
     }
 
     if (!fields.non_gst_purchase && !uploadedFile) {
@@ -89,6 +106,8 @@ export async function addExpense({ body, set }) {
             return { error: "Failed to create expense." };
         }
 
+        await syncExpenseProject({ expense_id: id, project_id: projectId });
+
         const expense = await getExpenseById({ id });
         set.status = 201;
         return { message: "Expense created", expense };
@@ -115,10 +134,16 @@ export async function updateExpense({ body, set }) {
 
     const fields = parseExpenseFields(body);
     const uploadedFile = body.file;
+    const projectId = body.project_id ? Number(body.project_id) : null;
 
     if (!fields.title || !fields.expense_date || !Number.isFinite(fields.amount)) {
         set.status = 400;
         return { error: "Please fill in title, amount, and date." };
+    }
+
+    if (projectId && !(await getCustomerProjectById({ id: projectId }))) {
+        set.status = 400;
+        return { error: "Selected project not found." };
     }
 
     let mediaId = existingExpense.media_id || null;
@@ -153,6 +178,8 @@ export async function updateExpense({ body, set }) {
             // Keep old media row; download ACL still works via remaining refs.
             // Prefer leaving orphan cleanup out of scope.
         }
+
+        await syncExpenseProject({ expense_id: id, project_id: projectId });
 
         const expense = await getExpenseById({ id });
         set.status = 200;

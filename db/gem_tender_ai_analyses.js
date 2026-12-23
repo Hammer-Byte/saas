@@ -68,6 +68,46 @@ export async function getGemTendersForAiScan({
         });
 }
 
+/** How many tenders the AI scan could pick for these choices (same conditions as getGemTendersForAiScan, no limit). */
+export async function countGemTendersForAiScan({ date_from, date_to, tender_category_ids = [] }) {
+    const from = `${date_from} 00:00:00`;
+    const until = `${date_to} 23:59:59`;
+    const filterCategories = tender_category_ids.length ? 1 : 0;
+    const categoryIds = tender_category_ids.length ? tender_category_ids : [0];
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT COUNT(*) AS total
+            FROM GEM_TENDERS
+            LEFT JOIN GEM_TENDER_AI_ANALYSES
+                ON GEM_TENDER_AI_ANALYSES.tender_id = GEM_TENDERS.id
+            WHERE GEM_TENDER_AI_ANALYSES.id IS NULL
+              AND GEM_TENDERS.assignee_user_id IS NULL
+              AND GEM_TENDERS.unattended = FALSE
+              AND GEM_TENDERS.missed = FALSE
+              AND GEM_TENDERS.hidden = FALSE
+              AND GEM_TENDERS.extracted_text IS NOT NULL
+              AND GEM_TENDERS.end_date_time IS NOT NULL
+              AND GEM_TENDERS.end_date_time >= ${from}
+              AND GEM_TENDERS.end_date_time <= ${until}
+              AND (
+                    ${filterCategories} = 0
+                    OR GEM_TENDERS.tender_category_id IN ${sql(categoryIds)}
+                    OR EXISTS (
+                        SELECT 1
+                        FROM GEM_TENDER_ASSIGNED_CATEGORIES
+                        WHERE GEM_TENDER_ASSIGNED_CATEGORIES.gem_tender_id = GEM_TENDERS.id
+                          AND GEM_TENDER_ASSIGNED_CATEGORIES.tender_category_id IN ${sql(categoryIds)}
+                    )
+                  )
+        `,
+    )
+        .then((result) => Number(result?.[0]?.total) || 0)
+        .catch((error) => {
+            logger.error(`countGemTendersForAiScan: ${error}`);
+            return 0;
+        });
+}
+
 /** Stores the analysis for a tender, replacing an earlier one (used by the manual "Run AI analysis" button). */
 export async function upsertGemTenderAiAnalysis({
     tender_id,

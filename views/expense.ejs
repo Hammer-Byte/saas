@@ -20,6 +20,14 @@
                         <span data-readable-date="<%= expense.expense_date %>" data-date-format="DD/MM/YYYY"></span>
                     </dd>
                     <dt class="col-sm-3">Amount</dt><dd class="col-sm-9"><%= Number(expense.amount || 0).toFixed(2) %></dd>
+                    <dt class="col-sm-3">Project</dt>
+                    <dd class="col-sm-9">
+                        <% if (expense.project_id) { %>
+                            <a href="/app/projects/<%= expense.project_id %>"><%= expense.project_title %></a>
+                        <% } else { %>
+                            —
+                        <% } %>
+                    </dd>
                     <dt class="col-sm-3">Loaned</dt><dd class="col-sm-9"><%= expense.loaned ? "Yes" : "No" %></dd>
                     <dt class="col-sm-3">Non GST purchase</dt>
                     <dd class="col-sm-9"><%= expense.non_gst_purchase ? "Yes" : "No" %></dd>

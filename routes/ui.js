@@ -34,7 +34,12 @@ import { getAllInternalDocuments } from "../db/internal_documents.js";
 import { getAllGemDocuments } from "../db/gem_documents.js";
 import { getServerById } from "../db/servers.js";
 import { buildServerPageData } from "../libs/server_pages.js";
-import { getExpenseById, getExpensesByCreatedOnRange, getExpensesByDateRange } from "../db/expenses.js";
+import {
+    getExpenseById,
+    getExpensesByCreatedOnRange,
+    getExpensesByDateRange,
+    getExpensesByProjectId,
+} from "../db/expenses.js";
 import {
     getAllCustomerInvoices,
     getCustomerInvoiceById,
@@ -587,6 +592,9 @@ export const uiRoutes = new Elysia()
                         start: rangeStart,
                         end: rangeEnd,
                     }),
+                    projectExpenses: await getExpensesByProjectId({
+                        project_id: customerProject.id,
+                    }),
                     start: rangeStart,
                     end: rangeEnd,
                     canManageInvoices: canManageInvoices(session),
@@ -928,6 +936,7 @@ export const uiRoutes = new Elysia()
                 return render("expenses", appPage(session, {
                     title: "Expenses — HammerByte",
                     expenses,
+                    projects: await getAllCustomerProjects(),
                     start: rangeStart,
                     end: rangeEnd,
                     nonLoanedAmount,

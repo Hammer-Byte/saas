@@ -480,6 +480,21 @@ export async function generateDBTables() {
                 ON DELETE RESTRICT
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS EXPENSE_PROJECTS (
+            expense_id INT NOT NULL PRIMARY KEY,
+            project_id INT NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT fk_expense_projects_expense
+                FOREIGN KEY (expense_id)
+                REFERENCES EXPENSES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_expense_projects_project
+                FOREIGN KEY (project_id)
+                REFERENCES CUSTOMER_PROJECTS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS PROJECT_DOCUMENTS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             project_id INT NOT NULL,

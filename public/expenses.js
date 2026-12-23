@@ -28,6 +28,7 @@
     const amountInput = form.elements.namedItem("amount");
     const dateInput = form.elements.namedItem("expense_date");
     const loanedInput = form.elements.namedItem("loaned");
+    const projectInput = form.elements.namedItem("project_id");
 
     function syncInvoiceRequirement() {
         const nonGst = Boolean(nonGstInput?.checked);
@@ -90,6 +91,7 @@
         amountInput.value = row.dataset.amount || "";
         dateInput.value = getReadableDate("DD/MM/YYYY", row.dataset.expenseDate);
         loanedInput.checked = row.dataset.loaned === "true";
+        projectInput.value = row.dataset.projectId || "";
         if (nonGstInput) nonGstInput.checked = row.dataset.nonGstPurchase === "true";
         if (invoiceInput) invoiceInput.value = "";
         showCurrentInvoice(row.dataset.mediaId || "", row.dataset.mediaName || "");
@@ -137,6 +139,7 @@
                 row.dataset.loaned === "true" ? "loaned" : "",
                 row.dataset.nonGstPurchase === "true" ? "non gst" : "",
                 row.dataset.mediaName || "",
+                row.dataset.projectTitle || "",
             ]
                 .join(" ")
                 .toLowerCase();
@@ -240,6 +243,7 @@
         formData.append("expense_date", expenseDate);
         formData.append("loaned", loanedInput.checked ? "1" : "0");
         formData.append("non_gst_purchase", nonGst ? "1" : "0");
+        formData.append("project_id", projectInput.value);
         if (file) formData.append("file", file);
 
         const submitButton = document.getElementById("expense-submit-btn");

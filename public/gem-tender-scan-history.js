@@ -272,7 +272,7 @@
             return '<p class="small text-secondary mb-2">Run by hand (tender page or Add tenders).</p>';
         }
         const chips = [
-            `Tenders to scan ${num(settings.count ?? settings.batch_size)}`,
+            `Tenders to scan ${num(settings.count ?? settings.batch_size)}${settings.matching != null ? ` (${num(settings.matching)} matched)` : ""}`,
             settings.parallel_count ? `${num(settings.parallel_count)} at once` : "",
             settings.date_from
                 ? `Bid ends ${settings.date_from} → ${settings.date_to}`
