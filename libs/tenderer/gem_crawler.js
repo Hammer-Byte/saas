@@ -1777,6 +1777,7 @@ const SCAN_DETAIL_LIMITS = {
     ra: 30,
     in_scope: 150,
     out_of_scope: 150,
+    skipped: 150,
 };
 
 export const GEM_SCAN_ITEM_OUTCOMES = {
@@ -1819,7 +1820,10 @@ function createScanResult(searchKeyword, searchMode) {
         phrase_counts: {},
         stopped: false,
         error: null,
-        tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
+        tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [], skipped: [] },
+        skipped_other: 0,
+        current: null,
+        feed: [],
     };
 }
 
@@ -1838,11 +1842,50 @@ function bumpPhraseCounts(result, categoryName, phrases) {
     }
 }
 
+// Live progress: the runner registers a callback per result so History can show the scan as it runs.
+const scanProgressHooks = new WeakMap();
+const FEED_LIMIT = 30;
+
+export function setScanProgressHook(result, onProgress) {
+    if (typeof onProgress === "function") scanProgressHooks.set(result, onProgress);
+}
+
+function emitScanProgress(result) {
+    const hook = scanProgressHooks.get(result);
+    if (!hook) return;
+    try {
+        hook(result);
+    } catch (error) {
+        logger.error(`Scan progress hook failed: ${error}`);
+    }
+}
+
+/** What the scan is doing right now (shown live in History). */
+function markScanCurrent(result, step, tenderId = null) {
+    result.current = {
+        step,
+        tender_id: tenderId || null,
+        page: result.pages_scanned || 0,
+        expected_pages: result.expected_pages || 0,
+        at: new Date().toISOString(),
+    };
+    emitScanProgress(result);
+}
+
 function recordScanTender(result, kind, entry) {
     const list = result.tenders[kind];
     if (list.length < SCAN_DETAIL_LIMITS[kind]) {
         list.push(entry);
     }
+    if (kind === "skipped") result.skipped_other += 1;
+    result.feed.push({
+        at: new Date().toISOString(),
+        kind,
+        tender_id: entry?.tender_id || entry?.bid || null,
+        note: entry?.error || entry?.reason || entry?.phrase || null,
+    });
+    if (result.feed.length > FEED_LIMIT) result.feed.splice(0, result.feed.length - FEED_LIMIT);
+    emitScanProgress(result);
 }
 
 function finalizeScanResult(result) {
@@ -1888,10 +1931,12 @@ export const searchTendersByKeyword = async (
         vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
+        onProgress = null,
     },
 ) => {
     const searchKeyword = String(keyword || "").trim();
     const result = createScanResult(searchKeyword, search_mode);
+    setScanProgressHook(result, onProgress);
     const resolvedCategoryGroupId =
         category_group_id != null && Number(category_group_id) >= 1
             ? Number(category_group_id)
@@ -2001,6 +2046,7 @@ export const searchTendersByDateRange = async (
         vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
+        onProgress = null,
     },
 ) => {
     const startKey = String(start || "").trim();
@@ -2008,6 +2054,7 @@ export const searchTendersByDateRange = async (
     const label = `dates ${startKey} → ${endKey}`;
     const result = createScanResult(label, GEM_SEARCH_MODES.ADVANCE_SEARCH);
     result.item_type = "date_range";
+    setScanProgressHook(result, onProgress);
 
     if (!startKey || !endKey) {
         result.error = "Start and end dates are required";
@@ -2103,6 +2150,7 @@ async function crawlSearchResultPages({
     category_group_id = null,
     tender_category_id = null,
 }) {
+    markScanCurrent(result, "Searching GeM");
     await page.clickSearch();
     await page.waitForSearchSettled();
     await page.bidCardContainer();
@@ -2135,17 +2183,30 @@ async function crawlSearchResultPages({
 
         const cards = await page.bidCards();
         result.cards_found += cards.length;
+        markScanCurrent(result, `Reading page ${pageNumber} (${cards.length} bids)`);
 
         for (let cardIndex = 0; cardIndex < cards.length && !stop; cardIndex++) {
             if (stopRequested()) break;
+            // One unreadable card must never end the whole scan; it is listed under "Skipped" instead.
+            try {
             const card = (await page.bidCards())[cardIndex];
-            if (!card) continue;
+            if (!card) {
+                recordScanTender(result, "skipped", {
+                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
+                    reason: "Card disappeared before it could be read (the page changed)",
+                });
+                continue;
+            }
 
             let cardText = "";
             try {
                 cardText = await card.getText();
             } catch (error) {
                 logger.error(`Failed to read bid card text: ${error}`);
+                recordScanTender(result, "skipped", {
+                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
+                    reason: `Could not read the card text: ${String(error?.message || error).slice(0, 150)}`,
+                });
                 continue;
             }
 
@@ -2167,22 +2228,44 @@ async function crawlSearchResultPages({
             }
 
             const tenders = await page.cardBidDownloadLinks(card);
+            if (!tenders.length) {
+                const cardBid = cardText.match(/(GEM\/\d{4}\/B\/\d+)/i)?.[0] || null;
+                logger.info(`Skipping card without a bid document link | page=${pageNumber} bid=${cardBid || "n/a"}`);
+                recordScanTender(result, "skipped", {
+                    tender_id: cardBid || `page ${pageNumber} card ${cardIndex + 1}`,
+                    reason: "No bid document link on the card",
+                });
+            }
             for (let index = 0; index < tenders.length && !stop; index++) {
                 if (stopRequested()) break;
                 const freshLinks = await page.cardBidDownloadLinks(
                     (await page.bidCards())[cardIndex],
                 );
                 const tender = freshLinks[index];
-                if (!tender) continue;
+                if (!tender) {
+                    recordScanTender(result, "skipped", {
+                        tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
+                        reason: "Bid link disappeared before download (the page changed)",
+                    });
+                    continue;
+                }
 
                 const tenderId = (await tender.getText()).trim();
-                if (!tenderId) continue;
+                if (!tenderId) {
+                    recordScanTender(result, "skipped", {
+                        tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
+                        reason: "Bid link has no bid number text",
+                    });
+                    continue;
+                }
+                markScanCurrent(result, "Checking", tenderId);
 
                 if (knownTenderIds.has(tenderId)) {
                     const rowId = knownTenderIds.get(tenderId);
 
                     // Refresh dates/emails/contacts from fresh PDF for pre-existing tenders
                     if (rowId >= 1) {
+                        markScanCurrent(result, "Refreshing existing tender", tenderId);
                         try {
                             const { tenderFile, buffer } = await downloadTender(driver, tender);
                             let bidDigitalText = "";
@@ -2261,6 +2344,7 @@ async function crawlSearchResultPages({
                 }
 
                 try {
+                    markScanCurrent(result, "Downloading and saving", tenderId);
                     const { tenderFile, document, buffer, sessionHeaders } =
                         await downloadTender(driver, tender);
                     const report = {};
@@ -2334,6 +2418,13 @@ async function crawlSearchResultPages({
 
                 if (first_result_only) stop = true;
                 await sleep(driver, DELAY_SHORT);
+            }
+            } catch (error) {
+                logger.error(`Card ${cardIndex + 1} on page ${pageNumber} failed: ${error}`);
+                recordScanTender(result, "skipped", {
+                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
+                    reason: `Card failed: ${String(error?.message || error).slice(0, 200)}`,
+                });
             }
         }
 

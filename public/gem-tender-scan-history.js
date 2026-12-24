@@ -170,13 +170,61 @@
             listBlock("RA skipped", "", d.ra || [],
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code>${t.bid ? ` (bid ${escapeHtml(t.bid)})` : ""}</li>`,
                 item.skipped_ra_count, "col-12 col-md-6 col-xl-3 text-secondary"),
+            listBlock("Skipped (not read or not added)", "text-danger", d.skipped || [],
+                (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.reason || "Skipped")}</li>`,
+                d.skipped_count, "col-12"),
         ].join("");
-        if (!blocks) return "";
-        return `
+        const live = item.status === "running" ? liveFeedHtml(d) : "";
+        if (!blocks) return live;
+        return `${live}
         <details data-key="${key}" ${state.openDetailKeys.has(key) ? "open" : ""}>
             <summary class="text-primary small">Tender details</summary>
             <div class="row g-3 mt-1">${blocks}</div>
         </details>`;
+    }
+
+    const FEED_LABELS = {
+        inserted: ["Added", "text-bg-success"],
+        failed: ["Failed", "text-bg-danger"],
+        existing: ["Already in DB", "text-bg-secondary"],
+        ra: ["RA skipped", "text-bg-secondary"],
+        in_scope: ["In scope", "text-bg-success"],
+        out_of_scope: ["Out of scope", "text-bg-warning"],
+        skipped: ["Skipped", "text-bg-danger"],
+    };
+
+    /** Live panel of a search that is still running: what it is doing now and its latest events. */
+    function liveFeedHtml(d) {
+        const current = d.current;
+        const feed = Array.isArray(d.feed) ? [...d.feed].reverse() : [];
+        if (!current && !feed.length) return "";
+        const now = current
+            ? `<div class="mb-2"><span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>
+                <span class="fw-semibold">${escapeHtml(current.step || "Working")}</span>${
+                    current.tender_id ? ` <code>${escapeHtml(current.tender_id)}</code>` : ""
+                }${
+                    num(current.page)
+                        ? ` <span class="text-secondary">· page ${num(current.page)}${num(current.expected_pages) ? ` of ${num(current.expected_pages)}` : ""}</span>`
+                        : ""
+                }</div>`
+            : "";
+        const rows = feed
+            .map((event) => {
+                const [label, cls] = FEED_LABELS[event.kind] || [event.kind, "text-bg-secondary"];
+                const time = event.at ? new Date(event.at).toLocaleTimeString() : "";
+                return `<li class="d-flex gap-2 align-items-baseline">
+                    <span class="text-secondary text-nowrap">${escapeHtml(time)}</span>
+                    <span class="badge ${cls}">${escapeHtml(label)}</span>
+                    <code>${escapeHtml(event.tender_id || "")}</code>
+                    <span class="text-secondary text-break">${escapeHtml(event.note || "")}</span>
+                </li>`;
+            })
+            .join("");
+        return `<div class="border rounded bg-white px-3 py-2 mb-2 small">
+            <div class="text-secondary mb-1">Live — updates every few seconds</div>
+            ${now}
+            ${rows ? `<ul class="list-unstyled mb-0">${rows}</ul>` : ""}
+        </div>`;
     }
 
     function aggregateCategoryBreakdown(items) {

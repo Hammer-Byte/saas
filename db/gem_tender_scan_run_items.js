@@ -38,6 +38,43 @@ export async function createGemTenderScanRunItem({
         });
 }
 
+/** Live counts and details while a search is still running. Never touches a finished item. */
+export async function updateGemTenderScanRunItemProgressById({
+    id,
+    total_records = 0,
+    expected_pages = 0,
+    pages_scanned = 0,
+    cards_found = 0,
+    inserted_count = 0,
+    skipped_existing_count = 0,
+    skipped_ra_count = 0,
+    failed_count = 0,
+    in_scope_count = 0,
+    out_of_scope_count = 0,
+    details = null,
+}) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_RUN_ITEMS
+            SET
+                total_records = ${total_records},
+                expected_pages = ${expected_pages},
+                pages_scanned = ${pages_scanned},
+                cards_found = ${cards_found},
+                inserted_count = ${inserted_count},
+                skipped_existing_count = ${skipped_existing_count},
+                skipped_ra_count = ${skipped_ra_count},
+                failed_count = ${failed_count},
+                in_scope_count = ${in_scope_count},
+                out_of_scope_count = ${out_of_scope_count},
+                details = ${details}
+            WHERE id = ${id} AND status = 'running'
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemTenderScanRunItemProgressById: ${error}`);
+    });
+}
+
 export async function finishGemTenderScanRunItem({
     id,
     item_type,

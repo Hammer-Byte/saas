@@ -11,6 +11,7 @@ import { notifyGemScanFinished } from "./gem_scan_notify.js";
 import {
     closeUnfinishedGemTenderScanRunItems,
     createGemTenderScanRunItem,
+    updateGemTenderScanRunItemProgressById,
     finishGemTenderScanRunItem,
 } from "../db/gem_tender_scan_run_items.js";
 import { getIstDateTime } from "./date.js";
@@ -131,6 +132,52 @@ function scanItemDetailsPayload(result) {
         category_counts: result.category_counts || {},
         phrase_counts: result.phrase_counts || {},
         vendors_assigned: result.vendors_assigned || 0,
+        skipped_count: result.skipped_other || 0,
+        // Live view only: what the scan is doing and its latest events.
+        current: result.current || null,
+        feed: result.feed || [],
+    };
+}
+
+/**
+ * Saves the running search's counts so History can show the scan live.
+ * Writes are coalesced: at most one in flight, and the newest state wins.
+ */
+function createProgressWriter(itemId) {
+    let busy = false;
+    let pending = null;
+    const write = async (result) => {
+        busy = true;
+        try {
+            await updateGemTenderScanRunItemProgressById({
+                id: itemId,
+                total_records: result.total_records || 0,
+                expected_pages: result.expected_pages || 0,
+                pages_scanned: result.pages_scanned || 0,
+                cards_found: result.cards_found || 0,
+                inserted_count: result.inserted || 0,
+                skipped_existing_count: result.skipped_existing || 0,
+                skipped_ra_count: result.skipped_ra || 0,
+                failed_count: result.failed || 0,
+                in_scope_count: result.in_scope || 0,
+                out_of_scope_count: result.out_of_scope || 0,
+                details: JSON.stringify(scanItemDetailsPayload(result)),
+            });
+        } finally {
+            busy = false;
+            if (pending) {
+                const next = pending;
+                pending = null;
+                write(next);
+            }
+        }
+    };
+    return (result) => {
+        if (busy) {
+            pending = result;
+            return;
+        }
+        write(result);
     };
 }
 
@@ -259,6 +306,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
                     categoryPhraseCatalog,
                     scanUserId,
                     shouldStop: stopRequested,
+                    onProgress: itemId ? createProgressWriter(itemId) : null,
                 });
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
@@ -472,6 +520,7 @@ async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
                 categoryPhraseCatalog,
                 scanUserId,
                 shouldStop: stopRequested,
+                onProgress: itemId ? createProgressWriter(itemId) : null,
             });
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
