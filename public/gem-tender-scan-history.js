@@ -26,8 +26,6 @@
         stopped: "bg-dark",
     };
     const DATE_FORMAT = "DD/MM/YYYY HH:mm:ss";
-    const POLL_ACTIVE_MS = 4000;
-    const POLL_IDLE_MS = 30000;
 
     const state = {
         runs: page.runs || [],
@@ -45,7 +43,6 @@
     if (!tbody || !tableWrap || !emptyState) return;
 
     let lastSignature = "";
-    let pollTimer = null;
 
     async function apiRequest(url, method = "GET") {
         const response = await fetch(url, { method, credentials: "same-origin" });
@@ -246,16 +243,20 @@
                     })
                     .join("");
                 return `
-                <details data-key="${key}" class="mb-2" ${open ? "open" : ""}>
-                    <summary class="small"><span class="fw-semibold">Page ${page}</span>
-                        <span class="text-secondary"> — ${rows.length} bid${rows.length === 1 ? "" : "s"}: ${escapeHtml(summary)}</span></summary>
-                    <div class="table-responsive bg-white border rounded mt-1">
-                        <table class="table table-sm align-middle mb-0 small">
-                            <thead class="table-light"><tr><th>Bid</th><th>Result</th><th>Details</th></tr></thead>
-                            <tbody>${body}</tbody>
-                        </table>
-                    </div>
-                </details>`;
+                <div class="card border-0 shadow-sm mb-2">
+                    <details data-key="${key}" ${open ? "open" : ""}>
+                        <summary class="card-header bg-white small">
+                            <span class="fw-semibold">Page ${page}</span>
+                            <span class="text-secondary"> — ${rows.length} bid${rows.length === 1 ? "" : "s"}: ${escapeHtml(summary)}</span>
+                        </summary>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light"><tr><th>Bid</th><th>Result</th><th>Details</th></tr></thead>
+                                <tbody>${body}</tbody>
+                            </table>
+                        </div>
+                    </details>
+                </div>`;
             })
             .join("");
         return `<div>${sections}</div>`;
@@ -573,8 +574,7 @@
                     <td class="text-end">${num(item.skipped_ra_count)}</td>
                     <td class="text-end ${num(item.failed_count) ? "text-danger fw-semibold" : ""}">${num(item.failed_count)}</td>
                     <td class="text-danger">${escapeHtml(item.error_message || "")}</td>
-                </tr>
-                <tr><td></td><td colspan="13">${itemDetailsHtml(run.id, item)}</td></tr>`;
+                </tr>`;
                 })
                 .join("");
             table = `
@@ -603,12 +603,23 @@
             </div>`
             : "";
 
+        // Per-search results sit directly under the summary table: one card per results page.
+        const resultCards = items
+            .map((item) => {
+                const inner = itemDetailsHtml(run.id, item);
+                if (!inner) return "";
+                return `<div class="mt-3">${
+                    items.length > 1 ? `<h3 class="h6 mb-2">${escapeHtml(item.label)}</h3>` : ""
+                }${inner}</div>`;
+            })
+            .join("");
         return `
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
             ${categoryBreakdownHtml(items)}
             ${phraseBreakdownHtml(items)}
             ${table}
+            ${resultCards}
         </div>${aiSection}`;
     }
 
@@ -748,18 +759,12 @@
         } catch (error) {
             console.error(error);
         }
-        // Keep open details of unfinished runs live; finished runs are fetched once more to settle.
+        // The open run's details are reloaded too. There is no automatic polling: the Refresh button does this.
         const refreshing = [];
         for (const runId of state.expanded) {
             const run = state.runs.find((item) => item.id === runId);
-            const cached = state.details.get(runId)?.run;
             if (!run) continue;
-            const aiPending =
-                run.scan_type === "adhoc" &&
-                (!state.details.get(runId)?.aiRun || isActive(state.details.get(runId).aiRun.run));
-            if (isActive(run) || !cached || cached.status !== run.status || aiPending) {
-                refreshing.push(loadDetailsQuiet(runId));
-            }
+            refreshing.push(loadDetailsQuiet(runId));
         }
         await Promise.all(refreshing);
     }
@@ -779,15 +784,6 @@
         } catch (error) {
             console.error(error);
         }
-    }
-
-    function schedulePoll() {
-        clearTimeout(pollTimer);
-        const delay = state.runs.some(isActive) ? POLL_ACTIVE_MS : POLL_IDLE_MS;
-        pollTimer = setTimeout(async () => {
-            if (!document.hidden) await refresh();
-            schedulePoll();
-        }, delay);
     }
 
     // ---------- events ----------
@@ -815,7 +811,6 @@
             showAlert(alertElement, "Failed to stop the scan.");
         }
         await refresh();
-        schedulePoll();
     }
 
     tbody.addEventListener("click", (event) => {
@@ -827,6 +822,31 @@
         const detailsBtn = event.target.closest(".gem-run-details-btn");
         if (detailsBtn) openRun(Number(detailsBtn.dataset.id));
     });
+
+    // Manual refresh (no polling): list button and the dialog's own button.
+    async function manualRefresh(button) {
+        if (button) {
+            button.disabled = true;
+            button.dataset.label = button.textContent;
+            button.textContent = "Refreshing…";
+        }
+        try {
+            await refresh();
+            modalSignature = "";
+            render();
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = button.dataset.label || "Refresh";
+            }
+        }
+    }
+    document.getElementById("gem-history-refresh")?.addEventListener("click", (event) =>
+        manualRefresh(event.currentTarget),
+    );
+    document.getElementById("gem-run-refresh")?.addEventListener("click", (event) =>
+        manualRefresh(event.currentTarget),
+    );
 
     modalFooter.addEventListener("click", (event) => {
         const stopBtn = event.target.closest(".gem-run-stop-btn");
@@ -877,7 +897,6 @@
         history.replaceState(null, "", `?${params}`);
         lastSignature = "";
         await refresh();
-        schedulePoll();
     }
 
     filterForm?.addEventListener("submit", (event) => {
@@ -893,10 +912,6 @@
         else applyRange(daysAgo(Number(preset) - 1), daysAgo(0));
     });
 
-    document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) refresh().then(schedulePoll);
-    });
-
     // ---------- start ----------
 
     render();
@@ -904,5 +919,4 @@
     if (page.openRunId && state.runs.some((run) => run.id === page.openRunId)) {
         openRun(page.openRunId);
     }
-    schedulePoll();
 })();

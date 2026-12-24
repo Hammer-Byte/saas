@@ -402,20 +402,47 @@ const downloadTender = async (driver, tender) => {
  * Next is retried with growing waits; every third try uses the numbered pager link instead.
  */
 // GeM drops connections when it is hit too fast; the pager is an AJAX call from the same browser,
-// so Next fails too. Waiting and retrying lets the block lift instead of ending the whole scan.
+// so Next fails too (and the pager can even disappear). Waiting and retrying lets the block lift
+// instead of ending the whole scan.
 const NEXT_PAGE_WAITS_MS = [0, 15000, 45000, 90000, 180000];
 
-const goToNextPage = async (driver, page, currentPageNumber = null, onWait = null) => {
-    if (!(await page.hasNextPage())) {
+/**
+ * Opens the next results page. Returns false ONLY when the results really are finished
+ * (`moreExpected` false). A missing Next link while the summary says more records remain is a
+ * broken pager, never "last page": it is retried, then the search is reopened at that page.
+ * Next is retried with growing waits; every third try uses the numbered pager link instead.
+ */
+const goToNextPage = async (
+    driver,
+    page,
+    currentPageNumber = null,
+    { onWait = null, moreExpected = false, reopen = null } = {},
+) => {
+    if (!moreExpected && !(await page.hasNextPage())) {
         return false;
     }
-    const before = await page.pageMarker();
+    let before = await page.pageMarker();
     let lastError = null;
     for (let attempt = 1; attempt <= NEXT_PAGE_WAITS_MS.length; attempt++) {
         try {
+            logger.info(`[scan] next page: attempt ${attempt}/${NEXT_PAGE_WAITS_MS.length}`);
             if (NEXT_PAGE_WAITS_MS[attempt - 1] > 0) {
+                logger.info(`[scan] next page: waiting ${NEXT_PAGE_WAITS_MS[attempt - 1] / 1000}s before retrying`);
                 onWait?.(NEXT_PAGE_WAITS_MS[attempt - 1], attempt);
                 await sleep(driver, NEXT_PAGE_WAITS_MS[attempt - 1]);
+            }
+            const pagerMissing = !(await page.hasNextPage());
+            if (pagerMissing && !moreExpected) {
+                return false;
+            }
+            if ((pagerMissing || attempt === NEXT_PAGE_WAITS_MS.length) && reopen) {
+                logger.info(`[scan] next page: ${pagerMissing ? "pager is gone" : "last resort"}; searching again and returning to page ${currentPageNumber + 1}`);
+                await reopen(currentPageNumber + 1);
+                logger.info(`[scan] next page: reopened at page ${currentPageNumber + 1}`);
+                return true;
+            }
+            if (pagerMissing) {
+                throw new Error("the pager disappeared while more results remain");
             }
             if (attempt % 3 === 0 && currentPageNumber) {
                 if (!(await page.clickPageNumber(currentPageNumber + 1))) {
@@ -424,6 +451,7 @@ const goToNextPage = async (driver, page, currentPageNumber = null, onWait = nul
             } else {
                 await page.clickNextPage();
             }
+            logger.info(`[scan] next page: clicked, waiting for the page to change (marker before: ${before})`);
             await page.waitForPageChange(before);
             await page.bidCardContainer();
             return true;
@@ -432,9 +460,7 @@ const goToNextPage = async (driver, page, currentPageNumber = null, onWait = nul
             logger.info(
                 `Next page did not load (attempt ${attempt}/${NEXT_PAGE_WAITS_MS.length}): ${error.message || error}`,
             );
-            if (!(await page.hasNextPage())) {
-                return false;
-            }
+            before = await page.pageMarker().catch(() => before);
         }
     }
     throw new Error(`Next page did not load: ${lastError?.message || lastError}`);
@@ -2164,6 +2190,17 @@ export const searchTendersByDateRange = async (
             scanUserId,
             category_group_id: null,
             tender_category_id: null,
+            // Used when GeM's pager breaks mid-scan: search again from scratch with the same dates.
+            reopenSearch: async () => {
+                await page.open();
+                const again = await page.prepareDateRangeSearch({ startDisplay, endDisplay });
+                if (!again?.start?.ok || !again?.end?.ok) {
+                    throw new Error("Could not set the GeM bid end dates when searching again");
+                }
+                await page.clickSearch();
+                await page.waitForSearchSettled();
+                await page.bidCardContainer();
+            },
         });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -2213,6 +2250,7 @@ async function crawlSearchResultPages({
     scanUserId = null,
     category_group_id = null,
     tender_category_id = null,
+    reopenSearch = null,
 }) {
     markScanCurrent(result, "Searching GeM");
     await page.clickSearch();
@@ -2228,6 +2266,9 @@ async function crawlSearchResultPages({
     result.total_records = summary?.total || 0;
     const expectedPages = await page.getLastPageNumber();
     result.expected_pages = expectedPages;
+    logger.info(
+        `[scan] ${label}: GeM reports ${result.total_records} record(s) over ~${expectedPages} page(s); summary=${JSON.stringify(summary)}`,
+    );
     const maxPages = expectedPages + 2;
 
     let stop = false;
@@ -2248,6 +2289,15 @@ async function crawlSearchResultPages({
         const cards = await page.bidCards();
         result.cards_found += cards.length;
         markScanCurrent(result, `Reading page ${pageNumber} (${cards.length} bids)`);
+        logger.info(`[scan] page ${pageNumber}: ${cards.length} bid card(s) found`);
+        const pageStartedAt = Date.now();
+        const pageCountsAtStart = {
+            inserted: result.inserted,
+            existing: result.skipped_existing,
+            ra: result.skipped_ra,
+            failed: result.failed,
+            skipped: result.skipped_other,
+        };
 
         for (let cardIndex = 0; cardIndex < cards.length && !stop; cardIndex++) {
             if (stopRequested()) break;
@@ -2323,6 +2373,9 @@ async function crawlSearchResultPages({
                     continue;
                 }
                 markScanCurrent(result, "Checking", tenderId);
+                logger.info(
+                    `[scan] page ${pageNumber} card ${cardIndex + 1}/${cards.length}: ${tenderId} (${knownTenderIds.has(tenderId) ? "already in DB" : "new"})`,
+                );
 
                 if (knownTenderIds.has(tenderId)) {
                     const rowId = knownTenderIds.get(tenderId);
@@ -2418,6 +2471,7 @@ async function crawlSearchResultPages({
 
                 try {
                     markScanCurrent(result, "Downloading and saving", tenderId);
+                    logger.info(`[scan] ${tenderId}: downloading bid document`);
                     const { tenderFile, document, buffer, sessionHeaders } =
                         await downloadTender(driver, tender);
                     const report = {};
@@ -2506,16 +2560,48 @@ async function crawlSearchResultPages({
         if (stop) break;
 
         const current = await page.readRecordsSummary();
-        if (current && current.to >= current.total) break;
+        logger.info(
+            `[scan] page ${pageNumber} done in ${Math.round((Date.now() - pageStartedAt) / 1000)}s: ` +
+                `+${result.inserted - pageCountsAtStart.inserted} added, ` +
+                `${result.skipped_existing - pageCountsAtStart.existing} existing, ` +
+                `${result.skipped_ra - pageCountsAtStart.ra} RA, ` +
+                `${result.failed - pageCountsAtStart.failed} failed, ` +
+                `${result.skipped_other - pageCountsAtStart.skipped} skipped; summary=${JSON.stringify(current)}`,
+        );
+        if (current && current.to >= current.total) {
+            logger.info(`[scan] last page reached (${current.to} of ${current.total} records)`);
+            break;
+        }
+        const summaryNow = current;
+        const moreExpected = summaryNow
+            ? summaryNow.to < summaryNow.total
+            : pageNumber < expectedPages;
         markScanCurrent(result, `Opening page ${pageNumber + 1}`);
+        logger.info(
+            `[scan] opening page ${pageNumber + 1}: more results expected=${moreExpected}, Next link present=${await page.hasNextPage()}`,
+        );
         let opened = false;
         try {
-            opened = await goToNextPage(driver, page, pageNumber, (waitMs, attempt) =>
-                markScanCurrent(
-                    result,
-                    `Page ${pageNumber + 1} did not load; waiting ${Math.round(waitMs / 1000)}s (try ${attempt})`,
-                ),
-            );
+            opened = await goToNextPage(driver, page, pageNumber, {
+                moreExpected,
+                reopen: reopenSearch
+                    ? async (targetPage) => {
+                          markScanCurrent(result, `Pager broke; searching again and returning to page ${targetPage}`);
+                          await reopenSearch();
+                          for (let step = 1; step < targetPage; step++) {
+                              const marker = await page.pageMarker();
+                              await page.clickNextPage();
+                              await page.waitForPageChange(marker);
+                              await page.bidCardContainer();
+                          }
+                      }
+                    : null,
+                onWait: (waitMs, attempt) =>
+                    markScanCurrent(
+                        result,
+                        `Page ${pageNumber + 1} did not load; waiting ${Math.round(waitMs / 1000)}s (try ${attempt})`,
+                    ),
+            });
         } catch (error) {
             recordScanTender(result, "skipped", {
                 tender_id: `page ${pageNumber + 1}`,
@@ -2523,7 +2609,11 @@ async function crawlSearchResultPages({
             });
             throw error;
         }
-        if (!opened) break;
+        if (!opened) {
+            logger.info(`[scan] no further page after page ${pageNumber}; ending`);
+            break;
+        }
+        logger.info(`[scan] page ${pageNumber + 1} opened: ${JSON.stringify(await page.readRecordsSummary())}`);
     }
 
     if (!first_result_only && !result.stopped && result.pages_scanned < expectedPages) {
