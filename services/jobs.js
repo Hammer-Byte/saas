@@ -1,6 +1,3 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { logger } from "@hammerbyte/utils";
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
 import {
@@ -13,6 +10,7 @@ import {
 import { getJobApplicantMediaByJobPositionId } from "../db/job_applicants.js";
 import { deleteMediaById } from "../db/media.js";
 import { getCurrentUser } from "./authentication.js";
+import { removeMediaFile } from "../libs/media_files.js";
 
 export function canUseJobs(currentUser) {
     if (!currentUser?.id) {
@@ -35,18 +33,6 @@ async function requireJobsUser({ cookie, set }) {
         return { error: "You do not have access to Jobs", currentUser };
     }
     return { currentUser };
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) {
-        return;
-    }
-
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
 }
 
 export async function addJob({ body, cookie, set }) {

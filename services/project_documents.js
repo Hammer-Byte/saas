@@ -1,6 +1,5 @@
 import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { filer } from "@hammerbyte/utils";
 import { getCustomerProjectById } from "../db/customer_projects.js";
 import {
     deleteMediaById,
@@ -13,18 +12,7 @@ import {
     getProjectDocumentById,
     updateProjectDocumentById,
 } from "../db/project_documents.js";
-
-async function removeMediaFile(fileName) {
-    if (!fileName) {
-        return;
-    }
-
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
+import { removeMediaFile } from "../libs/media_files.js";
 
 export async function addProjectDocument({ body, set }) {
     const customerProject = await getCustomerProjectById({ id: body.project_id });

@@ -1,6 +1,4 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import {
     createMedia,
     deleteMediaById,
@@ -17,6 +15,7 @@ import {
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
 import { getCurrentUser } from "./authentication.js";
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 export function canManageInternalDocuments(currentUser) {
     if (!currentUser?.id) {
@@ -42,38 +41,6 @@ async function requireManager({ cookie, set }) {
         };
     }
     return { currentUser };
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) {
-        return;
-    }
-
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
-
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const size = Number(uploadedFile.size || 0);
-    const type = uploadedFile.type || "unknown";
-    const extension = filer.getExtensionByFileName(name);
-    const file = extension
-        ? `${filer.generateRandomFileName()}.${extension}`
-        : filer.generateRandomFileName();
-    const diskPath = join(Bun.env.DIRECTORY_MEDIA, file);
-
-    logger.info(
-        `storeUploadedFile start | name=${name} type=${type} size=${size} bytes | disk=${diskPath}`,
-    );
-
-    await Bun.write(diskPath, uploadedFile);
-
-    logger.info(`storeUploadedFile done | name=${name} disk=${file} size=${size} bytes`);
-    return { name, file, size, type };
 }
 
 export async function addInternalDocument({ body, cookie, set }) {

@@ -1,6 +1,4 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import { createMedia, deleteMediaById } from "../db/media.js";
 import {
     createExpense,
@@ -11,6 +9,7 @@ import {
     updateExpenseById,
 } from "../db/expenses.js";
 import { getCustomerProjectById } from "../db/customer_projects.js";
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 async function syncExpenseProject({ expense_id, project_id }) {
     if (project_id) {
@@ -26,25 +25,6 @@ function parseTruthy(value) {
         .trim()
         .toLowerCase();
     return text === "1" || text === "true" || text === "on" || text === "yes";
-}
-
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const extension = filer.getExtensionByFileName(name);
-    const file = extension
-        ? `${filer.generateRandomFileName()}.${extension}`
-        : filer.generateRandomFileName();
-    await Bun.write(join(Bun.env.DIRECTORY_MEDIA, file), uploadedFile);
-    return { name, file };
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) return;
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
 }
 
 function parseExpenseFields(body) {

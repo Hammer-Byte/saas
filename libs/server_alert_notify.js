@@ -16,12 +16,9 @@ import {
 } from "./server_alerts.js";
 import { resolveServiceRunStatus } from "./server_run_status.js";
 import transporter from "./transporter.js";
+import { publicBaseUrl } from "./public_url.js";
 
 const METRICER_REQUIRES_PING_WITHIN_SECONDS = 180;
-
-function publicBaseUrl() {
-    return String(Bun.env.PUBLIC_BASE_URL || "https://hammerbyte.co.in").replace(/\/$/, "");
-}
 
 function serverUrl(serverId) {
     return `${publicBaseUrl()}/app/servers/${Number(serverId)}`;

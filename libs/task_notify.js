@@ -5,10 +5,7 @@ import {
     resolveNotificationEmailsForUser,
 } from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
-
-function publicBaseUrl() {
-    return String(Bun.env.PUBLIC_BASE_URL || "https://hammerbyte.co.in").replace(/\/$/, "");
-}
+import { publicBaseUrl } from "./public_url.js";
 
 function taskUrl(taskId) {
     return `${publicBaseUrl()}/app/tasks/${Number(taskId)}`;

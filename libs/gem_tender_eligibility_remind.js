@@ -9,13 +9,10 @@ import {
     resolveNotificationEmailsForUser,
 } from "./user_notification_prefs.js";
 import transporter from "./transporter.js";
+import { publicBaseUrl } from "./public_url.js";
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const REMINDER_EVERY_MS = 6 * 60 * 60 * 1000;
-
-function publicBaseUrl() {
-    return String(Bun.env.PUBLIC_BASE_URL || "https://hammerbyte.co.in").replace(/\/$/, "");
-}
 
 function escapeHtml(value) {
     return String(value ?? "")

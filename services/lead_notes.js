@@ -1,6 +1,4 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import { createMedia, deleteMediaById, getMediaById } from "../db/media.js";
 import { getLeadById } from "../db/leads.js";
 import {
@@ -11,25 +9,7 @@ import {
     updateLeadNoteById,
 } from "../db/lead_notes.js";
 import { requireCrmUser } from "./crm.js";
-
-async function removeMediaFile(fileName) {
-    if (!fileName) return;
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
-
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const extension = filer.getExtensionByFileName(name);
-    const file = extension
-        ? `${filer.generateRandomFileName()}.${extension}`
-        : filer.generateRandomFileName();
-    await Bun.write(join(Bun.env.DIRECTORY_MEDIA, file), uploadedFile);
-    return { name, file };
-}
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 async function deleteNoteMedia(mediaId) {
     if (!(Number(mediaId) >= 1)) return;

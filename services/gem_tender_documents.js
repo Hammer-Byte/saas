@@ -1,6 +1,4 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import {
     GEM_TENDER_FILING_MIN_DOCUMENTS,
     GEM_TENDER_LOCK_MESSAGES,
@@ -22,38 +20,13 @@ import {
     knownStageOrNull,
     logActivities,
 } from "./gem_tenders.js";
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 const DOCUMENTS_FORBIDDEN =
     "Only the assignee or a super admin can manage documents, and only on an eligible, unlocked tender";
 
 export function canManageTenderDocuments({ currentUser, tender }) {
     return canWorkOnEligibleTender({ currentUser, tender });
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) {
-        return;
-    }
-
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
-
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const size = Number(uploadedFile.size || 0);
-    const type = uploadedFile.type || "unknown";
-    const extension = filer.getExtensionByFileName(name);
-    const file = extension
-        ? `${filer.generateRandomFileName()}.${extension}`
-        : filer.generateRandomFileName();
-    const diskPath = join(Bun.env.DIRECTORY_MEDIA, file);
-
-    await Bun.write(diskPath, uploadedFile);
-    return { name, file, size, type };
 }
 
 /** Stores the file, its media row and the tender document row; cleans up on failure. */

@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { access, mkdtemp, readFile, rm, unlink } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import {
     createMedia,
     deleteMediaById,
@@ -22,6 +22,7 @@ import {
     requireGemScannerAuthority,
     scannerAuthError,
 } from "./gem_scanner_access.js";
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 export function canManageGemVendorDocuments(currentUser) {
     if (!currentUser?.id) return false;
@@ -40,15 +41,6 @@ async function requireVendorDocsManager({ cookie, set }) {
         set,
         all: [GEM_SCANNER_FEATURES.VENDORS],
     });
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) return;
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
 }
 
 function looksLikePdfNameOrMime(uploadedFile) {
@@ -88,22 +80,6 @@ async function spawnCapture(command, args) {
     return { code, stdout, stderr };
 }
 
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const size = Number(uploadedFile.size || 0);
-    const type = uploadedFile.type || "unknown";
-    const extension = filer.getExtensionByFileName(name) || "pdf";
-    const file = `${filer.generateRandomFileName()}.${extension}`;
-    const diskPath = join(Bun.env.DIRECTORY_MEDIA, file);
-
-    logger.info(
-        `storeUploadedFile start | name=${name} type=${type} size=${size} bytes | disk=${diskPath}`,
-    );
-    await Bun.write(diskPath, uploadedFile);
-    logger.info(`storeUploadedFile done | name=${name} disk=${file} size=${size} bytes`);
-    return { name, file, size, type };
-}
-
 export async function addGemVendorDocument({ body, cookie, set }) {
     const currentUser = await requireVendorDocsManager({ cookie, set });
     if (!currentUser) return scannerAuthError(set);
@@ -135,7 +111,7 @@ export async function addGemVendorDocument({ body, cookie, set }) {
             `addGemVendorDocument start | vendorId=${vendorId} name=${uploadedFile.name} size=${uploadedFile.size}`,
         );
 
-        const { name, file, size } = await storeUploadedFile(uploadedFile);
+        const { name, file, size } = await storeUploadedFile(uploadedFile, { fallbackExtension: "pdf" });
         const mediaId = await createMedia({ name, file });
         if (!mediaId) {
             await removeMediaFile(file);
@@ -200,7 +176,7 @@ export async function updateGemVendorDocument({ params, body, cookie, set }) {
                 return { error: "Media not found" };
             }
 
-            const { name, file, size } = await storeUploadedFile(uploadedFile);
+            const { name, file, size } = await storeUploadedFile(uploadedFile, { fallbackExtension: "pdf" });
             await removeMediaFile(media.file);
             await updateMediaById({ id: media.id, name, file });
             logger.info(

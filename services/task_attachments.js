@@ -1,6 +1,3 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { logger } from "@hammerbyte/utils";
 import { deleteMediaById, getMediaById } from "../db/media.js";
 import { getTaskById } from "../db/tasks.js";
 import {
@@ -10,18 +7,7 @@ import {
 } from "../db/task_attachments.js";
 import { getCurrentUser } from "./authentication.js";
 import { logTaskActivity } from "./tasks.js";
-
-async function removeMediaFile(fileName) {
-    if (!fileName) {
-        return;
-    }
-
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
+import { removeMediaFile } from "../libs/media_files.js";
 
 export async function addTaskAttachment({ body, cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });

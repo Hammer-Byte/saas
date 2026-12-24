@@ -1,6 +1,4 @@
-import { join } from "node:path";
-import { unlink } from "node:fs/promises";
-import { filer, logger } from "@hammerbyte/utils";
+import { logger } from "@hammerbyte/utils";
 import {
     createGemTenderComment,
     deleteGemTenderCommentById,
@@ -16,6 +14,7 @@ import {
     canUseGemTenders,
     logGemTenderActivity,
 } from "./gem_tenders.js";
+import { removeMediaFile, storeUploadedFile } from "../libs/media_files.js";
 
 function commentPreview(value) {
     const text = String(value || "")
@@ -23,25 +22,6 @@ function commentPreview(value) {
         .replace(/\s+/g, " ");
     if (!text) return "";
     return text.length > 120 ? `${text.slice(0, 117)}...` : text;
-}
-
-async function removeMediaFile(fileName) {
-    if (!fileName) return;
-    try {
-        await unlink(join(Bun.env.DIRECTORY_MEDIA, fileName));
-    } catch (error) {
-        logger.error(`removeMediaFile unlink: ${error}`);
-    }
-}
-
-async function storeUploadedFile(uploadedFile) {
-    const name = String(uploadedFile.name || "file").slice(0, 64);
-    const extension = filer.getExtensionByFileName(name);
-    const file = extension
-        ? `${filer.generateRandomFileName()}.${extension}`
-        : filer.generateRandomFileName();
-    await Bun.write(join(Bun.env.DIRECTORY_MEDIA, file), uploadedFile);
-    return { name, file };
 }
 
 async function deleteCommentMedia(mediaId) {
