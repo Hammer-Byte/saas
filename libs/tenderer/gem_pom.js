@@ -187,6 +187,18 @@ class GemListingPage {
         await this.waitForSearchSettled(timeoutMs);
     }
 
+    /** Click the numbered pager link (fallback when "Next" does not respond). False if that number is not shown. */
+    async clickPageNumber(number) {
+        const links = await this.driver.findElements(this.by("pageLinks"));
+        for (const link of links) {
+            if ((await link.getText()).trim() === String(number)) {
+                await this.clickElement(link);
+                return true;
+            }
+        }
+        return false;
+    }
+
     async clickNextPage() {
         await this.clickElement(await this.nextPageButton());
     }

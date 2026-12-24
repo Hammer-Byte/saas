@@ -397,29 +397,39 @@ const downloadTender = async (driver, tender) => {
     return { tenderFile, document, buffer, sessionHeaders };
 };
 
-/** True when Next is a link; on GeM's real last page it's a span. */
-const goToNextPage = async (driver, page) => {
+/**
+ * True when Next is a link; on GeM's real last page it's a span.
+ * Next is clicked up to 3 times; the last try uses the numbered pager link instead.
+ */
+const goToNextPage = async (driver, page, currentPageNumber = null) => {
     if (!(await page.hasNextPage())) {
         return false;
     }
     const before = await page.pageMarker();
-    for (let attempt = 1; attempt <= 2; attempt++) {
-        await page.clickNextPage();
+    let lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
         try {
+            if (attempt === 3 && currentPageNumber) {
+                if (!(await page.clickPageNumber(currentPageNumber + 1))) {
+                    throw new Error(`pager has no link for page ${currentPageNumber + 1}`);
+                }
+            } else {
+                await page.clickNextPage();
+            }
             await page.waitForPageChange(before);
             await page.bidCardContainer();
             return true;
         } catch (error) {
-            if (attempt === 2) {
-                throw new Error(`Next page did not load: ${error.message || error}`);
-            }
-            logger.info("Next page did not load; retrying click once");
+            lastError = error;
+            logger.info(
+                `Next page did not load (attempt ${attempt}/3): ${error.message || error}`,
+            );
             if (!(await page.hasNextPage())) {
                 return false;
             }
         }
     }
-    return false;
+    throw new Error(`Next page did not load: ${lastError?.message || lastError}`);
 };
 
 const cleanValue = (value) => value?.replace(/\s+/g, " ").trim() || null;
@@ -2455,7 +2465,18 @@ async function crawlSearchResultPages({
 
         const current = await page.readRecordsSummary();
         if (current && current.to >= current.total) break;
-        if (!(await goToNextPage(driver, page))) break;
+        markScanCurrent(result, `Opening page ${pageNumber + 1}`);
+        let opened = false;
+        try {
+            opened = await goToNextPage(driver, page, pageNumber);
+        } catch (error) {
+            recordScanTender(result, "skipped", {
+                tender_id: `page ${pageNumber + 1}`,
+                reason: `Scan stopped: ${String(error?.message || error).slice(0, 200)}`,
+            });
+            throw error;
+        }
+        if (!opened) break;
     }
 
     if (!first_result_only && !result.stopped && result.pages_scanned < expectedPages) {
