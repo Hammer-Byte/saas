@@ -141,6 +141,10 @@
                                 <input type="number" class="form-control" id="gem-auto-scan-hours" min="1" max="336" step="1" aria-label="Hours between automatic scans" required />
                                 <span class="input-group-text">hours</span>
                             </div>
+                            <div class="input-group input-group-sm" style="width: 17rem;">
+                                <span class="input-group-text">Run as</span>
+                                <select class="form-select" id="gem-auto-scan-run-as" aria-label="User the automatic scan runs as"></select>
+                            </div>
                             <button type="submit" class="btn btn-primary btn-sm" id="gem-auto-scan-save-btn">Save</button>
                             <span class="text-secondary small" id="gem-auto-scan-status"></span>
                             <div id="gem-auto-scan-alert" class="alert d-none mb-0 py-1 px-2 small" role="alert"></div>
@@ -368,9 +372,14 @@
                     <label for="gem-scan-date-start" class="form-label">Start</label>
                     <input type="date" class="form-control" id="gem-scan-date-start" required />
                 </div>
-                <div class="mb-0">
+                <div class="mb-3">
                     <label for="gem-scan-date-end" class="form-label">End</label>
                     <input type="date" class="form-control" id="gem-scan-date-end" required />
+                </div>
+                <div class="mb-0 d-none" id="gem-scan-run-as-wrap">
+                    <label for="gem-scan-run-as" class="form-label">Run as</label>
+                    <select class="form-select" id="gem-scan-run-as"></select>
+                    <div class="form-text">The scan, its tenders and its History entry are recorded under this user.</div>
                 </div>
             </div>
             <div class="modal-footer">

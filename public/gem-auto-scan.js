@@ -3,11 +3,23 @@
     if (!form) return;
     const enabledInput = document.getElementById("gem-auto-scan-enabled");
     const hoursInput = document.getElementById("gem-auto-scan-hours");
+    const runAsSelect = document.getElementById("gem-auto-scan-run-as");
     const saveButton = document.getElementById("gem-auto-scan-save-btn");
     const statusEl = document.getElementById("gem-auto-scan-status");
     const alertEl = document.getElementById("gem-auto-scan-alert");
 
+    function fillRunAs(savedUserId) {
+        const scanPage = window.__GEM_AI_SCAN__ || {};
+        const users = scanPage.runAsUsers || [];
+        const wanted = Number(savedUserId) || Number(scanPage.currentUserId);
+        runAsSelect.replaceChildren(
+            ...users.map((user) => new Option(user.name, user.id, false, Number(user.id) === wanted)),
+        );
+        runAsSelect.disabled = users.length < 2;
+    }
+
     function show(settings) {
+        fillRunAs(settings.run_as_user_id);
         enabledInput.checked = settings.enabled;
         hoursInput.value = settings.interval_hours;
         const when = (ms) => (ms ? window.getReadableDate("DD/MM/YYYY HH:mm", window.getIstDateTime(new Date(ms))) : "");
@@ -36,7 +48,11 @@
             const response = await fetch("/api/gem-scanner/auto-scan", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ enabled: enabledInput.checked, interval_hours: Number(hoursInput.value) }),
+                body: JSON.stringify({
+                    enabled: enabledInput.checked,
+                    interval_hours: Number(hoursInput.value),
+                    ...(runAsSelect.value ? { run_as_user_id: Number(runAsSelect.value) } : {}),
+                }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.error || "Could not save");

@@ -1118,6 +1118,20 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUN_TRIGGERS (
+            run_id INT PRIMARY KEY,
+            triggered_by INT NULL,
+            source VARCHAR(16) NOT NULL DEFAULT 'manual',
+            CONSTRAINT fk_gem_scan_run_triggers_run
+                FOREIGN KEY (run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE CASCADE,
+            CONSTRAINT fk_gem_scan_run_triggers_user
+                FOREIGN KEY (triggered_by)
+                REFERENCES USERS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUN_ITEMS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             run_id INT NOT NULL,

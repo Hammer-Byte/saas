@@ -13,6 +13,7 @@ export default function (app) {
             body: t.Object({
                 start: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
                 end: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
+                run_as_user_id: t.Optional(t.Integer({ minimum: 1 })),
             }),
             detail: {
                 tags: TAGS,
@@ -27,6 +28,7 @@ export default function (app) {
             body: t.Object({
                 enabled: t.Boolean(),
                 interval_hours: t.Integer({ minimum: 1, maximum: 336 }),
+                run_as_user_id: t.Optional(t.Integer({ minimum: 1 })),
             }),
             detail: { tags: TAGS, summary: "Switch the automatic scan on/off and set its interval in hours" },
         });

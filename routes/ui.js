@@ -1812,7 +1812,7 @@ export const uiRoutes = new Elysia()
                         aiModelOptions,
                         aiAnalysisSettings,
                         aiScanDefaults: defaultGemScanDateRange(),
-                        runAsUsers: scannerAccess.canSetAiModel
+                        runAsUsers: scannerAccess.canSetAiModel || scannerAccess.canStartScan
                             ? (await getLoginActiveUsers()).map((user) => ({
                                   id: user.id,
                                   name: user.full_name || user.email,

@@ -66,6 +66,11 @@
     const isAiRun = (run) => run?.scan_type === "ai_analysis";
     const starterOf = (run) =>
         run.created_by_name || run.created_by_email || "—";
+    // Who actually pressed Scan, or the timer. Empty for runs from before this was recorded.
+    const triggerOf = (run) => {
+        if (run.trigger_source === "auto") return "Automatic scan (timer)";
+        return run.triggered_by_name || run.triggered_by_email || "";
+    };
     const typeFilter = document.getElementById("gem-history-type");
     const visibleRuns = () => {
         const wanted = typeFilter?.value || "";
@@ -100,7 +105,11 @@
             <td>${run.id}</td>
             <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
             <td>${statusBadge(run)}</td>
-            <td>${escapeHtml(starterOf(run))}</td>
+            <td>${escapeHtml(starterOf(run))}${
+                triggerOf(run) && triggerOf(run) !== starterOf(run)
+                    ? `<div class="text-secondary small">triggered by ${escapeHtml(triggerOf(run))}</div>`
+                    : ""
+            }</td>
             <td class="text-end fw-semibold">${num(run.tender_count)}${
                 isAiRun(run) ? ' <span class="text-secondary small fw-normal">analyzed</span>' : ""
             }</td>
@@ -654,6 +663,7 @@
                           : "—",
                   ],
             ["Started by", starter],
+            ...(triggerOf(run) ? [["Triggered by", triggerOf(run)]] : []),
             ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
             ["Duration", formatDuration(run.duration_seconds)],

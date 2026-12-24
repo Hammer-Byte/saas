@@ -3,6 +3,7 @@ import {
     getGemScanAutoSetting,
     updateGemScanAutoLastStartedById,
 } from "../db/gem_scan_auto_settings.js";
+import { getUserContextById } from "../services/authentication.js";
 import { enqueueGemDateRangeScan, resolveGemScanSystemUserId } from "../services/gem_scanner.js";
 
 const TICK_MS = 60 * 1000;
@@ -18,15 +19,23 @@ async function runAutoScanIfDue() {
         const last = Number(setting.last_started_ms) || 0;
         if (last && Date.now() - last < intervalMs) return;
 
-        // Runs as whoever saved the schedule; before anyone has, as the first super admin.
-        const actorId = Number(setting.updated_by) >= 1
-            ? Number(setting.updated_by)
-            : await resolveGemScanSystemUserId();
+        // Runs as the user chosen when the schedule was saved; before anyone has, as the first super admin.
+        // A chosen user who has since been deactivated falls back to the first super admin.
+        let actorId = Number(setting.updated_by) >= 1 ? Number(setting.updated_by) : null;
+        if (actorId && !(await getUserContextById({ id: actorId }))) {
+            logger.error(`gem auto scan: user #${actorId} is no longer active, using the first super admin`);
+            actorId = null;
+        }
+        if (!actorId) actorId = await resolveGemScanSystemUserId();
         if (!(actorId >= 1)) {
             logger.error("gem auto scan: no user to attribute the run to");
             return;
         }
-        const queued = await enqueueGemDateRangeScan({ createdBy: actorId, skipIfActive: true });
+        const queued = await enqueueGemDateRangeScan({
+            createdBy: actorId,
+            skipIfActive: true,
+            triggerSource: "auto",
+        });
         if (queued.skipped) {
             logger.info(`gem auto scan skipped: ${queued.error}`);
             return;

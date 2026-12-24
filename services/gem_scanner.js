@@ -1,6 +1,9 @@
 import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { getUserContextById } from "./authentication.js";
+import { canUseGemTenders } from "./gem_tenders.js";
 import {
     createGemTenderScanRun,
+    createGemTenderScanRunTrigger,
     getGemTenderScanRunById,
     hasActiveDateRangeGemScanRun,
 } from "../db/gem_tender_scan_runs.js";
@@ -44,6 +47,8 @@ export async function enqueueGemDateRangeScan({
     end = null,
     createdBy = null,
     skipIfActive = false,
+    triggeredBy = null,
+    triggerSource = "manual",
 } = {}) {
     const defaults = defaultGemScanDateRange();
     const parsed = parseGemScanDateRange({
@@ -73,6 +78,11 @@ export async function enqueueGemDateRangeScan({
     if (!runId) {
         return { ok: false, error: "Failed to create scan run" };
     }
+    await createGemTenderScanRunTrigger({
+        run_id: runId,
+        triggered_by: Number(triggeredBy) >= 1 ? Number(triggeredBy) : null,
+        source: triggerSource,
+    });
 
     const job = enqueueGemScanJob({
         runId,
@@ -93,6 +103,22 @@ export async function enqueueGemDateRangeScan({
     };
 }
 
+/**
+ * "Run as": the user a scan is recorded under. Returns { userId } or { error }.
+ * No run_as_user_id (or the caller's own id) means the caller.
+ */
+async function resolveGemScanRunAs({ runAsUserId, currentUser }) {
+    if (!runAsUserId || Number(runAsUserId) === Number(currentUser.id)) {
+        return { userId: currentUser.id };
+    }
+    const runAsUser = await getUserContextById({ id: runAsUserId });
+    if (!runAsUser) return { error: "The user chosen to run as is not an active user" };
+    if (!canUseGemTenders(runAsUser)) {
+        return { error: `${runAsUser.full_name || runAsUser.email} cannot work on GEM tenders` };
+    }
+    return { userId: runAsUser.id };
+}
+
 /** Manual Scan button: body { start, end } YYYY-MM-DD (defaults today+10 IST). */
 export async function startGemScannerScan({ body, cookie, set }) {
     const currentUser = await requireScannerAuthority({ cookie, set });
@@ -103,11 +129,21 @@ export async function startGemScannerScan({ body, cookie, set }) {
         };
     }
 
+    // "Run as": the scan counts as started by the chosen user (History, tender activity, summary email).
+    const runAs = await resolveGemScanRunAs({ runAsUserId: body?.run_as_user_id, currentUser });
+    if (runAs.error) {
+        set.status = 400;
+        return { error: runAs.error, processing: false };
+    }
+    const actorId = runAs.userId;
+
     const defaults = defaultGemScanDateRange();
     const queued = await enqueueGemDateRangeScan({
         start: body?.start || defaults.start,
         end: body?.end || defaults.end,
-        createdBy: currentUser.id,
+        createdBy: actorId,
+        triggeredBy: currentUser.id,
+        triggerSource: "manual",
     });
 
     if (!queued.ok) {
@@ -136,6 +172,8 @@ export function toPublicGemScanAutoSettings(setting) {
         interval_hours: intervalHours,
         last_started_ms: last > 0 ? last : null,
         next_run_ms: Number(setting.enabled) && last > 0 ? last + intervalHours * 3600000 : null,
+        // The saved user the automatic scan runs as (null until someone saves the schedule).
+        run_as_user_id: Number(setting.updated_by) >= 1 ? Number(setting.updated_by) : null,
     };
 }
 
@@ -153,10 +191,16 @@ export async function updateGemScanAutoSettings({ body, cookie, set }) {
         set.status = 400;
         return { error: `Interval must be between 1 and ${MAX_AUTO_SCAN_INTERVAL_HOURS} hours` };
     }
+    const runAs = await resolveGemScanRunAs({ runAsUserId: body.run_as_user_id, currentUser });
+    if (runAs.error) {
+        set.status = 400;
+        return { error: runAs.error };
+    }
+    // The saved user is the one automatic scans run as (kept in updated_by).
     await updateGemScanAutoSettingById({
         enabled: body.enabled,
         interval_hours: body.interval_hours,
-        updated_by: currentUser.id,
+        updated_by: runAs.userId,
     });
     set.status = 200;
     return {

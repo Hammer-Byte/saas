@@ -14,6 +14,8 @@
     const scanDateForm = document.getElementById("gem-scan-date-form");
     const scanDateFormAlert = document.getElementById("gem-scan-date-form-alert");
     const scanDateStart = document.getElementById("gem-scan-date-start");
+    const scanRunAsWrap = document.getElementById("gem-scan-run-as-wrap");
+    const scanRunAsSelect = document.getElementById("gem-scan-run-as");
     const scanDateEnd = document.getElementById("gem-scan-date-end");
     const scanDateSubmitButton = document.getElementById("gem-scan-date-submit-btn");
 
@@ -101,12 +103,24 @@
         return { start: key, end: key };
     }
 
+    // "Run as" list comes from the page data; hidden when the user may not pick someone else.
+    function fillScanRunAs() {
+        const users = window.__GEM_AI_SCAN__?.runAsUsers || [];
+        if (!scanRunAsSelect || !scanRunAsWrap) return;
+        scanRunAsWrap.classList.toggle("d-none", users.length < 2);
+        const currentId = Number(window.__GEM_AI_SCAN__?.currentUserId);
+        scanRunAsSelect.replaceChildren(
+            ...users.map((user) => new Option(user.name, user.id, false, Number(user.id) === currentId)),
+        );
+    }
+
     function openScanDateModal() {
         if (!scanDateModalElement || !scanDateForm) return;
         scanDateFormAlert?.classList.add("d-none");
         const defaults = defaultScanDates();
         if (scanDateStart) scanDateStart.value = defaults.start;
         if (scanDateEnd) scanDateEnd.value = defaults.end;
+        fillScanRunAs();
         bootstrap.Modal.getOrCreateInstance(scanDateModalElement).show();
     }
 
@@ -127,7 +141,13 @@
         }
         if (scanDateSubmitButton) scanDateSubmitButton.disabled = true;
         try {
-            const { ok, data } = await apiRequest("/api/gem-scanner/scan", "POST", { start, end });
+            const { ok, data } = await apiRequest("/api/gem-scanner/scan", "POST", {
+                start,
+                end,
+                ...(scanRunAsSelect && !scanRunAsWrap.classList.contains("d-none") && scanRunAsSelect.value
+                    ? { run_as_user_id: Number(scanRunAsSelect.value) }
+                    : {}),
+            });
             if (!ok) {
                 showAlert(scanDateFormAlert, data.error || "Failed to queue scan.");
                 return;

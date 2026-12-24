@@ -37,6 +37,22 @@ export async function createGemTenderScanRun({
         });
 }
 
+/** Who actually pressed Scan (or "auto" for the timer); the run itself is recorded under the "run as" user. */
+export async function createGemTenderScanRunTrigger({ run_id, triggered_by = null, source = "manual" }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            INSERT INTO GEM_TENDER_SCAN_RUN_TRIGGERS ${sql(
+                { run_id, triggered_by, source },
+                "run_id",
+                "triggered_by",
+                "source",
+            )}
+        `,
+    ).catch((error) => {
+        logger.error(`createGemTenderScanRunTrigger: ${error}`);
+    });
+}
+
 export async function updateGemTenderScanRunById({
     id,
     status = undefined,
@@ -129,6 +145,9 @@ export async function getGemTenderScanRunById({ id }) {
                 USERS.full_name AS created_by_name,
                 USERS.email AS created_by_email,
                 USERS.personal_email AS created_by_personal_email,
+                TRIGGERS.source AS trigger_source,
+                TRIGGER_USERS.full_name AS triggered_by_name,
+                TRIGGER_USERS.email AS triggered_by_email,
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
@@ -136,6 +155,8 @@ export async function getGemTenderScanRunById({ id }) {
                 ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
+            LEFT JOIN GEM_TENDER_SCAN_RUN_TRIGGERS AS TRIGGERS ON TRIGGERS.run_id = GEM_TENDER_SCAN_RUNS.id
+            LEFT JOIN USERS AS TRIGGER_USERS ON TRIGGER_USERS.id = TRIGGERS.triggered_by
             WHERE GEM_TENDER_SCAN_RUNS.id = ${id}
         `,
     )
@@ -165,6 +186,9 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 ITEMS.failed_total,
                 ITEMS.in_scope_total,
                 ITEMS.out_of_scope_total,
+                TRIGGERS.source AS trigger_source,
+                TRIGGER_USERS.full_name AS triggered_by_name,
+                TRIGGER_USERS.email AS triggered_by_email,
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
@@ -172,6 +196,8 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
+            LEFT JOIN GEM_TENDER_SCAN_RUN_TRIGGERS AS TRIGGERS ON TRIGGERS.run_id = GEM_TENDER_SCAN_RUNS.id
+            LEFT JOIN USERS AS TRIGGER_USERS ON TRIGGER_USERS.id = TRIGGERS.triggered_by
             LEFT JOIN (
                 SELECT
                     run_id,
