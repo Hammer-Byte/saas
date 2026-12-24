@@ -29,6 +29,8 @@ export async function createGemTenderAiBatchItem({
     error_message = null,
     action = null,
     action_applied = false,
+    input_tokens = null,
+    output_tokens = null,
 }) {
     const itemId = await executeSQLQuery(
         (sql) => sql`
@@ -67,6 +69,21 @@ export async function createGemTenderAiBatchItem({
             `,
         ).catch((error) => {
             logger.error(`createGemTenderAiBatchItem decision: ${error}`);
+        });
+    }
+    // Tokens used for this tender's request, shown under the Explanation in History.
+    if (itemId && (input_tokens != null || output_tokens != null)) {
+        await executeSQLQuery(
+            (sql) => sql`
+                INSERT INTO GEM_TENDER_AI_BATCH_ITEM_USAGE (item_id, input_tokens, output_tokens)
+                VALUES (
+                    ${itemId},
+                    ${input_tokens != null ? Number(input_tokens) : null},
+                    ${output_tokens != null ? Number(output_tokens) : null}
+                )
+            `,
+        ).catch((error) => {
+            logger.error(`createGemTenderAiBatchItem usage: ${error}`);
         });
     }
     return itemId;
@@ -112,10 +129,14 @@ export async function getGemTenderAiBatchItemsByRunId({ run_id }) {
             SELECT
                 GEM_TENDER_AI_BATCH_ITEMS.*,
                 GEM_TENDER_AI_BATCH_ITEM_DECISIONS.action AS decision,
-                GEM_TENDER_AI_BATCH_ITEM_DECISIONS.applied AS decision_applied
+                GEM_TENDER_AI_BATCH_ITEM_DECISIONS.applied AS decision_applied,
+                GEM_TENDER_AI_BATCH_ITEM_USAGE.input_tokens AS input_tokens,
+                GEM_TENDER_AI_BATCH_ITEM_USAGE.output_tokens AS output_tokens
             FROM GEM_TENDER_AI_BATCH_ITEMS
             LEFT JOIN GEM_TENDER_AI_BATCH_ITEM_DECISIONS
                 ON GEM_TENDER_AI_BATCH_ITEM_DECISIONS.item_id = GEM_TENDER_AI_BATCH_ITEMS.id
+            LEFT JOIN GEM_TENDER_AI_BATCH_ITEM_USAGE
+                ON GEM_TENDER_AI_BATCH_ITEM_USAGE.item_id = GEM_TENDER_AI_BATCH_ITEMS.id
             WHERE GEM_TENDER_AI_BATCH_ITEMS.run_id = ${run_id}
             ORDER BY GEM_TENDER_AI_BATCH_ITEMS.position ASC, GEM_TENDER_AI_BATCH_ITEMS.id ASC
         `,

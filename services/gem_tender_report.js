@@ -6,6 +6,7 @@ import { getIstDateTime, getReadableDate } from "../libs/date.js";
 /** What an employee did, classified from activity log text. */
 const ACTION_TYPES = [
     { key: "assignment", label: "Assignments", color: "#6c757d" },
+    { key: "ai_analysis", label: "AI analysis", color: "#7048e8" },
     { key: "category", label: "Category changes", color: "#0dcaf0" },
     { key: "eligible", label: "Marked eligible", color: "#198754" },
     { key: "probably_eligible", label: "Probably eligible", color: "#0f766e" },
@@ -61,7 +62,14 @@ const LOG_ROW_LIMIT = 3000;
 
 function classifyActivity(text) {
     const activity = String(text || "").trim();
-    if (/^Assigned tender to self\b/.test(activity) || /^Changed assignee from /.test(activity)) {
+    if (/^Ran AI analysis\b/.test(activity)) {
+        return "ai_analysis";
+    }
+    if (
+        /^Assigned tender to self\b/.test(activity) ||
+        /^Assigned to themselves \(AI analysis and action\)/.test(activity) ||
+        /^Changed assignee from /.test(activity)
+    ) {
         return "assignment";
     }
     if (/^Changed category( group)? from /.test(activity)) {

@@ -66,26 +66,7 @@
     const statusBadges = [];
     if (Number(tender.missed)) statusBadges.push({ label: "Missed", variant: "danger", icon: "missed" });
     if (Number(tender.unattended)) statusBadges.push({ label: "Unattended", variant: "danger", icon: "missed" });
-    if (Number(tender.ineligible)) statusBadges.push({ label: "Not eligible", variant: "danger", icon: "ban" });
-    if (Number(tender.out_of_scope)) statusBadges.push({ label: "Out of scope", variant: "secondary", icon: "slash" });
-    if (Number(tender.requires_review)) {
-        statusBadges.push({ label: "Requires review", variant: "warning text-dark", icon: "eye" });
-    } else if (eligibilityChoice === "eligible") {
-        statusBadges.push({ label: "Eligible", variant: "success", icon: "check" });
-    } else if (eligibilityChoice === "probably_eligible") {
-        statusBadges.push({ label: "Probably eligible", variant: "info text-dark", icon: "check" });
-    } else if (eligibilityChoice === "in_scope") {
-        statusBadges.push({ label: "In scope", variant: "primary", icon: "check" });
-    }
     if (!assigneeUserId) statusBadges.push({ label: "Unassigned", variant: "light text-dark border", icon: "person" });
-    if (tender.in_scope_phrase) {
-        statusBadges.push({ label: "In scope: " + tender.in_scope_phrase, variant: "info text-dark", icon: "check" });
-    }
-    statusBadges.unshift({
-        label: priorityLabels[currentPriority] || currentPriority.toUpperCase(),
-        variant: isP1 ? "danger" : "dark",
-        icon: "flag",
-    });
 
     const mseDisplay = function (value) {
         if (value === true || value === 1 || value === "1") return "Yes";
@@ -297,8 +278,8 @@
                 </div>
                 <% } %>
 
-                <div class="row row-cols-2 row-cols-lg-5 g-2 mb-2 align-items-end">
-                    <div class="col">
+                <div class="row g-2 mb-2 align-items-end gem-tender-field-row">
+                    <div class="col-12 col-sm-6 col-lg">
                         <label for="gem-tender-assignee" class="form-label small mb-1">Assignee</label>
                         <% if (canAssignOthers && !isLocked) { %>
                             <select class="form-select form-select-sm" id="gem-tender-assignee" autocomplete="off">
@@ -328,7 +309,7 @@
                         <% } %>
                     </div>
                     <% if (assigneeUserId && isEligible) { %>
-                        <div class="col">
+                        <div class="col-12 col-sm-6 col-lg">
                             <label for="gem-tender-stage" class="form-label small mb-1">Stage</label>
                             <select
                                 class="form-select form-select-sm"
@@ -348,7 +329,7 @@
                         </div>
                     <% } %>
                     <% if (assigneeUserId) { %>
-                        <div class="col">
+                        <div class="col-6 col-sm-3 col-lg-auto gem-tender-priority-col">
                             <label for="gem-tender-priority" class="form-label small mb-1">Priority</label>
                             <select
                                 class="form-select form-select-sm<%= isP1 ? ' gem-tender-priority-p1' : '' %>"
@@ -363,7 +344,7 @@
                                 <% }) %>
                             </select>
                         </div>
-                        <div class="col">
+                        <div class="col-12 col-sm-6 col-lg">
                             <span class="form-label small d-block mb-1">Category</span>
                             <div
                                 class="dropdown hb-multi-filter"
@@ -411,34 +392,9 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col">
-                            <span class="form-label small d-block mb-1">Type</span>
-                            <div class="d-flex flex-wrap gap-3 pt-1">
-                                <div class="form-check">
-                                    <input
-                                        class="form-check-input"
-                                        type="checkbox"
-                                        id="gem-tender-is-product"
-                                        <%= tenderIsProduct ? "checked" : "" %>
-                                        <%= !canOperateAssigned ? "disabled" : "" %>
-                                    />
-                                    <label class="form-check-label" for="gem-tender-is-product">Product</label>
-                                </div>
-                                <div class="form-check">
-                                    <input
-                                        class="form-check-input"
-                                        type="checkbox"
-                                        id="gem-tender-is-service"
-                                        <%= tenderIsService ? "checked" : "" %>
-                                        <%= !canOperateAssigned ? "disabled" : "" %>
-                                    />
-                                    <label class="form-check-label" for="gem-tender-is-service">Service</label>
-                                </div>
-                            </div>
-                        </div>
                     <% } %>
                     <% if (canManageVendorsFlag && isEligible) { %>
-                        <div class="col" id="gem-tender-vendors-wrap">
+                        <div class="col-12 col-sm-6 col-lg" id="gem-tender-vendors-wrap">
                             <span class="form-label small d-block mb-1">Vendors</span>
                             <div
                                 class="dropdown hb-multi-filter"
@@ -496,10 +452,37 @@
                             </div>
                         </div>
                     <% } else if ((tenderVendors || []).length) { %>
-                        <div class="col">
+                        <div class="col-12 col-sm-6 col-lg">
                             <span class="form-label small d-block mb-1">Vendors</span>
                             <div class="form-control-plaintext form-control-sm py-1">
                                 <%= (tenderVendors || []).map(function (row) { return row.vendor_name; }).join(", ") %>
+                            </div>
+                        </div>
+                    <% } %>
+                    <% if (assigneeUserId) { %>
+                        <div class="col-12 col-sm-6 col-lg-auto">
+                            <span class="form-label small d-block mb-1">Type</span>
+                            <div class="d-flex flex-wrap gap-3 pt-1">
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        id="gem-tender-is-product"
+                                        <%= tenderIsProduct ? "checked" : "" %>
+                                        <%= !canOperateAssigned ? "disabled" : "" %>
+                                    />
+                                    <label class="form-check-label" for="gem-tender-is-product">Product</label>
+                                </div>
+                                <div class="form-check">
+                                    <input
+                                        class="form-check-input"
+                                        type="checkbox"
+                                        id="gem-tender-is-service"
+                                        <%= tenderIsService ? "checked" : "" %>
+                                        <%= !canOperateAssigned ? "disabled" : "" %>
+                                    />
+                                    <label class="form-check-label" for="gem-tender-is-service">Service</label>
+                                </div>
                             </div>
                         </div>
                     <% } %>
@@ -551,7 +534,6 @@
                             data-date-format="DD/MM/YYYY HH:mm:ss"
                         ></span>
                     </div>
-                    <div class="col-md-4 gem-tender-detail-accent"><strong>Matched in scope phrase</strong><br /><%= tender.in_scope_phrase || "-" %></div>
                     <div class="col-md-4 gem-tender-detail-accent"><strong>Location</strong><br /><%= tender.location || "-" %></div>
                     <div class="col-md-4"><strong>Ministry</strong><br /><%= tender.ministry || "-" %></div>
                     <div class="col-md-4"><strong>Department</strong><br /><%= tender.department || "-" %></div>
@@ -568,69 +550,6 @@
                         <%= emdAmount > 0 ? emdAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "NA" %>
                     </div>
                     <div class="col-md-4"><strong>Asked documents</strong><br /><%= tender.asked_documents || "-" %></div>
-                    <div class="col-md-4"><strong>HOD email</strong><br /><%= tender.hod_email || "-" %></div>
-                    <div class="col-md-4"><strong>Buyer email</strong><br /><%= tender.buyer_email || "-" %></div>
-                    <div class="col-md-4">
-                        <label for="gem-tender-buyer-phone" class="form-label fw-semibold mb-1">Buyer phone</label>
-                        <div class="input-group input-group-sm">
-                            <input
-                                type="text"
-                                class="form-control"
-                                id="gem-tender-buyer-phone"
-                                maxlength="64"
-                                value="<%= tender.buyer_phone || '' %>"
-                                placeholder="Phone number"
-                                autocomplete="off"
-                                <%= !canOperateAssigned ? "disabled" : "" %>
-                            />
-                            <button
-                                type="button"
-                                class="btn btn-outline-primary"
-                                id="gem-tender-buyer-phone-save-btn"
-                                <%= !canOperateAssigned ? "disabled" : "" %>
-                            >
-                                Save
-                            </button>
-                        </div>
-                        <% if (typeof buyerPhoneInfo !== "undefined" && buyerPhoneInfo) { %>
-                            <div class="d-flex align-items-center gap-2 mt-1" id="gem-tender-buyer-phone-info">
-                                <span class="fw-semibold"><%= buyerPhoneInfo.display %></span>
-                                <a
-                                    href="<%= buyerPhoneInfo.tel_url %>"
-                                    class="btn btn-sm btn-outline-primary py-0 px-1 lh-1"
-                                    title="Call"
-                                    aria-label="Call <%= buyerPhoneInfo.display %>"
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.885.511a1.745 1.745 0 0 1 2.61.163L6.29 2.98c.329.423.445.974.315 1.494l-.547 2.19a.68.68 0 0 0 .178.643l2.457 2.457a.68.68 0 0 0 .644.178l2.189-.547a1.75 1.75 0 0 1 1.494.315l2.306 1.794c.829.645.905 1.87.163 2.611l-1.034 1.034c-.74.74-1.846 1.065-2.877.702a18.6 18.6 0 0 1-7.01-4.42 18.6 18.6 0 0 1-4.42-7.009c-.362-1.03-.037-2.137.703-2.877z"/></svg>
-                                </a>
-                                <% if (buyerPhoneInfo.whatsapp_url) { %>
-                                    <a
-                                        href="<%= buyerPhoneInfo.whatsapp_url %>"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        class="btn btn-sm btn-outline-success py-0 px-1 lh-1"
-                                        title="Chat on WhatsApp"
-                                        aria-label="Chat on WhatsApp"
-                                    >
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/></svg>
-                                    </a>
-                                <% } %>
-                            </div>
-                        <% } %>
-                    </div>
-                    <div class="col-md-4"><strong>Buyer name</strong><br /><%= tender.buyer_name || "-" %></div>
-                    <div class="col-md-4">
-                        <strong>Bid document</strong><br />
-                        <% if (bidMediaId) { %>
-                            <a href="/api/media/<%= bidMediaId %>" target="_blank" rel="noopener noreferrer">Open bid PDF</a>
-                        <% } else if (tender.document) { %>
-                            <span class="text-secondary">Not cached</span>
-                            ·
-                            <a href="<%= tender.document %>" target="_blank" rel="noopener noreferrer">GeM link</a>
-                        <% } else { %>
-                            -
-                        <% } %>
-                    </div>
                     <div class="col-12">
                         <strong>Specification / Scope of Work</strong><br />
                         <% if (specificationLinks.length) { %>
@@ -660,30 +579,41 @@
                             -
                         <% } %>
                     </div>
-                    <% if (hasOriginalSources) { %>
-                        <div class="col-12 mt-2 pt-2 border-top">
-                            <strong>Original source</strong>
-                            <p class="text-secondary small mb-2">GeM URLs (use if HammerByte cache is missing or you need the live source).</p>
-                            <ul class="mb-0 ps-3">
-                                <% if (tender.document) { %>
-                                    <li>
-                                        Bid document:
-                                        <a href="<%= tender.document %>" target="_blank" rel="noopener noreferrer">
-                                            <%= tender.document %>
-                                        </a>
-                                    </li>
+                    <div class="col-12 mt-2 pt-2 border-top">
+                        <div class="row g-3">
+                            <% if (hasOriginalSources) { %>
+                            <div class="col-12 col-lg gem-tender-source-col">
+                                <strong>Original source</strong>
+                                <ul class="mb-0 ps-3">
+                                    <% if (tender.document) { %>
+                                        <li>
+                                            Bid document:
+                                            <a href="<%= tender.document %>" target="_blank" rel="noopener noreferrer"><%= tender.document %></a>
+                                        </li>
+                                    <% } %>
+                                    <% specificationLinks.forEach(function (link) { %>
+                                        <li>
+                                            <%= link.label || "Specification" %>:
+                                            <a href="<%= link.url %>" target="_blank" rel="noopener noreferrer"><%= link.url %></a>
+                                        </li>
+                                    <% }) %>
+                                </ul>
+                            </div>
+                            <% } %>
+                            <div class="col-12 col-lg-auto gem-tender-bid-document">
+                                <strong>Bid document</strong><br />
+                                <% if (bidMediaId) { %>
+                                    <a href="/api/media/<%= bidMediaId %>" target="_blank" rel="noopener noreferrer">Open bid PDF</a>
+                                <% } else if (tender.document) { %>
+                                    <span class="text-secondary">Not cached</span>
+                                    ·
+                                    <a href="<%= tender.document %>" target="_blank" rel="noopener noreferrer">GeM link</a>
+                                <% } else { %>
+                                    -
                                 <% } %>
-                                <% specificationLinks.forEach(function (link) { %>
-                                    <li>
-                                        <%= link.label || "Specification" %>:
-                                        <a href="<%= link.url %>" target="_blank" rel="noopener noreferrer">
-                                            <%= link.url %>
-                                        </a>
-                                    </li>
-                                <% }) %>
-                            </ul>
+                            </div>
                         </div>
-                    <% } %>
+                    </div>
                 </div>
             </div>
         </div>
@@ -692,31 +622,16 @@
             <li class="nav-item" role="presentation">
                 <button
                     class="nav-link active"
-                    id="gem-tender-scanning-tab"
+                    id="gem-tender-automation-tab"
                     data-bs-toggle="tab"
-                    data-bs-target="#gem-tender-scanning-pane"
+                    data-bs-target="#gem-tender-automation-pane"
                     type="button"
                     role="tab"
-                    aria-controls="gem-tender-scanning-pane"
+                    aria-controls="gem-tender-automation-pane"
                     aria-selected="true"
                 >
-                    <span class="gem-tender-inline-icon" data-icon="file" aria-hidden="true"></span>
-                    Scanning
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="nav-link"
-                    id="gem-tender-ai-analysis-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#gem-tender-ai-analysis-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="gem-tender-ai-analysis-pane"
-                    aria-selected="false"
-                >
                     <span class="gem-tender-inline-icon" data-icon="stars" aria-hidden="true"></span>
-                    AI Analysis
+                    Automation
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -747,6 +662,21 @@
                 >
                     <span class="gem-tender-inline-icon" data-icon="file" aria-hidden="true"></span>
                     Documents
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button
+                    class="nav-link"
+                    id="gem-tender-contacts-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#gem-tender-contacts-pane"
+                    type="button"
+                    role="tab"
+                    aria-controls="gem-tender-contacts-pane"
+                    aria-selected="false"
+                >
+                    <span class="gem-tender-inline-icon" data-icon="person" aria-hidden="true"></span>
+                    Contacts
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -794,9 +724,227 @@
                     Activities
                 </button>
             </li>
-</ul>
+        </ul>
 
         <div class="tab-content border border-top-0 bg-white shadow-sm rounded-bottom p-4 mb-4">
+            <%
+                let matchedScopePhrases = [];
+                let phrasesChecked = false;
+                try {
+                    if (tender.in_scope_phrases_json != null && String(tender.in_scope_phrases_json).trim() !== "") {
+                        const parsedPhrases = JSON.parse(tender.in_scope_phrases_json);
+                        if (Array.isArray(parsedPhrases)) {
+                            matchedScopePhrases = parsedPhrases.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
+                            phrasesChecked = true;
+                        }
+                    }
+                } catch (e) {
+                    matchedScopePhrases = [];
+                }
+                if (!phrasesChecked && tender.in_scope_phrase) {
+                    matchedScopePhrases = [String(tender.in_scope_phrase)];
+                    phrasesChecked = true;
+                }
+                let matchedVendorPhrases = [];
+                let vendorPhrasesChecked = false;
+                try {
+                    if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
+                        const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
+                        if (Array.isArray(parsedVendor)) {
+                            matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
+                            vendorPhrasesChecked = true;
+                        }
+                    }
+                } catch (e) {
+                    matchedVendorPhrases = [];
+                }
+                const extractedText = String(tender.extracted_text || "").trim();
+                const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
+                const analysisTenderType = tenderTypeLabel || null;
+                const analysisVendorNames = (tenderVendors || [])
+                    .map(function (row) { return row.vendor_name || ""; })
+                    .filter(Boolean);
+            %>
+
+            <div
+                class="tab-pane fade show active"
+                id="gem-tender-automation-pane"
+                role="tabpanel"
+                aria-labelledby="gem-tender-automation-tab"
+            >
+                <%
+                    const showAiPanel = (aiAnalysisRuns || []).length > 0 || !!(aiCriteria && aiCriteria.matches);
+                %>
+                <div class="accordion" id="gem-tender-automation-accordion">
+                    <% if (showAiPanel) { %>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button
+                                class="accordion-button"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#gem-tender-automation-ai"
+                                aria-expanded="true"
+                                aria-controls="gem-tender-automation-ai"
+                            >
+                                AI Scanner
+                            </button>
+                        </h2>
+                        <div id="gem-tender-automation-ai" class="accordion-collapse collapse show">
+                            <div class="accordion-body">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <% if (aiCriteria && !aiCriteria.matches) { %>
+                                    <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %>. It must be assigned and not locked.</p>
+                                <% } %>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary btn-sm flex-shrink-0"
+                                id="gem-tender-ai-open-preview-btn"
+                                data-tender-id="<%= Number(tender.id) %>"
+                                <% if (aiCriteria && !aiCriteria.matches) { %>
+                                    disabled title="AI analysis can't be run: <%= aiCriteria.reason %>"
+                                <% } %>
+                            >
+                                <%= (aiAnalysisRuns || []).length ? 'Re-run AI analysis' : 'Run AI analysis' %>
+                            </button>
+                        </div>
+                        <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
+                        <% if (!(aiAnalysisRuns || []).length) { %>
+                            <div class="hb-empty">No AI analysis has been run yet.</div>
+                        <% } else { %>
+                            <% (aiAnalysisRuns || []).forEach(function (run) { %>
+                                <%
+                                    const runStatusVariant =
+                                        run.status === 'eligible' || run.status === 'probably_eligible' || run.status === 'in_scope'
+                                            ? 'success'
+                                            : run.status === 'ineligible' || run.status === 'out_of_scope'
+                                              ? 'danger'
+                                              : run.status === 'requires_review'
+                                                ? 'warning'
+                                                : 'secondary';
+                                %>
+                                <div class="card border-0 shadow-sm mb-3">
+                                    <div class="card-body">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                            <div>
+                                                <% if (run.status) { %>
+                                                    <span class="badge text-bg-<%= runStatusVariant %> text-capitalize me-1"><%= String(run.status).replace(/_/g, ' ') %></span>
+                                                <% } %>
+                                                <% if (run.action) { %>
+                                                    <span class="badge text-bg-primary text-capitalize">Action: <%= String(run.action).replace(/_/g, ' ') %></span>
+                                                <% } %>
+                                            </div>
+                                            <span
+                                                class="form-text text-nowrap"
+                                                data-readable-date="<%= run.analyzed_on %>"
+                                                data-date-format="DD/MM/YYYY HH:mm"
+                                            ><%= run.analyzed_on %></span>
+                                        </div>
+                                        <% if (run.description) { %>
+                                            <p class="mb-2"><%= run.description %></p>
+                                        <% } %>
+                                        <div class="form-text mb-2">
+                                            <% if (run.platform) { %>Platform: <strong><%= run.platform %></strong> &middot; <% } %>
+                                            Model: <strong><%= run.model || '-' %></strong>
+                                            <% if (run.input_tokens != null || run.output_tokens != null) { %>
+                                                &middot; Tokens: <strong><%= run.input_tokens != null ? run.input_tokens.toLocaleString() : '?' %></strong> in
+                                                / <strong><%= run.output_tokens != null ? run.output_tokens.toLocaleString() : '?' %></strong> out
+                                            <% } %>
+                                        </div>
+                                        <% if (run.system_prompt) { %>
+                                            <details class="mb-1">
+                                                <summary class="form-text" style="cursor:pointer;user-select:none;">System prompt sent to AI</summary>
+                                                <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.system_prompt %></pre>
+                                            </details>
+                                        <% } %>
+                                        <% if (run.user_prompt) { %>
+                                            <details class="mb-1">
+                                                <summary class="form-text" style="cursor:pointer;user-select:none;"><%= run.system_prompt ? 'Tender text sent to AI' : 'Prompt sent to AI' %></summary>
+                                                <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.user_prompt %></pre>
+                                            </details>
+                                        <% } %>
+                                        <% if (run.raw_response) { %>
+                                            <details>
+                                                <summary class="form-text" style="cursor:pointer;user-select:none;">Raw AI response</summary>
+                                                <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;"><%= run.raw_response %></pre>
+                                            </details>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            <% }) %>
+                        <% } %>
+                            </div>
+                        </div>
+                    </div>
+                    <% } %>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button
+                                class="accordion-button<%= showAiPanel ? ' collapsed' : '' %>"
+                                type="button"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#gem-tender-automation-gem"
+                                aria-expanded="<%= showAiPanel ? 'false' : 'true' %>"
+                                aria-controls="gem-tender-automation-gem"
+                            >
+                                GEM Scrapper
+                            </button>
+                        </h2>
+                        <div id="gem-tender-automation-gem" class="accordion-collapse collapse<%= showAiPanel ? '' : ' show' %>">
+                            <div class="accordion-body">
+                        <div class="mb-4">
+                            <h2 class="h6 mb-2">Matched category phrases</h2>
+                            <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
+                                <p class="text-secondary mb-0">Phrase check was not run for this tender (or no result was stored).</p>
+                            <% } else if (!matchedScopePhrases.length) { %>
+                                <p class="text-secondary mb-0">None matched.</p>
+                            <% } else { %>
+                                <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
+                                    <% matchedScopePhrases.forEach(function (phrase) { %>
+                                        <li><span class="badge text-bg-info text-dark"><%= phrase %></span></li>
+                                    <% }) %>
+                                </ul>
+                            <% } %>
+                        </div>
+                        <div class="mb-4">
+                            <h2 class="h6 mb-2">Matched vendor product phrases</h2>
+                            <% if (!vendorPhrasesChecked && !analysisVendorNames.length) { %>
+                                <p class="text-secondary mb-0">No vendor product-phrase match was stored.</p>
+                            <% } else if (!matchedVendorPhrases.length) { %>
+                                <p class="text-secondary mb-0">
+                                    <%= analysisVendorNames.length
+                                        ? "Assigned without product-phrase hits (single mapped vendor, or no phrases stored)."
+                                        : "None matched." %>
+                                </p>
+                            <% } else { %>
+                                <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
+                                    <% matchedVendorPhrases.forEach(function (phrase) { %>
+                                        <li><span class="badge text-bg-secondary"><%= phrase %></span></li>
+                                    <% }) %>
+                                </ul>
+                            <% } %>
+                        </div>
+                        <div>
+                            <h2 class="h6 mb-2">Extracted PDF text</h2>
+                            <% if (!extractedText) { %>
+                                <p class="text-secondary mb-0">
+                                    No extracted text stored (scanned before this feature, or extraction failed).
+                                </p>
+                            <% } else { %>
+                                <pre
+                                    class="bg-light border rounded p-3 mb-0 small"
+                                    style="max-height: 32rem; overflow: auto; white-space: pre-wrap; word-break: break-word;"
+                                ><%= extractedText %></pre>
+                            <% } %>
+                        </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div
                 class="tab-pane fade"
                 id="gem-tender-comments-pane"
@@ -983,10 +1131,112 @@
 
             <div
                 class="tab-pane fade"
+                id="gem-tender-contacts-pane"
+                role="tabpanel"
+                aria-labelledby="gem-tender-contacts-tab"
+            >
+                <div class="row g-3 small mb-4">
+                    <div class="col-md-4"><strong>Buyer name</strong><br /><%= tender.buyer_name || "-" %></div>
+                    <div class="col-md-4">
+                        <label for="gem-tender-buyer-phone" class="form-label fw-semibold mb-1">Buyer phone</label>
+                        <div class="input-group input-group-sm">
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="gem-tender-buyer-phone"
+                                maxlength="64"
+                                value="<%= tender.buyer_phone || '' %>"
+                                placeholder="Phone number"
+                                autocomplete="off"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            />
+                            <button
+                                type="button"
+                                class="btn btn-outline-primary"
+                                id="gem-tender-buyer-phone-save-btn"
+                                <%= !canOperateAssigned ? "disabled" : "" %>
+                            >
+                                Save
+                            </button>
+                        </div>
+                        <% if (typeof buyerPhoneInfo !== "undefined" && buyerPhoneInfo) { %>
+                            <div class="d-flex align-items-center gap-2 mt-1" id="gem-tender-buyer-phone-info">
+                                <span class="fw-semibold"><%= buyerPhoneInfo.display %></span>
+                                <a
+                                    href="<%= buyerPhoneInfo.tel_url %>"
+                                    class="btn btn-sm btn-outline-primary py-0 px-1 lh-1"
+                                    title="Call"
+                                    aria-label="Call <%= buyerPhoneInfo.display %>"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M1.885.511a1.745 1.745 0 0 1 2.61.163L6.29 2.98c.329.423.445.974.315 1.494l-.547 2.19a.68.68 0 0 0 .178.643l2.457 2.457a.68.68 0 0 0 .644.178l2.189-.547a1.75 1.75 0 0 1 1.494.315l2.306 1.794c.829.645.905 1.87.163 2.611l-1.034 1.034c-.74.74-1.846 1.065-2.877.702a18.6 18.6 0 0 1-7.01-4.42 18.6 18.6 0 0 1-4.42-7.009c-.362-1.03-.037-2.137.703-2.877z"/></svg>
+                                </a>
+                                <% if (buyerPhoneInfo.whatsapp_url) { %>
+                                    <a
+                                        href="<%= buyerPhoneInfo.whatsapp_url %>"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="btn btn-sm btn-outline-success py-0 px-1 lh-1"
+                                        title="Chat on WhatsApp"
+                                        aria-label="Chat on WhatsApp"
+                                    >
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/></svg>
+                                    </a>
+                                <% } %>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <p class="text-secondary small mb-0">
+                        Other contacts for this tender: found by the AI analysis (when its reply includes contacts) or added by hand.
+                    </p>
+                    <% if (canOperateAssigned) { %>
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            id="gem-tender-contacts-add-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#gem-tender-contact-modal"
+                        >
+                            Add
+                        </button>
+                    <% } %>
+                </div>
+                <div id="gem-tender-contacts-alert" class="alert d-none" role="alert"></div>
+                <div id="gem-tender-contacts-empty" class="text-secondary d-none">No contacts added yet.</div>
+                <div class="table-responsive d-none" id="gem-tender-contacts-table-wrap">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">Designation</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Phone</th>
+                                <th scope="col">Source</th>
+                                <th scope="col" class="text-end"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="gem-tender-contacts-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div
+                class="tab-pane fade"
                 id="gem-tender-emails-pane"
                 role="tabpanel"
                 aria-labelledby="gem-tender-emails-tab"
             >
+                <div class="d-flex flex-wrap gap-4 small mb-3" id="gem-tender-email-addresses">
+                    <div>
+                        <strong>Buyer email</strong><br />
+                        <% if (tender.buyer_email) { %><a href="mailto:<%= tender.buyer_email %>"><%= tender.buyer_email %></a><% } else { %>-<% } %>
+                    </div>
+                    <div>
+                        <strong>HOD email</strong><br />
+                        <% if (tender.hod_email) { %><a href="mailto:<%= tender.hod_email %>"><%= tender.hod_email %></a><% } else { %>-<% } %>
+                    </div>
+                </div>
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <p class="text-secondary small mb-0">Emails sent from this tender through your own SMTP account.</p>
                     <button
@@ -1081,216 +1331,7 @@
                 </ul>
             </div>
 
-            <%
-                let matchedScopePhrases = [];
-                let phrasesChecked = false;
-                try {
-                    if (tender.in_scope_phrases_json != null && String(tender.in_scope_phrases_json).trim() !== "") {
-                        const parsedPhrases = JSON.parse(tender.in_scope_phrases_json);
-                        if (Array.isArray(parsedPhrases)) {
-                            matchedScopePhrases = parsedPhrases.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                            phrasesChecked = true;
-                        }
-                    }
-                } catch (e) {
-                    matchedScopePhrases = [];
-                }
-                if (!phrasesChecked && tender.in_scope_phrase) {
-                    matchedScopePhrases = [String(tender.in_scope_phrase)];
-                    phrasesChecked = true;
-                }
-                let matchedVendorPhrases = [];
-                let vendorPhrasesChecked = false;
-                try {
-                    if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
-                        const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
-                        if (Array.isArray(parsedVendor)) {
-                            matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                            vendorPhrasesChecked = true;
-                        }
-                    }
-                } catch (e) {
-                    matchedVendorPhrases = [];
-                }
-                const extractedText = String(tender.extracted_text || "").trim();
-                const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
-                const analysisTenderType = tenderTypeLabel || null;
-                const analysisVendorNames = (tenderVendors || [])
-                    .map(function (row) { return row.vendor_name || ""; })
-                    .filter(Boolean);
-            %>
 
-            <div
-                class="tab-pane fade show active"
-                id="gem-tender-scanning-pane"
-                role="tabpanel"
-                aria-labelledby="gem-tender-scanning-tab"
-            >
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <h2 class="h6 mb-2">Assigned categories</h2>
-                        <% if (!analysisCategoryName) { %>
-                            <p class="text-secondary mb-0">None (uncategorized).</p>
-                        <% } else { %>
-                            <p class="mb-0">
-                                <strong><%= analysisCategoryName %></strong>
-                            </p>
-                        <% } %>
-                    </div>
-                    <div class="col-md-6">
-                        <h2 class="h6 mb-2">Tender type</h2>
-                        <% if (!analysisTenderType) { %>
-                            <p class="text-secondary mb-0">None.</p>
-                        <% } else { %>
-                            <p class="mb-0"><strong><%= analysisTenderType %></strong></p>
-                        <% } %>
-                    </div>
-                    <div class="col-md-6">
-                        <h2 class="h6 mb-2">Assigned vendor</h2>
-                        <% if (!analysisVendorNames.length) { %>
-                            <p class="text-secondary mb-0">None.</p>
-                        <% } else { %>
-                            <p class="mb-0"><strong><%= analysisVendorNames.join(", ") %></strong></p>
-                        <% } %>
-                    </div>
-                </div>
-                <div class="mb-4">
-                    <h2 class="h6 mb-2">Matched category phrases</h2>
-                    <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
-                        <p class="text-secondary mb-0">Phrase check was not run for this tender (or no result was stored).</p>
-                    <% } else if (!matchedScopePhrases.length) { %>
-                        <p class="text-secondary mb-0">None matched.</p>
-                    <% } else { %>
-                        <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
-                            <% matchedScopePhrases.forEach(function (phrase) { %>
-                                <li><span class="badge text-bg-info text-dark"><%= phrase %></span></li>
-                            <% }) %>
-                        </ul>
-                    <% } %>
-                </div>
-                <div class="mb-4">
-                    <h2 class="h6 mb-2">Matched vendor product phrases</h2>
-                    <% if (!vendorPhrasesChecked && !analysisVendorNames.length) { %>
-                        <p class="text-secondary mb-0">No vendor product-phrase match was stored.</p>
-                    <% } else if (!matchedVendorPhrases.length) { %>
-                        <p class="text-secondary mb-0">
-                            <%= analysisVendorNames.length
-                                ? "Assigned without product-phrase hits (single mapped vendor, or no phrases stored)."
-                                : "None matched." %>
-                        </p>
-                    <% } else { %>
-                        <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
-                            <% matchedVendorPhrases.forEach(function (phrase) { %>
-                                <li><span class="badge text-bg-secondary"><%= phrase %></span></li>
-                            <% }) %>
-                        </ul>
-                    <% } %>
-                </div>
-                <div>
-                    <h2 class="h6 mb-2">Extracted PDF text</h2>
-                    <% if (!extractedText) { %>
-                        <p class="text-secondary mb-0">
-                            No extracted text stored (scanned before this feature, or extraction failed).
-                        </p>
-                    <% } else { %>
-                        <pre
-                            class="bg-light border rounded p-3 mb-0 small"
-                            style="max-height: 32rem; overflow: auto; white-space: pre-wrap; word-break: break-word;"
-                        ><%= extractedText %></pre>
-                    <% } %>
-                </div>
-            </div>
-
-            <div
-                class="tab-pane fade"
-                id="gem-tender-ai-analysis-pane"
-                role="tabpanel"
-                aria-labelledby="gem-tender-ai-analysis-tab"
-            >
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                    <div>
-                        <% if (aiCriteria && !aiCriteria.matches) { %>
-                            <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %>. It must be assigned and not locked.</p>
-                        <% } %>
-                    </div>
-                    <button
-                        type="button"
-                        class="btn btn-outline-secondary btn-sm flex-shrink-0"
-                        id="gem-tender-ai-open-preview-btn"
-                        data-tender-id="<%= Number(tender.id) %>"
-                        <% if (aiCriteria && !aiCriteria.matches) { %>
-                            disabled title="AI analysis can't be run: <%= aiCriteria.reason %>"
-                        <% } %>
-                    >
-                        <%= (aiAnalysisRuns || []).length ? 'Re-run AI analysis' : 'Run AI analysis' %>
-                    </button>
-                </div>
-                <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
-                <% if (!(aiAnalysisRuns || []).length) { %>
-                    <div class="hb-empty">No AI analysis has been run yet.</div>
-                <% } else { %>
-                    <% (aiAnalysisRuns || []).forEach(function (run) { %>
-                        <%
-                            const runStatusVariant =
-                                run.status === 'eligible' || run.status === 'probably_eligible' || run.status === 'in_scope'
-                                    ? 'success'
-                                    : run.status === 'ineligible' || run.status === 'out_of_scope'
-                                      ? 'danger'
-                                      : run.status === 'requires_review'
-                                        ? 'warning'
-                                        : 'secondary';
-                        %>
-                        <div class="card border-0 shadow-sm mb-3">
-                            <div class="card-body">
-                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                                    <div>
-                                        <% if (run.status) { %>
-                                            <span class="badge text-bg-<%= runStatusVariant %> text-capitalize me-1"><%= String(run.status).replace(/_/g, ' ') %></span>
-                                        <% } %>
-                                        <% if (run.action) { %>
-                                            <span class="badge text-bg-primary text-capitalize">Action: <%= String(run.action).replace(/_/g, ' ') %></span>
-                                        <% } %>
-                                    </div>
-                                    <span
-                                        class="form-text text-nowrap"
-                                        data-readable-date="<%= run.analyzed_on %>"
-                                        data-date-format="DD/MM/YYYY HH:mm"
-                                    ><%= run.analyzed_on %></span>
-                                </div>
-                                <% if (run.description) { %>
-                                    <p class="mb-2"><%= run.description %></p>
-                                <% } %>
-                                <div class="form-text mb-2">
-                                    <% if (run.platform) { %>Platform: <strong><%= run.platform %></strong> &middot; <% } %>
-                                    Model: <strong><%= run.model || '-' %></strong>
-                                    <% if (run.input_tokens != null || run.output_tokens != null) { %>
-                                        &middot; Tokens: <strong><%= run.input_tokens != null ? run.input_tokens.toLocaleString() : '?' %></strong> in
-                                        / <strong><%= run.output_tokens != null ? run.output_tokens.toLocaleString() : '?' %></strong> out
-                                    <% } %>
-                                </div>
-                                <% if (run.system_prompt) { %>
-                                    <details class="mb-1">
-                                        <summary class="form-text" style="cursor:pointer;user-select:none;">System prompt sent to AI</summary>
-                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.system_prompt %></pre>
-                                    </details>
-                                <% } %>
-                                <% if (run.user_prompt) { %>
-                                    <details class="mb-1">
-                                        <summary class="form-text" style="cursor:pointer;user-select:none;"><%= run.system_prompt ? 'Tender text sent to AI' : 'Prompt sent to AI' %></summary>
-                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;"><%= run.user_prompt %></pre>
-                                    </details>
-                                <% } %>
-                                <% if (run.raw_response) { %>
-                                    <details>
-                                        <summary class="form-text" style="cursor:pointer;user-select:none;">Raw AI response</summary>
-                                        <pre class="mt-2 p-2 rounded border bg-light small" style="white-space:pre-wrap;word-break:break-word;max-height:200px;overflow-y:auto;"><%= run.raw_response %></pre>
-                                    </details>
-                                <% } %>
-                            </div>
-                        </div>
-                    <% }) %>
-                <% } %>
-            </div>
         </div>
     </div>
 </main>
@@ -1353,6 +1394,41 @@
                 </div>
             </form>
         </div>
+    </div>
+</div>
+
+<div class="modal fade" id="gem-tender-contact-modal" tabindex="-1" aria-labelledby="gem-tender-contact-modal-label" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content hb-modal-scrollable-form" id="gem-tender-contact-form" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="gem-tender-contact-modal-label">Add contact</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="gem-tender-contact-alert" class="alert d-none" role="alert"></div>
+                <div class="mb-3">
+                    <label class="form-label" for="gem-tender-contact-name">Name</label>
+                    <input type="text" class="form-control" id="gem-tender-contact-name" name="name" maxlength="160" autocomplete="off">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="gem-tender-contact-designation">Designation</label>
+                    <input type="text" class="form-control" id="gem-tender-contact-designation" name="designation" maxlength="160" autocomplete="off">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="gem-tender-contact-email">Email</label>
+                    <input type="email" class="form-control" id="gem-tender-contact-email" name="email" maxlength="255" autocomplete="off">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label" for="gem-tender-contact-phone">Phone</label>
+                    <input type="text" class="form-control" id="gem-tender-contact-phone" name="phone" maxlength="64" autocomplete="off">
+                    <div class="form-text">Enter an email, a phone number, or both.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="gem-tender-contact-save-btn">Save</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -1624,9 +1700,18 @@
         defaultCc: GEM_TENDER_EMAIL_DEFAULT_CC || "",
         buyerEmail: tender.buyer_email || "",
         hodEmail: tender.hod_email || "",
+        contactEmails: (tenderContacts || []).map(function (contact) { return contact.email; }).filter(Boolean),
+    }).replace(/</g, "\\u003c") %>;
+</script>
+<script>
+    window.__GEM_TENDER_CONTACTS__ = <%- JSON.stringify({
+        tenderId: Number(tender.id),
+        canEdit: !!canOperateAssigned,
+        contacts: tenderContacts || [],
     }).replace(/</g, "\\u003c") %>;
 </script>
 <script src="/public/gem-tender.js" defer></script>
+<script src="/public/gem-tender-contacts.js" defer></script>
 <script src="/public/gem-tender-emails.js" defer></script>
 <script src="/public/gem-tender-ai-run.js" defer></script>
 <%- include('common/footer') %>

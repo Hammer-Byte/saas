@@ -93,6 +93,7 @@
     const actionTypes = data.actionTypes || [];
     const people = data.people || [];
     const log = data.log || [];
+    const employeeStats = data.employeeStats || [];
     const hasChart = typeof window.Chart === "function";
 
     let personChart = null;
@@ -227,7 +228,40 @@
             .join("");
     }
 
+    function renderPersonKpis(userId) {
+        const box = document.getElementById("gem-report-person-kpis");
+        if (!box) return;
+        const stats = employeeStats.find((row) => String(row.user_id) === String(userId));
+        if (!stats) {
+            box.innerHTML = "";
+            return;
+        }
+        const cards = [
+            { label: "Total actions", value: stats.total },
+            { label: "Tenders worked on", value: stats.tenders_touched },
+            ...actionTypes.map((type) => ({ label: type.label, value: stats.counts?.[type.key] || 0 })),
+            { label: "Open: undecided", value: stats.open_undecided },
+            { label: "Open: in progress", value: stats.open_in_progress },
+            { label: "Missed", value: stats.missed, danger: true },
+            { label: "Last active", value: stats.last_active || "-", text: true },
+        ];
+        box.innerHTML = cards
+            .map(
+                (card) => `
+                <div class="col-6 col-md-4 col-xl-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body py-2">
+                            <p class="text-secondary small mb-1">${escapeHtml(card.label)}</p>
+                            <p class="${card.text ? "small fw-semibold" : "h5"} mb-0${card.danger && Number(card.value) ? " text-danger" : ""}">${escapeHtml(String(card.value))}</p>
+                        </div>
+                    </div>
+                </div>`,
+            )
+            .join("");
+    }
+
     function selectPerson(userId) {
+        renderPersonKpis(userId);
         for (const row of employeeRows) {
             row.classList.toggle("table-active", row.dataset.userId === String(userId));
         }
@@ -235,18 +269,47 @@
         renderLog(userId);
     }
 
+    const employeeTabButton = document.getElementById("gem-report-employee-tab");
+
+    function showEmployeeTab() {
+        if (employeeTabButton && window.bootstrap?.Tab) {
+            window.bootstrap.Tab.getOrCreateInstance(employeeTabButton).show();
+        }
+    }
+
+    // Charts need a visible box to size themselves, so the person chart is drawn when its tab opens.
+    employeeTabButton?.addEventListener("shown.bs.tab", () => {
+        if (personSelect?.value) renderPersonChart(personSelect.value);
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", "employee");
+        if (personSelect?.value) url.searchParams.set("user", personSelect.value);
+        window.history.replaceState(null, "", url);
+    });
+    document.getElementById("gem-report-overall-tab")?.addEventListener("shown.bs.tab", () => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("tab");
+        url.searchParams.delete("user");
+        window.history.replaceState(null, "", url);
+    });
+
     personSelect?.addEventListener("change", () => selectPerson(personSelect.value));
 
     for (const row of employeeRows) {
         row.addEventListener("click", () => {
             if (personSelect) personSelect.value = row.dataset.userId;
             selectPerson(row.dataset.userId);
-            document.getElementById("gem-report-person")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            showEmployeeTab();
         });
     }
 
     renderDailyByEmployee();
+    const params = new URLSearchParams(window.location.search);
+    const wantedUser = params.get("user");
+    if (wantedUser && personSelect && Array.from(personSelect.options).some((option) => option.value === wantedUser)) {
+        personSelect.value = wantedUser;
+    }
     if (personSelect?.value) {
         selectPerson(personSelect.value);
     }
+    if (params.get("tab") === "employee") showEmployeeTab();
 })();

@@ -36,6 +36,7 @@ export default function (app) {
                 date_from: t.String({ minLength: 10, maxLength: 10 }),
                 date_to: t.String({ minLength: 10, maxLength: 10 }),
                 count: t.Integer({ minimum: 1, maximum: 2000 }),
+                run_as_user_id: t.Optional(t.Integer({ minimum: 1 })),
                 tender_category_ids: t.Optional(t.Array(t.Integer({ minimum: 1 }), { maxItems: 500 })),
             }),
             detail: { tags: TAGS, summary: "Start an AI analysis scan for tenders ending in a date range" },

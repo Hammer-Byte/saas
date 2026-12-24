@@ -12,6 +12,7 @@
     const dateToInput = document.getElementById("gem-ai-date-to");
     const categoriesSelect = document.getElementById("gem-ai-categories");
     const scanButton = document.getElementById("gem-ai-scan-btn");
+    const runAsSelect = document.getElementById("gem-ai-run-as");
     const categoriesClearButton = document.getElementById("gem-ai-categories-clear-btn");
     const categoriesHint = document.getElementById("gem-ai-categories-hint");
     const scanPage = window.__GEM_AI_SCAN__ || {};
@@ -52,6 +53,11 @@
         showCategoryChoice();
     });
     showCategoryChoice();
+    runAsSelect.replaceChildren(
+        ...(scanPage.runAsUsers || []).map(
+            (user) => new Option(user.name, user.id, false, Number(user.id) === Number(scanPage.currentUserId)),
+        ),
+    );
     promptInput.value = settings.prompt_template;
     promptResetButton.addEventListener("click", () => {
         promptInput.value = settings.default_prompt_template;
@@ -148,6 +154,7 @@
                     date_from: dateFrom,
                     date_to: dateTo,
                     count: Number(batchSizeInput.value),
+                    run_as_user_id: Number(runAsSelect.value) || undefined,
                     tender_category_ids: Array.from(categoriesSelect.selectedOptions).map((option) =>
                         Number(option.value),
                     ),

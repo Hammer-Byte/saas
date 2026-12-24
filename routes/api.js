@@ -50,6 +50,7 @@ import gemScanner from "./apps/gem_scanner.js";
 import gemTenderScanRuns from "./apps/gem_tender_scan_runs.js";
 import gemTenders from "./apps/gem_tenders.js";
 import gemTenderComments from "./apps/gem_tender_comments.js";
+import gemTenderContacts from "./apps/gem_tender_contacts.js";
 import gemTenderDocuments from "./apps/gem_tender_documents.js";
 import gemDocuments from "./apps/gem_documents.js";
 import gemVendors from "./apps/gem_vendors.js";
@@ -145,6 +146,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/gem-tender-scan-runs", gemTenderScanRuns)
             .group("/gem-tenders", gemTenders)
             .group("/gem-tender-comments", gemTenderComments)
+            .group("/gem-tender-contacts", gemTenderContacts)
             .group("/gem-tender-emails", gemTenderEmails)
             .group("/gem-tender-documents", gemTenderDocuments)
             .group("/gem-documents", gemDocuments)

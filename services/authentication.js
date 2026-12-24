@@ -1,5 +1,5 @@
 import { ERRORS, USER_LOGIN_METHODS } from "../constants.js";
-import { getUserForLogin, updateUserLastLoginById } from "../db/users.js";
+import { getUserById, getUserForLogin, updateUserLastLoginById } from "../db/users.js";
 import {
     createUserAuthenticationToken,
     getActiveUserAuthenticationTokenByToken,
@@ -41,6 +41,26 @@ export async function getCurrentUser({ cookie }) {
         super_admin: !!authenticationToken.super_admin,
         authentication_token: authenticationToken.token,
         roles,
+        authorities,
+    };
+}
+
+/** The same user shape getCurrentUser returns, built for any active user by id (used to run work as that user). */
+export async function getUserContextById({ id }) {
+    const user = await getUserById({ id });
+    if (!user || !user.login_active) return null;
+    const userRoles = await getUserRolesByUserId({ user_id: user.id });
+    const activeRoles = userRoles.filter((role) => !!role.active);
+    const authorities = await getAuthorityTitlesByRoleIds({
+        roleIds: activeRoles.map((role) => role.role_id),
+    });
+    return {
+        id: user.id,
+        email: user.email,
+        full_name: user.full_name,
+        username: user.full_name || user.email,
+        super_admin: !!user.super_admin,
+        roles: activeRoles.map((role) => role.title),
         authorities,
     };
 }

@@ -274,6 +274,7 @@
         const chips = [
             `Tenders to scan ${num(settings.count ?? settings.batch_size)}${settings.matching != null ? ` (${num(settings.matching)} matched)` : ""}`,
             settings.parallel_count ? `${num(settings.parallel_count)} at once` : "",
+            settings.triggered_by ? `Triggered by ${settings.triggered_by}` : "",
             settings.date_from
                 ? `Bid ends ${settings.date_from} → ${settings.date_to}`
                 : `Bid ends in ${num(settings.ends_from_days)}–${num(settings.ends_within_days)} days`,
@@ -291,6 +292,8 @@
             <div>${chips}</div>
         </div>`;
     }
+
+    const tokenCount = (value) => (value == null ? "?" : Number(value).toLocaleString());
 
     function aiDetailsHtml(payload) {
         const ai = payload.ai || { items: [] };
@@ -377,7 +380,12 @@
                     explanation = `
                         <div class="fw-semibold text-capitalize">${escapeHtml(String(item.status || "—").replace(/_/g, " "))}</div>
                         <div>${escapeHtml(lines.join("\n") || "—")}</div>
-                        ${note ? `<div class="text-secondary mt-1">${escapeHtml(note)}</div>` : ""}`;
+                        ${note ? `<div class="text-secondary mt-1">${escapeHtml(note)}</div>` : ""}
+                        ${
+                            item.input_tokens != null || item.output_tokens != null
+                                ? `<div class="text-secondary">Tokens: ${tokenCount(item.input_tokens)} in / ${tokenCount(item.output_tokens)} out</div>`
+                                : ""
+                        }`;
                 } else {
                     explanation = `<span class="${item.outcome === "failed" ? "text-danger" : "text-secondary"}">${escapeHtml(
                         item.error_message || (item.outcome === "failed" ? "Unknown error" : "Skipped"),

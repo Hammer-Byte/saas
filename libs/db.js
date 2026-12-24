@@ -1248,6 +1248,33 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_AI_BATCH_ITEM_USAGE (
+            item_id INT PRIMARY KEY,
+            input_tokens INT NULL,
+            output_tokens INT NULL,
+            CONSTRAINT fk_gem_tender_ai_batch_item_usage_item
+                FOREIGN KEY (item_id)
+                REFERENCES GEM_TENDER_AI_BATCH_ITEMS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_CONTACTS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            gem_tender_id INT NOT NULL,
+            name VARCHAR(160) NULL,
+            designation VARCHAR(160) NULL,
+            email VARCHAR(255) NULL,
+            phone VARCHAR(64) NULL,
+            source VARCHAR(16) NOT NULL DEFAULT 'manual',
+            created_by INT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_gem_tender_contacts_tender (gem_tender_id),
+            CONSTRAINT fk_gem_tender_contacts_tender
+                FOREIGN KEY (gem_tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_EMAILS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             gem_tender_id INT NOT NULL,

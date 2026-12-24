@@ -806,3 +806,32 @@ th.gem-tenders-sortable[aria-sort="descending"] .gem-tenders-sort-indicator::bef
     0%, 100% { background-color: #ffe5e5; }
     50%       { background-color: #ffc9c9; }
 }
+
+/* Tender page: assignee/stage/priority/category/vendors/type share one row without stretching. */
+.gem-tender-field-row > * {
+    min-width: 0;
+}
+.gem-tender-field-row .hb-multi-filter {
+    max-width: 100%;
+}
+.gem-tender-field-row .hb-multi-filter-toggle {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.gem-tender-field-row .hb-multi-filter .dropdown-menu {
+    min-width: 100%;
+    width: max-content;
+    max-width: 22rem;
+}
+@media (min-width: 992px) {
+    .gem-tender-priority-col {
+        width: 6.5rem;
+        flex: 0 0 auto;
+    }
+    .gem-tender-bid-document {
+        border-left: 1px solid var(--hb-line);
+        padding-left: 1.5rem;
+    }
+}

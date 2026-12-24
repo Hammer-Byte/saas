@@ -122,7 +122,7 @@
         hideAlert(modalAlert);
         setStep("compose");
         // Every email found on the tender (buyer, HOD) is a default recipient.
-        const foundEmails = [page.buyerEmail, page.hodEmail]
+        const foundEmails = [page.buyerEmail, page.hodEmail, ...(page.contactEmails || [])]
             .map((email) => String(email || "").trim())
             .filter(Boolean);
         toInput.value = [...new Map(foundEmails.map((email) => [email.toLowerCase(), email])).values()].join(", ");

@@ -106,6 +106,7 @@ import { getAllGemTenderActivitiesByTenderId } from "../db/gem_tender_activities
 import { getAllGemTenderCommentsByTenderId } from "../db/gem_tender_comments.js";
 import { getAllGemTenderDocumentsByTenderId } from "../db/gem_tender_documents.js";
 import { buildGemTenderReport } from "../services/gem_tender_report.js";
+import { loadGemTenderContacts } from "../services/gem_tender_contacts.js";
 import { canManageTenderDocuments } from "../services/gem_tender_documents.js";
 import { canUseGemTenders, relockStateOf } from "../services/gem_tenders.js";
 import { canManageInternalDocuments } from "../services/internal_documents.js";
@@ -1811,6 +1812,13 @@ export const uiRoutes = new Elysia()
                         aiModelOptions,
                         aiAnalysisSettings,
                         aiScanDefaults: defaultGemScanDateRange(),
+                        runAsUsers: scannerAccess.canSetAiModel
+                            ? (await getLoginActiveUsers()).map((user) => ({
+                                  id: user.id,
+                                  name: user.full_name || user.email,
+                              }))
+                            : [],
+                        currentUserId: session?.id ?? null,
                         tenderCategories,
                         inScopePhrases: [],
                         scannerVendors,
@@ -2101,6 +2109,7 @@ export const uiRoutes = new Elysia()
                         smtpAccounts: await getSmtpAccountsForTenderEmail({ user_id: session?.id }),
                         GEM_TENDER_EMAIL_DEFAULT_CC,
                         buyerPhoneInfo: describePhone(tender.buyer_phone),
+                        tenderContacts: await loadGemTenderContacts({ gem_tender_id: tender.id }),
                         aiCriteria: checkGemTenderAiCriteria(tender),
                         aiAnalysisRuns: await getAllGemTenderAiAnalysisRunsByTenderId({
                             tender_id: tender.id,

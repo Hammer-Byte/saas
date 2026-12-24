@@ -1,5 +1,6 @@
 import { getActiveGemAiTextExclusions } from "../db/gem_ai_text_exclusions.js";
 import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
+import { parseAiContacts } from "./gem_ai_contacts.js";
 import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTemplate } from "./gem_ai_prompt.js";
 
 /** Only referenced by the AI_RULE_ID foreign key on the analysis tables; the prompt no longer reads the rule. */
@@ -75,6 +76,7 @@ export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) 
         action: GEM_AI_ACTIONS.includes(String(parsed?.action || "").trim().toLowerCase())
             ? String(parsed.action).trim().toLowerCase()
             : null,
+        contacts: parseAiContacts(parsed?.contacts),
         raw_json: JSON.stringify(parsed),
         model: `${result.platform_slug}/${result.model}`,
         platform_slug: result.platform_slug,

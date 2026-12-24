@@ -14,6 +14,8 @@ import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import { getIstDateTime } from "../libs/date.js";
 import { clearGemScanStop, isGemScanStopRequested } from "../libs/gem_scan_runner.js";
 import { parseGemScanDateRange } from "../libs/gem_scan_dates.js";
+import { getUserContextById } from "./authentication.js";
+import { canUseGemTenders } from "./gem_tenders.js";
 import { MAX_AI_SCAN_TENDERS } from "./gem_ai_analysis.js";
 import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
 import {
@@ -63,6 +65,8 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
                     description: [analysis.description, actionNote].filter(Boolean).join("\n"),
                     action: analysis.action,
                     action_applied: actionApplied,
+                    input_tokens: analysis.input_tokens,
+                    output_tokens: analysis.output_tokens,
                 });
                 analyzed += 1;
             } catch (error) {
@@ -165,6 +169,20 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
         categoryNames = requestedCategoryIds.map((id) => known.get(Number(id)));
     }
 
+    // "Run as": the chosen user gets the tenders, the activity log entries and the applied decisions.
+    let runAsUser = currentUser;
+    if (body.run_as_user_id && Number(body.run_as_user_id) !== Number(currentUser.id)) {
+        runAsUser = await getUserContextById({ id: body.run_as_user_id });
+        if (!runAsUser) {
+            set.status = 400;
+            return { error: "The user chosen to run as is not an active user", processing: false };
+        }
+        if (!canUseGemTenders(runAsUser)) {
+            set.status = 400;
+            return { error: `${runAsUser.full_name || runAsUser.email} cannot work on GEM tenders`, processing: false };
+        }
+    }
+
     const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS);
     if (!resolved) {
         set.status = 400;
@@ -205,7 +223,7 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
         const runId = await createGemTenderScanRun({
             scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
             keyword_count: tenders.length,
-            created_by: currentUser.id,
+            created_by: runAsUser.id,
             date_start: range.start,
             date_end: range.end,
         });
@@ -224,6 +242,7 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
                 categories: categoryNames,
                 parallel_count: settings.parallel_count,
                 matching,
+                triggered_by: runAsUser.id === currentUser.id ? null : currentUser.full_name || currentUser.email,
             }),
         });
 
@@ -232,7 +251,7 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             runId,
             tenders,
             settings,
-            currentUser,
+            currentUser: runAsUser,
             criteria: `${range.start} → ${range.end}`,
         });
 

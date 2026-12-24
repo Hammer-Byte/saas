@@ -212,32 +212,37 @@
                             <div class="row g-3">
                                 <div class="col-12 col-lg-8">
                                     <div class="row g-2">
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-platform" class="form-label small mb-1">Platform</label>
                                             <select class="form-select form-select-sm" id="gem-ai-platform"></select>
                                         </div>
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-model" class="form-label small mb-1">Model</label>
                                             <select class="form-select form-select-sm" id="gem-ai-model"></select>
                                         </div>
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-batch-size" class="form-label small mb-1">Tenders to scan</label>
                                             <input type="number" class="form-control form-control-sm" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
                                         </div>
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-parallel" class="form-label small mb-1">Sent at once</label>
                                             <input type="number" class="form-control form-control-sm" id="gem-ai-parallel" min="1" max="20" step="1" required />
                                         </div>
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-date-from" class="form-label small mb-1">Bid ends from</label>
                                             <input type="date" class="form-control form-control-sm" id="gem-ai-date-from" />
                                         </div>
-                                        <div class="col-6 col-md-4">
+                                        <div class="col-6 col-md-3">
                                             <label for="gem-ai-date-to" class="form-label small mb-1">Bid ends to</label>
                                             <input type="date" class="form-control form-control-sm" id="gem-ai-date-to" />
                                         </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="gem-ai-run-as" class="form-label small mb-1">Run as</label>
+                                            <select class="form-select form-select-sm" id="gem-ai-run-as"></select>
+                                        </div>
                                         <div class="col-12">
                                             <div class="form-text mt-0">
+                                                “Run as”: the user who gets the tenders, the activity log entries and the applied decisions (default: you).
                                                 “Sent at once”: tenders go to the AI in groups of this size, the next group starts when the group finishes (lower it if you hit rate limits).
                                                 Dates and categories apply to this scan only; platform, model, counts and the prompt are saved.
                                             </div>
@@ -452,6 +457,8 @@
     window.__GEM_AI_SCAN__ = <%- JSON.stringify({
         categories: showAiTab ? (tenderCategories || []).map(function (c) { return { id: c.id, name: c.name, active: !!Number(c.active) }; }) : [],
         defaults: typeof aiScanDefaults !== "undefined" ? aiScanDefaults : null,
+        runAsUsers: typeof runAsUsers !== "undefined" ? runAsUsers : [],
+        currentUserId: typeof currentUserId !== "undefined" ? currentUserId : null,
     }).replace(/</g, "\\u003c") %>;
     window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({

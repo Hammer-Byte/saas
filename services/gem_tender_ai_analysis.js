@@ -1,5 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
+import { saveAiContactsForGemTender } from "./gem_tender_contacts.js";
 import { getActiveGemAiTextExclusions } from "../db/gem_ai_text_exclusions.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
@@ -197,6 +198,7 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
             user_id: currentUser.id,
             activity: `Ran AI analysis: ${analysis.status}`,
         });
+        await saveContactsQuietly({ tender: existingTender, analysis, userId: currentUser.id });
 
         let action = { applied: false, message: "The AI made no decision to apply" };
         if (analysis.action) {
@@ -223,6 +225,8 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
                 description: [analysis.description, `Action: ${action.message}`]
                     .filter(Boolean)
                     .join("\n"),
+                input_tokens: analysis.input_tokens,
+                output_tokens: analysis.output_tokens,
             });
         }
         await finishRun({ status: GEM_TENDER_SCAN_STATUSES.COMPLETED, analyzed: 1 });
@@ -241,6 +245,15 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
         };
     } finally {
         runningTenderIds.delete(existingTender.id);
+    }
+}
+
+/** Contacts the AI returned are saved on the tender; a failure here never fails the analysis. */
+async function saveContactsQuietly({ tender, analysis, userId }) {
+    try {
+        await saveAiContactsForGemTender({ tender, contacts: analysis.contacts, userId });
+    } catch (error) {
+        logger.error(`save AI contacts for tender #${tender.id}: ${error}`);
     }
 }
 
@@ -299,6 +312,7 @@ export async function analyzeAndRecordGemTender({
         user_id: currentUser.id,
         activity: `Ran AI analysis: ${analysis.status}`,
     });
+    await saveContactsQuietly({ tender: current, analysis, userId: currentUser.id });
 
     let actionNote = "Action: the AI made no decision to apply";
     let actionApplied = false;
@@ -392,6 +406,8 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser,
                     description: [analysis.description, actionNote].filter(Boolean).join("\n"),
                     action: analysis.action,
                     action_applied: actionApplied,
+                    input_tokens: analysis.input_tokens,
+                    output_tokens: analysis.output_tokens,
                 });
                 analyzed += 1;
             } catch (error) {
