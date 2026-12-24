@@ -399,17 +399,25 @@ const downloadTender = async (driver, tender) => {
 
 /**
  * True when Next is a link; on GeM's real last page it's a span.
- * Next is clicked up to 3 times; the last try uses the numbered pager link instead.
+ * Next is retried with growing waits; every third try uses the numbered pager link instead.
  */
-const goToNextPage = async (driver, page, currentPageNumber = null) => {
+// GeM drops connections when it is hit too fast; the pager is an AJAX call from the same browser,
+// so Next fails too. Waiting and retrying lets the block lift instead of ending the whole scan.
+const NEXT_PAGE_WAITS_MS = [0, 15000, 45000, 90000, 180000];
+
+const goToNextPage = async (driver, page, currentPageNumber = null, onWait = null) => {
     if (!(await page.hasNextPage())) {
         return false;
     }
     const before = await page.pageMarker();
     let lastError = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= NEXT_PAGE_WAITS_MS.length; attempt++) {
         try {
-            if (attempt === 3 && currentPageNumber) {
+            if (NEXT_PAGE_WAITS_MS[attempt - 1] > 0) {
+                onWait?.(NEXT_PAGE_WAITS_MS[attempt - 1], attempt);
+                await sleep(driver, NEXT_PAGE_WAITS_MS[attempt - 1]);
+            }
+            if (attempt % 3 === 0 && currentPageNumber) {
                 if (!(await page.clickPageNumber(currentPageNumber + 1))) {
                     throw new Error(`pager has no link for page ${currentPageNumber + 1}`);
                 }
@@ -422,7 +430,7 @@ const goToNextPage = async (driver, page, currentPageNumber = null) => {
         } catch (error) {
             lastError = error;
             logger.info(
-                `Next page did not load (attempt ${attempt}/3): ${error.message || error}`,
+                `Next page did not load (attempt ${attempt}/${NEXT_PAGE_WAITS_MS.length}): ${error.message || error}`,
             );
             if (!(await page.hasNextPage())) {
                 return false;
@@ -2166,6 +2174,29 @@ export const searchTendersByDateRange = async (
     return finalizeScanResult(result);
 };
 
+const NETWORK_FAILURE = /ECONNRESET|NetworkError|socket|timed? ?out|ETIMEDOUT|ECONNREFUSED|HTTP (403|429|5\d\d)|fetch failed/i;
+
+/**
+ * Tracks GeM download health. After 3 network failures in a row it pauses (30s, 60s, ... up to 5 min)
+ * instead of hammering a server that is refusing connections.
+ */
+async function noteDownloadOutcome(driver, result, error = null) {
+    if (!error) {
+        result.net_failures = 0;
+        result.net_pauses = 0;
+        return;
+    }
+    if (!NETWORK_FAILURE.test(String(error?.message || error))) return;
+    result.net_failures = (result.net_failures || 0) + 1;
+    if (result.net_failures < 3) return;
+    const waitMs = Math.min(30000 * 2 ** (result.net_pauses || 0), 300000);
+    result.net_pauses = (result.net_pauses || 0) + 1;
+    result.net_failures = 0;
+    logger.info(`GeM is refusing connections; pausing ${Math.round(waitMs / 1000)}s before continuing`);
+    markScanCurrent(result, `GeM is refusing connections — pausing ${Math.round(waitMs / 1000)}s`);
+    await sleep(driver, waitMs);
+}
+
 /** After the search form is ready: click Search and walk every result page. */
 async function crawlSearchResultPages({
     driver,
@@ -2296,6 +2327,7 @@ async function crawlSearchResultPages({
                 if (knownTenderIds.has(tenderId)) {
                     const rowId = knownTenderIds.get(tenderId);
 
+                    let refreshFailure = null;
                     // Refresh dates/emails/contacts from fresh PDF for pre-existing tenders
                     if (rowId >= 1) {
                         markScanCurrent(result, "Refreshing existing tender", tenderId);
@@ -2323,11 +2355,16 @@ async function crawlSearchResultPages({
                             logger.info(
                                 `Refreshed dates/contacts for existing tender: ${tenderId}`,
                             );
+                            await noteDownloadOutcome(driver, result);
                         } catch (error) {
                             logger.error(
                                 `Failed to refresh existing tender ${tenderId}: ${error}`,
                             );
+                            refreshFailure = `Refresh failed: ${String(error?.message || error).slice(0, 120)}`;
+                            await noteDownloadOutcome(driver, result, error);
                         }
+                        // Pace the refresh like a new download; a burst makes GeM reset the connection.
+                        await sleep(driver, DELAY_SHORT);
                     }
 
                     // Backfill extracted text from cached media if still missing
@@ -2371,7 +2408,10 @@ async function crawlSearchResultPages({
                     }
                     logger.info(`Skipping already-inserted tender: ${tenderId}`);
                     result.skipped_existing += 1;
-                    recordScanTender(result, "existing", { tender_id: tenderId });
+                    recordScanTender(result, "existing", {
+                        tender_id: tenderId,
+                        ...(refreshFailure ? { error: refreshFailure } : {}),
+                    });
                     if (first_result_only) stop = true;
                     continue;
                 }
@@ -2397,6 +2437,7 @@ async function crawlSearchResultPages({
                         vendorsByCategory,
                         scanUserId,
                     });
+                    await noteDownloadOutcome(driver, result);
                     if (changed) {
                         knownTenderIds.set(tenderId, null);
                         result.inserted += 1;
@@ -2442,6 +2483,7 @@ async function crawlSearchResultPages({
                     }
                 } catch (error) {
                     logger.error(`Failed download ${tenderId}: ${error}`);
+                    await noteDownloadOutcome(driver, result, error);
                     result.failed += 1;
                     recordScanTender(result, "failed", {
                         tender_id: tenderId,
@@ -2468,7 +2510,12 @@ async function crawlSearchResultPages({
         markScanCurrent(result, `Opening page ${pageNumber + 1}`);
         let opened = false;
         try {
-            opened = await goToNextPage(driver, page, pageNumber);
+            opened = await goToNextPage(driver, page, pageNumber, (waitMs, attempt) =>
+                markScanCurrent(
+                    result,
+                    `Page ${pageNumber + 1} did not load; waiting ${Math.round(waitMs / 1000)}s (try ${attempt})`,
+                ),
+            );
         } catch (error) {
             recordScanTender(result, "skipped", {
                 tender_id: `page ${pageNumber + 1}`,
