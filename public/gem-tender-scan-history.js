@@ -517,9 +517,18 @@
         const sum = (key) => items.reduce((total, item) => total + num(item[key]), 0);
         const failed = sum("failed_count");
         const { vendorsAssigned } = aggregateCategoryBreakdown(items);
+        // Every bid that was dealt with, whatever the outcome (added, already there, RA, failed, skipped).
+        const processed =
+            sum("inserted_count") +
+            sum("skipped_existing_count") +
+            sum("skipped_ra_count") +
+            failed +
+            items.reduce((total, item) => total + num(item.details?.skipped_count), 0);
+        const processedText = `${processed}${sum("total_records") ? ` of ${sum("total_records")}` : ""}`;
         const stats = [
-            ["Searches", items.length, ""],
+            ...(items.length > 1 ? [["Searches", items.length, ""]] : []),
             ["GeM records found", sum("total_records"), ""],
+            ["Processed so far", processedText, sum("total_records") && processed >= sum("total_records") ? "text-success" : ""],
             ["New tenders", sum("inserted_count"), "text-success"],
             ["In scope", sum("in_scope_count"), sum("in_scope_count") ? "text-success" : ""],
             ["Marked out of scope", sum("out_of_scope_count"), sum("out_of_scope_count") ? "text-warning" : ""],
@@ -648,7 +657,9 @@
             ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
             ["Duration", formatDuration(run.duration_seconds)],
-            [isAiRun(run) ? "Tenders picked" : "Searches", num(run.keyword_count)],
+            ...(isAiRun(run) || num(run.keyword_count) > 1
+                ? [[isAiRun(run) ? "Tenders picked" : "Searches", num(run.keyword_count)]]
+                : []),
         ]
             .map(
                 ([label, value]) => `
