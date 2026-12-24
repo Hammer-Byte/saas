@@ -355,6 +355,33 @@ export async function updateGemTenderDateAndContactById({
     });
 }
 
+/**
+ * Start / end dates read off the GeM result card (already "YYYY-MM-DD HH:mm:ss", IST).
+ * Returns true only when a date actually changed.
+ */
+export async function updateGemTenderDatesById({ id, start_date_time = null, end_date_time = null }) {
+    try {
+        const result = await executeSQLQuery(
+            (sql) => sql`
+                UPDATE GEM_TENDERS
+                SET
+                    start_date_time = COALESCE(${start_date_time}, start_date_time),
+                    end_date_time = COALESCE(${end_date_time}, end_date_time)
+                WHERE id = ${id}
+                  AND (
+                      NOT (start_date_time <=> COALESCE(${start_date_time}, start_date_time))
+                      OR NOT (end_date_time <=> COALESCE(${end_date_time}, end_date_time))
+                  )
+            `,
+        );
+        const affected = Number(result?.affectedRows ?? result?.changes ?? 0);
+        return Number.isFinite(affected) && affected > 0;
+    } catch (error) {
+        logger.error(`updateGemTenderDatesById: ${error}`);
+        return false;
+    }
+}
+
 /** Tenders missing extracted PDF text (for scan-time backfill from cached MEDIA). */
 export async function getGemTendersMissingExtractedText() {
     return await executeSQLQuery(

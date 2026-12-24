@@ -15,7 +15,7 @@ import {
     getAllGemTenderIds,
     getGemTendersMissingExtractedText,
     updateGemTenderById,
-    updateGemTenderDateAndContactById,
+    updateGemTenderDatesById,
     updateGemTenderExtractedScopeById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
@@ -399,18 +399,20 @@ const downloadTender = async (driver, tender) => {
 
 /**
  * True when Next is a link; on GeM's real last page it's a span.
- * Next is retried with growing waits; every third try uses the numbered pager link instead.
+ * Try 1 clicks Next; later tries refresh GeM, re-enter the dates and jump back to the page (waits grow only after the first quick tries).
  */
 // GeM drops connections when it is hit too fast; the pager is an AJAX call from the same browser,
 // so Next fails too (and the pager can even disappear). Waiting and retrying lets the block lift
 // instead of ending the whole scan.
-const NEXT_PAGE_WAITS_MS = [0, 15000, 45000, 90000, 180000];
+// Try 1 clicks Next. Every later try refreshes GeM, enters the dates again and jumps back to the wanted
+// page; the first two of those run at once, the rest wait a little longer each time.
+const NEXT_PAGE_WAITS_MS = [0, 0, 5000, 15000, 60000, 180000];
 
 /**
  * Opens the next results page. Returns false ONLY when the results really are finished
  * (`moreExpected` false). A missing Next link while the summary says more records remain is a
  * broken pager, never "last page": it is retried, then the search is reopened at that page.
- * Next is retried with growing waits; every third try uses the numbered pager link instead.
+ * Try 1 clicks Next; later tries refresh GeM, re-enter the dates and jump back to the page (waits grow only after the first quick tries).
  */
 const goToNextPage = async (
     driver,
@@ -435,8 +437,8 @@ const goToNextPage = async (
             if (pagerMissing && !moreExpected) {
                 return false;
             }
-            if ((pagerMissing || attempt === NEXT_PAGE_WAITS_MS.length) && reopen) {
-                logger.info(`[scan] next page: ${pagerMissing ? "pager is gone" : "last resort"}; searching again and returning to page ${currentPageNumber + 1}`);
+            if ((pagerMissing || attempt >= 2) && reopen) {
+                logger.info(`[scan] next page: ${pagerMissing ? "pager is gone" : "Next did not work"}; refreshing GeM, entering the dates again and jumping to page ${currentPageNumber + 1}`);
                 await reopen(currentPageNumber + 1);
                 logger.info(`[scan] next page: reopened at page ${currentPageNumber + 1}`);
                 return true;
@@ -1059,6 +1061,27 @@ function extractEmdAmount(text) {
         return collapsed[0];
     }
     return collapsed.reduce((sum, amount) => sum + amount, 0);
+}
+
+/** "24-11-2026 3:32 PM" (GeM card) -> "2026-11-24 15:32:00" (IST wall clock), or null. */
+function parseGemCardDateTime(text) {
+    const match = String(text || "").match(
+        /(\d{1,2})-(\d{1,2})-(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)/i,
+    );
+    if (!match) return null;
+    let hour = Number(match[4]) % 12;
+    if (/pm/i.test(match[6])) hour += 12;
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${match[3]}-${pad(match[2])}-${pad(match[1])} ${pad(hour)}:${match[5]}:00`;
+}
+
+/** Start / End Date lines of a GeM result card. */
+function parseGemCardDates(cardText) {
+    const text = String(cardText || "");
+    return {
+        start: parseGemCardDateTime(text.match(/Start\s*Date\s*:\s*([^\n]+)/i)?.[1]),
+        end: parseGemCardDateTime(text.match(/End\s*Date\s*:\s*([^\n]+)/i)?.[1]),
+    };
 }
 
 /** GeM list card that shows Bid No → RA No (reverse auction listing). */
@@ -2103,6 +2126,9 @@ export const searchTendersByKeyword = async (
 /**
  * Advance-search by Bid End Date (From)/(To); insert every new tender in the results.
  */
+const SCAN_RESTART_LIMIT = 2;
+const SCAN_RESTART_WAIT_MS = 10 * 60 * 1000;
+
 export const searchTendersByDateRange = async (
     driver,
     {
@@ -2152,56 +2178,84 @@ export const searchTendersByDateRange = async (
         );
 
         const page = new GemPage(driver, GEM_URL);
-        await page.open();
-        const prepared = await page.prepareDateRangeSearch({
-            startDisplay,
-            endDisplay,
-        });
-        if (!prepared?.start?.ok || !prepared?.end?.ok) {
-            const describe = (side, result) => {
-                if (result?.ok) return null;
-                const parts = [`${side}:${result?.reason || "failed"}`];
-                if (result?.selector) parts.push(`selector=${result.selector}`);
-                if (result?.wanted) parts.push(`wanted=${result.wanted}`);
-                if (result?.got !== undefined) parts.push(`got=${JSON.stringify(result.got)}`);
-                return parts.join(" ");
-            };
-            const reason = [describe("from", prepared?.start), describe("to", prepared?.end)]
-                .filter(Boolean)
-                .join(", ");
-            throw new Error(`Could not set GeM bid end dates (${reason})`);
-        }
-        logger.info(
-            `Advance-search date range: start=${startDisplay} end=${endDisplay}`,
-        );
+        const openAndSearch = async () => {
+            await page.open();
+            const prepared = await page.prepareDateRangeSearch({ startDisplay, endDisplay });
+            if (!prepared?.start?.ok || !prepared?.end?.ok) {
+                const describe = (side, side_result) => {
+                    if (side_result?.ok) return null;
+                    const parts = [`${side}:${side_result?.reason || "failed"}`];
+                    if (side_result?.selector) parts.push(`selector=${side_result.selector}`);
+                    if (side_result?.wanted) parts.push(`wanted=${side_result.wanted}`);
+                    if (side_result?.got !== undefined) parts.push(`got=${JSON.stringify(side_result.got)}`);
+                    return parts.join(" ");
+                };
+                const reason = [describe("from", prepared?.start), describe("to", prepared?.end)]
+                    .filter(Boolean)
+                    .join(", ");
+                throw new Error(`Could not set GeM bid end dates (${reason})`);
+            }
+            logger.info(`Advance-search date range: start=${startDisplay} end=${endDisplay}`);
+        };
 
-        await crawlSearchResultPages({
-            driver,
-            page,
-            result,
-            label,
-            first_result_only: false,
-            shouldStop,
-            knownTenderIds,
-            missingTextByTenderId,
-            inScopePhrases,
-            categoryPhraseCatalog,
-            vendorsByCategory,
-            scanUserId,
-            category_group_id: null,
-            tender_category_id: null,
-            // Used when GeM's pager breaks mid-scan: search again from scratch with the same dates.
-            reopenSearch: async () => {
-                await page.open();
-                const again = await page.prepareDateRangeSearch({ startDisplay, endDisplay });
-                if (!again?.start?.ok || !again?.end?.ok) {
-                    throw new Error("Could not set the GeM bid end dates when searching again");
+        // If GeM stops answering (pager dead, connections reset), wait and restart the search from the
+        // page it was on instead of ending the run. Tenders already added are skipped without any request.
+        for (let restart = 0; ; restart++) {
+            try {
+                await openAndSearch();
+                await crawlSearchResultPages({
+                    driver,
+                    page,
+                    result,
+                    label,
+                    first_result_only: false,
+                    shouldStop,
+                    knownTenderIds,
+                    missingTextByTenderId,
+                    inScopePhrases,
+                    categoryPhraseCatalog,
+                    vendorsByCategory,
+                    scanUserId,
+                    category_group_id: null,
+                    tender_category_id: null,
+                    startPage: result.resume_from || 1,
+                    // Used when GeM's pager breaks mid-scan: search again from scratch with the same dates.
+                    reopenSearch: async () => {
+                        await openAndSearch();
+                        await page.clickSearch();
+                        await page.waitForSearchSettled();
+                        await page.bidCardContainer();
+                    },
+                });
+                break;
+            } catch (error) {
+                const stopping = result.stopped || (shouldStop && shouldStop());
+                if (restart >= SCAN_RESTART_LIMIT || stopping) throw error;
+                const message = String(error?.message || error).slice(0, 200);
+                result.restarts = restart + 1;
+                logger.error(
+                    `[scan] ${label}: ${message} — restarting the search from page ${result.resume_from || 1} ` +
+                        `in ${SCAN_RESTART_WAIT_MS / 60000} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
+                );
+                recordScanTender(result, "skipped", {
+                    tender_id: `page ${result.resume_from || 1}`,
+                    reason: `GeM stopped answering (${message}); restart ${restart + 1}/${SCAN_RESTART_LIMIT} in ${SCAN_RESTART_WAIT_MS / 60000} min`,
+                });
+                const waitUntil = Date.now() + SCAN_RESTART_WAIT_MS;
+                while (Date.now() < waitUntil) {
+                    if (shouldStop && shouldStop()) {
+                        result.stopped = true;
+                        break;
+                    }
+                    markScanCurrent(
+                        result,
+                        `GeM stopped answering — restarting from page ${result.resume_from || 1} in ${Math.ceil((waitUntil - Date.now()) / 60000)} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
+                    );
+                    await sleep(driver, Math.min(15000, Math.max(0, waitUntil - Date.now())));
                 }
-                await page.clickSearch();
-                await page.waitForSearchSettled();
-                await page.bidCardContainer();
-            },
-        });
+                if (result.stopped) break;
+            }
+        }
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         logger.error(`Date-range scan failed for "${label}": ${message}`);
@@ -2251,6 +2305,7 @@ async function crawlSearchResultPages({
     category_group_id = null,
     tender_category_id = null,
     reopenSearch = null,
+    startPage = 1,
 }) {
     markScanCurrent(result, "Searching GeM");
     await page.clickSearch();
@@ -2271,6 +2326,18 @@ async function crawlSearchResultPages({
     );
     const maxPages = expectedPages + 2;
 
+    // Restart after an outage: skip forward to the page the scan was on (no cards are processed on the way).
+    if (startPage > 1) {
+        logger.info(`[scan] ${label}: resuming at page ${startPage}`);
+        for (let step = 1; step < startPage; step++) {
+            markScanCurrent(result, `Resuming: moving to page ${startPage} (${step}/${startPage - 1})`);
+            const marker = await page.pageMarker();
+            await page.clickNextPage();
+            await page.waitForPageChange(marker);
+            await page.bidCardContainer();
+        }
+    }
+
     let stop = false;
     const stopRequested = () => {
         if (!result.stopped && shouldStop && shouldStop()) {
@@ -2281,7 +2348,8 @@ async function crawlSearchResultPages({
         return result.stopped;
     };
 
-    for (let pageNumber = 1; pageNumber <= maxPages && !stop; pageNumber++) {
+    for (let pageNumber = startPage; pageNumber <= maxPages && !stop; pageNumber++) {
+        result.resume_from = pageNumber;
         if (stopRequested()) break;
         logger.info(`Downloading page ${pageNumber} of ~${expectedPages} for ${label}...`);
         result.pages_scanned = pageNumber;
@@ -2380,44 +2448,24 @@ async function crawlSearchResultPages({
                 if (knownTenderIds.has(tenderId)) {
                     const rowId = knownTenderIds.get(tenderId);
 
-                    let refreshFailure = null;
-                    // Refresh dates/emails/contacts from fresh PDF for pre-existing tenders
+                    // Already in the table: no PDF download (that was what made GeM reset connections).
+                    // The result card already shows Start Date / End Date, so only those are refreshed.
+                    let refreshNote = null;
                     if (rowId >= 1) {
-                        markScanCurrent(result, "Refreshing existing tender", tenderId);
-                        try {
-                            const { tenderFile, buffer } = await downloadTender(driver, tender);
-                            let bidDigitalText = "";
-                            try {
-                                bidDigitalText = await readPdfDigitalText(tenderFile);
-                            } catch (e) {
-                                logger.error(
-                                    `PDF read failed for existing tender ${tenderId}: ${e}`,
-                                );
-                            }
-                            const details = extractTenderDetails(bidDigitalText, buffer);
-                            await updateGemTenderDateAndContactById({
+                        const cardDates = parseGemCardDates(cardText);
+                        if (cardDates.start || cardDates.end) {
+                            const changed = await updateGemTenderDatesById({
                                 id: rowId,
-                                end_date_time: details.end_date_time,
-                                start_date_time: details.start_date_time,
-                                hod_email: details.hod_email,
-                                buyer_email: details.buyer_email,
-                                buyer_phone: details.buyer_phone,
-                                buyer_name: details.buyer_name,
+                                start_date_time: cardDates.start,
+                                end_date_time: cardDates.end,
                             });
-                            await removeLocalTenderPdf(tenderFile, tenderId);
-                            logger.info(
-                                `Refreshed dates/contacts for existing tender: ${tenderId}`,
-                            );
-                            await noteDownloadOutcome(driver, result);
-                        } catch (error) {
-                            logger.error(
-                                `Failed to refresh existing tender ${tenderId}: ${error}`,
-                            );
-                            refreshFailure = `Refresh failed: ${String(error?.message || error).slice(0, 120)}`;
-                            await noteDownloadOutcome(driver, result, error);
+                            if (changed) {
+                                refreshNote = `Dates updated from the card (end ${cardDates.end || "—"})`;
+                                logger.info(`[scan] ${tenderId}: dates updated from card, end=${cardDates.end}`);
+                            }
+                        } else {
+                            logger.info(`[scan] ${tenderId}: no dates found on the card`);
                         }
-                        // Pace the refresh like a new download; a burst makes GeM reset the connection.
-                        await sleep(driver, DELAY_SHORT);
                     }
 
                     // Backfill extracted text from cached media if still missing
@@ -2463,7 +2511,7 @@ async function crawlSearchResultPages({
                     result.skipped_existing += 1;
                     recordScanTender(result, "existing", {
                         tender_id: tenderId,
-                        ...(refreshFailure ? { error: refreshFailure } : {}),
+                        ...(refreshNote ? { error: refreshNote } : {}),
                     });
                     if (first_result_only) stop = true;
                     continue;
@@ -2572,6 +2620,7 @@ async function crawlSearchResultPages({
             logger.info(`[scan] last page reached (${current.to} of ${current.total} records)`);
             break;
         }
+        result.resume_from = pageNumber + 1;
         const summaryNow = current;
         const moreExpected = summaryNow
             ? summaryNow.to < summaryNow.total
@@ -2586,7 +2635,7 @@ async function crawlSearchResultPages({
                 moreExpected,
                 reopen: reopenSearch
                     ? async (targetPage) => {
-                          markScanCurrent(result, `Pager broke; searching again and returning to page ${targetPage}`);
+                          markScanCurrent(result, `Refreshing GeM, entering the dates again and jumping to page ${targetPage}`);
                           await reopenSearch();
                           for (let step = 1; step < targetPage; step++) {
                               const marker = await page.pageMarker();
