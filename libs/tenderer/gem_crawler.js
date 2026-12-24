@@ -1823,7 +1823,7 @@ function createScanResult(searchKeyword, searchMode) {
         tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [], skipped: [] },
         skipped_other: 0,
         current: null,
-        feed: [],
+        rows: [],
     };
 }
 
@@ -1844,7 +1844,6 @@ function bumpPhraseCounts(result, categoryName, phrases) {
 
 // Live progress: the runner registers a callback per result so History can show the scan as it runs.
 const scanProgressHooks = new WeakMap();
-const FEED_LIMIT = 30;
 
 export function setScanProgressHook(result, onProgress) {
     if (typeof onProgress === "function") scanProgressHooks.set(result, onProgress);
@@ -1872,19 +1871,43 @@ function markScanCurrent(result, step, tenderId = null) {
     emitScanProgress(result);
 }
 
+const SCAN_ROWS_LIMIT = 4000;
+
+/** One table row per bid (grouped by results page in History). Scope notes join the bid's own row. */
+function addScanRow(result, kind, entry) {
+    const tenderId = entry?.tender_id || null;
+    if (kind === "in_scope" || kind === "out_of_scope") {
+        for (let i = result.rows.length - 1; i >= 0 && i >= result.rows.length - 5; i--) {
+            const row = result.rows[i];
+            if (row.tender_id === tenderId) {
+                row.scope = kind;
+                row.scope_note = entry.phrase || entry.reason || null;
+                return;
+            }
+        }
+        return;
+    }
+    if (result.rows.length >= SCAN_ROWS_LIMIT) return;
+    result.rows.push({
+        page: result.pages_scanned || 0,
+        tender_id: tenderId,
+        kind,
+        note:
+            kind === "ra"
+                ? entry?.bid
+                    ? `Reverse auction (bid ${entry.bid})`
+                    : "Reverse auction"
+                : entry?.error || entry?.reason || null,
+    });
+}
+
 function recordScanTender(result, kind, entry) {
     const list = result.tenders[kind];
     if (list.length < SCAN_DETAIL_LIMITS[kind]) {
         list.push(entry);
     }
     if (kind === "skipped") result.skipped_other += 1;
-    result.feed.push({
-        at: new Date().toISOString(),
-        kind,
-        tender_id: entry?.tender_id || entry?.bid || null,
-        note: entry?.error || entry?.reason || entry?.phrase || null,
-    });
-    if (result.feed.length > FEED_LIMIT) result.feed.splice(0, result.feed.length - FEED_LIMIT);
+    addScanRow(result, kind, entry);
     emitScanProgress(result);
 }
 

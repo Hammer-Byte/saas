@@ -174,8 +174,10 @@
                 (t) => `<li><code>${escapeHtml(t.tender_id)}</code> — ${escapeHtml(t.reason || "Skipped")}</li>`,
                 d.skipped_count, "col-12"),
         ].join("");
-        const live = item.status === "running" ? liveFeedHtml(d) : "";
+        const live = item.status === "running" ? liveNowHtml(d) : "";
+        if (Array.isArray(d.rows) && d.rows.length) return `${live}${pageTablesHtml(runId, item, d)}`;
         if (!blocks) return live;
+        // Runs saved before the per-page table existed keep the old lists.
         return `${live}
         <details data-key="${key}" ${state.openDetailKeys.has(key) ? "open" : ""}>
             <summary class="text-primary small">Tender details</summary>
@@ -183,48 +185,80 @@
         </details>`;
     }
 
-    const FEED_LABELS = {
+    const ROW_RESULTS = {
         inserted: ["Added", "text-bg-success"],
         failed: ["Failed", "text-bg-danger"],
         existing: ["Already in DB", "text-bg-secondary"],
         ra: ["RA skipped", "text-bg-secondary"],
-        in_scope: ["In scope", "text-bg-success"],
-        out_of_scope: ["Out of scope", "text-bg-warning"],
         skipped: ["Skipped", "text-bg-danger"],
     };
 
-    /** Live panel of a search that is still running: what it is doing now and its latest events. */
-    function liveFeedHtml(d) {
+    /** What the running search is doing right now. */
+    function liveNowHtml(d) {
         const current = d.current;
-        const feed = Array.isArray(d.feed) ? [...d.feed].reverse() : [];
-        if (!current && !feed.length) return "";
-        const now = current
-            ? `<div class="mb-2"><span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>
-                <span class="fw-semibold">${escapeHtml(current.step || "Working")}</span>${
-                    current.tender_id ? ` <code>${escapeHtml(current.tender_id)}</code>` : ""
-                }${
-                    num(current.page)
-                        ? ` <span class="text-secondary">· page ${num(current.page)}${num(current.expected_pages) ? ` of ${num(current.expected_pages)}` : ""}</span>`
-                        : ""
-                }</div>`
-            : "";
-        const rows = feed
-            .map((event) => {
-                const [label, cls] = FEED_LABELS[event.kind] || [event.kind, "text-bg-secondary"];
-                const time = event.at ? new Date(event.at).toLocaleTimeString() : "";
-                return `<li class="d-flex gap-2 align-items-baseline">
-                    <span class="text-secondary text-nowrap">${escapeHtml(time)}</span>
-                    <span class="badge ${cls}">${escapeHtml(label)}</span>
-                    <code>${escapeHtml(event.tender_id || "")}</code>
-                    <span class="text-secondary text-break">${escapeHtml(event.note || "")}</span>
-                </li>`;
+        if (!current) return "";
+        return `<div class="small mb-2"><span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true"></span>
+            <span class="fw-semibold">${escapeHtml(current.step || "Working")}</span>${
+                current.tender_id ? ` <code>${escapeHtml(current.tender_id)}</code>` : ""
+            }${
+                num(current.page)
+                    ? ` <span class="text-secondary">· page ${num(current.page)}${num(current.expected_pages) ? ` of ${num(current.expected_pages)}` : ""}</span>`
+                    : ""
+            }</div>`;
+    }
+
+    /** One collapsible table per GeM results page: every bid on it and what happened to it. */
+    function pageTablesHtml(runId, item, d) {
+        const running = item.status === "running";
+        const pages = new Map();
+        for (const row of d.rows) {
+            const page = num(row.page);
+            if (!pages.has(page)) pages.set(page, []);
+            pages.get(page).push(row);
+        }
+        const lastPage = Math.max(...pages.keys());
+        const sections = [...pages.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([page, rows]) => {
+                const key = `${runId}:${item.id}:p${page}`;
+                const tally = {};
+                for (const row of rows) tally[row.kind] = (tally[row.kind] || 0) + 1;
+                const summary = Object.entries(tally)
+                    .map(([kind, count]) => `${count} ${(ROW_RESULTS[kind]?.[0] || kind).toLowerCase()}`)
+                    .join(", ");
+                const open = state.openDetailKeys.has(key) || (running && page === lastPage);
+                const body = rows
+                    .map((row) => {
+                        const [label, cls] = ROW_RESULTS[row.kind] || [row.kind, "text-bg-secondary"];
+                        const ref = row.row_id
+                            ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
+                            : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
+                        const scope = row.scope
+                            ? row.scope === "in_scope"
+                                ? `<span class="badge text-bg-success">In scope</span> ${escapeHtml(row.scope_note || "")}`
+                                : `<span class="badge text-bg-warning">Out of scope</span> ${escapeHtml(row.scope_note || "")}`
+                            : "";
+                        return `<tr>
+                            <td class="text-nowrap">${ref}</td>
+                            <td><span class="badge ${cls}">${escapeHtml(label)}</span></td>
+                            <td class="text-break">${scope}${scope && row.note ? " · " : ""}${escapeHtml(row.note || "")}</td>
+                        </tr>`;
+                    })
+                    .join("");
+                return `
+                <details data-key="${key}" class="mb-2" ${open ? "open" : ""}>
+                    <summary class="small"><span class="fw-semibold">Page ${page}</span>
+                        <span class="text-secondary"> — ${rows.length} bid${rows.length === 1 ? "" : "s"}: ${escapeHtml(summary)}</span></summary>
+                    <div class="table-responsive bg-white border rounded mt-1">
+                        <table class="table table-sm align-middle mb-0 small">
+                            <thead class="table-light"><tr><th>Bid</th><th>Result</th><th>Details</th></tr></thead>
+                            <tbody>${body}</tbody>
+                        </table>
+                    </div>
+                </details>`;
             })
             .join("");
-        return `<div class="border rounded bg-white px-3 py-2 mb-2 small">
-            <div class="text-secondary mb-1">Live — updates every few seconds</div>
-            ${now}
-            ${rows ? `<ul class="list-unstyled mb-0">${rows}</ul>` : ""}
-        </div>`;
+        return `<div>${sections}</div>`;
     }
 
     function aggregateCategoryBreakdown(items) {

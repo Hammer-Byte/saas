@@ -29,7 +29,7 @@ const EMPTY_DETAILS = {
     skipped: [],
     skipped_count: 0,
     current: null,
-    feed: [],
+    rows: [],
     category_counts: {},
     phrase_counts: {},
     vendors_assigned: 0,
@@ -118,7 +118,13 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
             LINKED_KINDS.flatMap((kind) => (item.details?.[kind] || []).map((entry) => entry?.tender_id)),
         ),
     });
+    const rowIdsForRows = await getGemTenderRowIdsByTenderIds({
+        tender_ids: items.flatMap((item) => (item.details?.rows || []).map((row) => row?.tender_id)),
+    });
     for (const item of items) {
+        for (const row of item.details?.rows || []) {
+            row.row_id = rowIdsForRows.get(String(row?.tender_id)) || null;
+        }
         for (const kind of LINKED_KINDS) {
             for (const entry of item.details?.[kind] || []) {
                 entry.row_id = rowIds.get(String(entry?.tender_id)) || null;

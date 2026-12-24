@@ -133,9 +133,10 @@ function scanItemDetailsPayload(result) {
         phrase_counts: result.phrase_counts || {},
         vendors_assigned: result.vendors_assigned || 0,
         skipped_count: result.skipped_other || 0,
-        // Live view only: what the scan is doing and its latest events.
+        // One row per bid with its results page (History shows them as a table per page).
+        rows: result.rows || [],
+        // Live view only: what the scan is doing right now.
         current: result.current || null,
-        feed: result.feed || [],
     };
 }
 
