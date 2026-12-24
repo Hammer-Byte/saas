@@ -1,4 +1,5 @@
 import { logger } from "@hammerbyte/utils";
+import { getIstDateTime } from "../libs/date.js";
 import { executeSQLQuery } from "../libs/db.js";
 
 export async function createGemTenderScanRun({
@@ -17,12 +18,16 @@ export async function createGemTenderScanRun({
                     scan_type: String(scan_type || "date_range"),
                     date_start: date_start || null,
                     date_end: date_end || null,
+                    // Written from the app (IST), never the DB default: the pool's connections do not
+                    // all share one time zone, which made started_on and NOW() disagree by hours.
+                    started_on: getIstDateTime(),
                 },
                 "keyword_count",
                 "created_by",
                 "scan_type",
                 "date_start",
                 "date_end",
+                "started_on",
             )}
         `,
     )
@@ -127,7 +132,7 @@ export async function getGemTenderScanRunById({ id }) {
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
-                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, NOW())
+                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, ${getIstDateTime()})
                 ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
@@ -163,7 +168,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
-                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, NOW())
+                    COALESCE(GEM_TENDER_SCAN_RUNS.finished_on, ${getIstDateTime()})
                 ) AS duration_seconds
             FROM GEM_TENDER_SCAN_RUNS
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by

@@ -594,6 +594,14 @@
             </div>`;
         }
 
+        // One search: the summary cards above already hold its numbers, so the table would only repeat them.
+        if (items.length === 1) {
+            const only = items[0];
+            table = only.error_message
+                ? `<div class="alert alert-danger small mb-0">${escapeHtml(only.error_message)}</div>`
+                : "";
+        }
+
         // "Add tenders" with the AI box ticked: the AI results follow the search results, same table as AI runs.
         const aiSection = payload.aiRun
             ? `
