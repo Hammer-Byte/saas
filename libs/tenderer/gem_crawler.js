@@ -39,6 +39,9 @@ const GEM_URL = "https://bidplus.gem.gov.in";
 const TENDERS_DIRECTORY = "downloaded_tenders";
 const GEM_BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
 const GEM_RA_NUMBER = /^GEM\/\d{4}\/R\/\d+$/i;
+// When GeM stops answering mid-search, wait and resume from the page it was on (up to this many times, default 300).
+const SCAN_RESTART_LIMIT = 300;
+const SCAN_RESTART_WAIT_MS = 2 * 60 * 1000;
 
 /**
  * Per-property ordered regex lists. Scan tries each pattern in order and stops

@@ -678,10 +678,8 @@
             <div class="p-3">
                 <div class="row g-2 mb-3">${stats}</div>
                 ${tabsView}
-                <details class="mt-3" data-key="${run.id}:searches">
-                    <summary class="small text-primary">Searches (${items.length})</summary>
-                    <div class="mt-2">${table}</div>
-                </details>
+                <h3 class="h6 mt-4 mb-2">Searches (${items.length})</h3>
+                ${table}
             </div>`;
         }
 
