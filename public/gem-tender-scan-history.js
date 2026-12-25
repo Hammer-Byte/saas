@@ -34,7 +34,8 @@
         details: new Map(), // runId -> { run, items }
         loading: new Set(),
         openDetailKeys: new Set(), // <details> blocks the user opened (survive re-renders)
-        categoryTabByRun: new Map(), // runId -> index of the category tab shown
+        categoryTabByRun: new Map(),
+        rowLimitByRun: new Map(), // runId -> how many tender rows are shown
     };
 
     const tbody = document.getElementById("gem-history-tbody");
@@ -44,6 +45,9 @@
     if (!tbody || !tableWrap || !emptyState) return;
 
     let lastSignature = "";
+
+    const PAGE_FIRST = 500;
+    const PAGE_MORE = 1000;
 
     async function apiRequest(url, method = "GET") {
         const response = await fetch(url, { method, credentials: "same-origin" });
@@ -105,6 +109,11 @@
         <tr class="gem-run-row" data-id="${run.id}">
             <td>${run.id}</td>
             <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
+            <td class="text-nowrap small">${
+                run.scan_type === "date_range" && (run.date_start || run.date_end)
+                    ? `${escapeHtml(String(run.date_start || "—").slice(0, 10))} → ${escapeHtml(String(run.date_end || "—").slice(0, 10))}`
+                    : '<span class="text-secondary">—</span>'
+            }</td>
             <td>${statusBadge(run)}</td>
             <td>${escapeHtml(starterOf(run))}${
                 triggerOf(run) && triggerOf(run) !== starterOf(run)
@@ -499,71 +508,64 @@
             .join("");
 
         const name = names[selected];
-        const sections = [];
+        const notes = [];
+        const flat = [];
         for (const item of items) {
             const searched = (item.details?.categories || []).includes(name);
             const rows = (item.details?.rows || []).filter((row) => (row.categories || []).includes(name));
             if (!searched && !rows.length) continue;
-            const pages = new Map();
-            for (const row of rows) {
-                const page = num(row.page);
-                if (!pages.has(page)) pages.set(page, []);
-                pages.get(page).push(row);
-            }
-            if (!pages.size) {
-                sections.push(`<div class="small text-secondary mb-2">Searched “${escapeHtml(item.label)}” — ${
+            if (!rows.length) {
+                notes.push(`<div class="small text-secondary">Searched “${escapeHtml(item.label)}” — ${
                     item.status === "running" || item.status === "pending" ? "in progress" : "no tenders found"
                 }.</div>`);
                 continue;
             }
-            const lastPage = Math.max(...pages.keys());
-            for (const [page, pageRows] of [...pages.entries()].sort((a, b) => a[0] - b[0])) {
-                const key = `${run.id}:${item.id}:c${selected}:p${page}`;
-                const tally = {};
-                for (const row of pageRows) tally[row.kind] = (tally[row.kind] || 0) + 1;
-                const summary = Object.entries(tally)
-                    .map(([kind, count]) => `${count} ${kind === "inserted" ? "new" : "skipped"}`)
-                    .join(", ");
-                const open = state.openDetailKeys.has(key) || (runActive && item.status === "running" && page === lastPage);
-                const body = pageRows
-                    .map((row) => {
-                        const [label, cls] = ROW_STATUS[row.kind] || [row.kind, "text-bg-secondary"];
-                        const ref = row.row_id
-                            ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
-                            : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
-                        return `<tr>
-                            <td class="text-nowrap">${ref}</td>
-                            <td><span class="badge ${cls}">${escapeHtml(label)}</span>${
-                                row.note ? `<div class="small text-secondary">${escapeHtml(row.note)}</div>` : ""
-                            }</td>
-                            <td>${aiCellHtml(row, aiByRowId, aiRun, runActive)}</td>
-                        </tr>`;
-                    })
-                    .join("");
-                sections.push(`
-                <div class="card border-0 shadow-sm mb-2">
-                    <details data-key="${key}" ${open ? "open" : ""}>
-                        <summary class="card-header bg-white small">
-                            <span class="fw-semibold">“${escapeHtml(item.label)}” · Page ${page}</span>
-                            <span class="text-secondary"> — ${pageRows.length} bid${pageRows.length === 1 ? "" : "s"}: ${escapeHtml(summary)}</span>
-                        </summary>
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle mb-0 small">
-                                <thead class="table-light"><tr><th>Tender</th><th>Status</th><th class="w-50">AI analysis</th></tr></thead>
-                                <tbody>${body}</tbody>
-                            </table>
-                        </div>
-                    </details>
-                </div>`);
-            }
+            for (const row of rows) flat.push({ item, row });
         }
+        // Latest first: items run in order and rows are stored in crawl order, so reverse the whole list.
+        flat.reverse();
+        const limit = state.rowLimitByRun.get(run.id) || PAGE_FIRST;
+        const shown = flat.slice(0, limit);
+        const body = shown
+            .map(({ item, row }) => {
+                const [label, cls] = ROW_STATUS[row.kind] || [row.kind, "text-bg-secondary"];
+                const ref = row.row_id
+                    ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
+                    : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
+                return `<tr>
+                    <td class="text-nowrap">${escapeHtml(item.label)}</td>
+                    <td class="text-nowrap">${num(row.page) || "—"}</td>
+                    <td class="text-nowrap">${ref}</td>
+                    <td><span class="badge ${cls}">${escapeHtml(label)}</span>${
+                        row.note ? `<div class="small text-secondary">${escapeHtml(row.note)}</div>` : ""
+                    }</td>
+                    <td>${aiCellHtml(row, aiByRowId, aiRun, runActive)}</td>
+                </tr>`;
+            })
+            .join("");
+        const remaining = flat.length - shown.length;
+        const table = flat.length
+            ? `<div class="card border-0 shadow-sm">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0 small">
+                        <thead class="table-light"><tr><th>Keyword</th><th>Page</th><th>Tender</th><th>Status</th><th class="w-50">AI analysis</th></tr></thead>
+                        <tbody>${body}</tbody>
+                    </table>
+                </div>
+                <div class="card-footer bg-white small text-secondary d-flex align-items-center justify-content-between">
+                    <span>Showing ${shown.length} of ${flat.length}, latest first</span>
+                    ${remaining > 0 ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-load-more="${run.id}">Load ${Math.min(PAGE_MORE, remaining)} more</button>` : ""}
+                </div>
+            </div>`
+            : '<p class="text-secondary small">Nothing found for this category yet.</p>';
         return `
         ${
             names.length > 1
                 ? `<ul class="nav nav-tabs flex-nowrap overflow-auto mb-3">${tabs}</ul>`
                 : `<h3 class="h6 mb-3">Category: ${escapeHtml(names[0])}</h3>`
         }
-        ${sections.join("") || '<p class="text-secondary small">Nothing found for this category yet.</p>'}`;
+        ${notes.join("")}
+        ${table}`;
     }
 
     function detailsHtml(runId) {
@@ -944,6 +946,13 @@
     });
 
     modalBody.addEventListener("click", (event) => {
+        const more = event.target.closest("[data-load-more]");
+        if (more) {
+            const id = Number(more.dataset.loadMore);
+            state.rowLimitByRun.set(id, (state.rowLimitByRun.get(id) || PAGE_FIRST) + PAGE_MORE);
+            render();
+            return;
+        }
         const tab = event.target.closest("[data-cat-tab]");
         const runId = openRunId();
         if (!tab || !runId) return;
