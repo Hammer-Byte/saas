@@ -75,15 +75,11 @@ import { getContractClausesByContractId } from "../db/contract_clauses.js";
 import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
-import { getAllGemInScopePhrases } from "../db/gem_in_scope_phrases.js";
+import { getAllGemTenderCategoryKeywordsByCategoryId } from "../db/gem_tender_category_keywords.js";
 import {
     getAllGemTenderCategories,
     getGemTenderCategoryById,
 } from "../db/gem_tender_categories.js";
-import {
-    getPhraseCategoryLinks,
-    getPhrasesForTenderCategory,
-} from "../db/gem_tender_category_phrases.js";
 import { canUseGemCategories } from "../services/gem_categories.js";
 import {
     GEM_SCANNER_FEATURES,
@@ -1759,10 +1755,9 @@ export const uiRoutes = new Elysia()
                     appPage(session, {
                         title: `${category.name} — Categories — Scanner — HammerByte`,
                         tenderCategory: withVendors || category,
-                        categoryPhrases: await getPhrasesForTenderCategory({
+                        categoryKeywords: await getAllGemTenderCategoryKeywordsByCategoryId({
                             tender_category_id: categoryId,
                         }),
-                        allPhrases: (await getAllGemInScopePhrases()) ?? [],
                         vendors: await getAllGemVendors(),
                         GEM_TENDER_CATEGORY_KIND_LABELS,
                     }),
@@ -1820,7 +1815,6 @@ export const uiRoutes = new Elysia()
                             : [],
                         currentUserId: session?.id ?? null,
                         tenderCategories,
-                        inScopePhrases: [],
                         scannerVendors,
                         vendors: [],
                         GEM_TENDER_CATEGORY_KIND_LABELS,

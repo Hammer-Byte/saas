@@ -895,9 +895,9 @@
                         <div id="gem-tender-automation-gem" class="accordion-collapse collapse<%= showAiPanel ? '' : ' show' %>">
                             <div class="accordion-body">
                         <div class="mb-4">
-                            <h2 class="h6 mb-2">Matched category phrases</h2>
+                            <h2 class="h6 mb-2">Matched category keywords</h2>
                             <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
-                                <p class="text-secondary mb-0">Phrase check was not run for this tender (or no result was stored).</p>
+                                <p class="text-secondary mb-0">Keyword check was not run for this tender (or no result was stored).</p>
                             <% } else if (!matchedScopePhrases.length) { %>
                                 <p class="text-secondary mb-0">None matched.</p>
                             <% } else { %>

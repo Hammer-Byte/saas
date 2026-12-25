@@ -4,8 +4,7 @@
 
     const state = {
         category: page.category || null,
-        phrases: page.phrases || [],
-        allPhrases: page.allPhrases || [],
+        keywords: page.keywords || [],
         vendors: page.vendors || [],
     };
 
@@ -21,11 +20,11 @@
     const saveButton = document.getElementById("gem-category-save-btn");
     const deleteButton = document.getElementById("gem-category-delete-btn");
 
-    const phraseInput = document.getElementById("gem-category-phrase-input");
-    const phraseSuggestions = document.getElementById("gem-category-phrase-suggestions");
-    const phraseAddButton = document.getElementById("gem-category-phrase-add-btn");
-    const phrasesList = document.getElementById("gem-category-phrases-list");
-    const phrasesEmpty = document.getElementById("gem-category-phrases-empty");
+    const keywordInput = document.getElementById("gem-category-keyword-input");
+    const keywordAddButton = document.getElementById("gem-category-keyword-add-btn");
+    const keywordsList = document.getElementById("gem-category-keywords-list");
+    const keywordsEmpty = document.getElementById("gem-category-keywords-empty");
+    const keywordsCount = document.getElementById("gem-category-keywords-count");
 
     const vendorsList = document.getElementById("gem-category-vendors-list");
     const vendorsEmpty = document.getElementById("gem-category-vendors-empty");
@@ -58,28 +57,21 @@
         if (qtyMaxInput) qtyMaxInput.required = on;
     }
 
-    function renderPhraseSuggestions() {
-        if (!phraseSuggestions) return;
-        const linked = new Set(state.phrases.map((row) => Number(row.id)));
-        phraseSuggestions.innerHTML = state.allPhrases
-            .filter((row) => !linked.has(Number(row.id)))
-            .map((row) => `<option value="${escapeHtml(row.phrase)}"></option>`)
-            .join("");
-    }
-
-    function renderPhrases() {
-        phrasesEmpty?.classList.toggle("d-none", state.phrases.length > 0);
-        if (!phrasesList) return;
-        phrasesList.innerHTML = state.phrases
+    function renderKeywords() {
+        keywordsEmpty?.classList.toggle("d-none", state.keywords.length > 0);
+        if (keywordsCount) {
+            keywordsCount.textContent = state.keywords.length ? `${state.keywords.length} keywords` : "";
+        }
+        if (!keywordsList) return;
+        keywordsList.innerHTML = state.keywords
             .map(
-                (row) => `
-                <li class="list-group-item d-flex justify-content-between align-items-center gap-2 px-0" data-id="${row.id}">
-                    <span class="text-break">${escapeHtml(row.phrase)}</span>
-                    <button type="button" class="btn btn-sm btn-outline-danger gem-category-phrase-unlink">Remove</button>
-                </li>`,
+                (keyword) => `
+                <span class="badge text-bg-secondary fw-normal d-inline-flex align-items-center gap-2 py-2" data-keyword="${escapeHtml(keyword)}">
+                    ${escapeHtml(keyword)}
+                    <button type="button" class="btn-close btn-close-white gem-category-keyword-remove" aria-label="Remove ${escapeHtml(keyword)}"></button>
+                </span>`,
             )
             .join("");
-        renderPhraseSuggestions();
     }
 
     function assignedVendorIds() {
@@ -128,7 +120,7 @@
 
     qtyApplicableInput?.addEventListener("change", syncQuantityFields);
     syncQuantityFields();
-    renderPhrases();
+    renderKeywords();
     renderVendors();
 
     form?.addEventListener("submit", async (event) => {
@@ -173,7 +165,7 @@
     deleteButton?.addEventListener("click", async () => {
         const confirmed = await showConfirm({
             title: "Delete category",
-            description: `Delete category "${state.category?.name || ""}"? Linked phrase mappings for this category are removed.`,
+            description: `Delete category "${state.category?.name || ""}"? Its keywords are removed too.`,
             choices: [
                 { label: "Cancel", value: false, variant: "outline-secondary" },
                 { label: "Delete", value: true, variant: "danger" },
@@ -199,66 +191,62 @@
         }
     });
 
-    phraseAddButton?.addEventListener("click", async () => {
-        const phrase = String(phraseInput?.value || "").trim();
-        if (!phrase) {
-            showAlert(alertElement, "Enter a phrase to link.");
+    async function addKeywords() {
+        const keywords = String(keywordInput?.value || "").trim();
+        if (!keywords) {
+            showAlert(alertElement, "Enter at least one keyword.");
             return;
         }
-        phraseAddButton.disabled = true;
+        keywordAddButton.disabled = true;
         try {
-            const existing = state.allPhrases.find(
-                (row) => String(row.phrase).toLowerCase() === phrase.toLowerCase(),
-            );
-            const body = existing ? { phrase_id: Number(existing.id) } : { phrase };
             const { ok, data } = await apiRequest(
-                `/api/gem-tender-categories/${categoryId}/phrases`,
+                `/api/gem-tender-categories/${categoryId}/keywords`,
                 "POST",
-                body,
+                { keywords },
             );
             if (!ok) {
-                showAlert(alertElement, data.error || "Failed to link phrase.");
+                showAlert(alertElement, data.error || "Failed to add keywords.");
                 return;
             }
-            state.phrases = data.phrases || [];
-            if (!existing && phrase) {
-                const linked = state.phrases.find(
-                    (row) => String(row.phrase).toLowerCase() === phrase.toLowerCase(),
-                );
-                if (linked) state.allPhrases = [...state.allPhrases, linked];
-            }
-            if (phraseInput) phraseInput.value = "";
-            renderPhrases();
-            showAlert(alertElement, "Phrase linked.", "success");
+            state.keywords = data.keywords || [];
+            keywordInput.value = "";
+            renderKeywords();
+            showAlert(alertElement, "Keywords added.", "success");
         } catch (error) {
             console.error(error);
-            showAlert(alertElement, "Failed to link phrase.");
+            showAlert(alertElement, "Failed to add keywords.");
         } finally {
-            phraseAddButton.disabled = false;
+            keywordAddButton.disabled = false;
         }
+    }
+
+    keywordAddButton?.addEventListener("click", addKeywords);
+    keywordInput?.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        addKeywords();
     });
 
-    phrasesList?.addEventListener("click", async (event) => {
-        const button = event.target.closest(".gem-category-phrase-unlink");
+    keywordsList?.addEventListener("click", async (event) => {
+        const button = event.target.closest(".gem-category-keyword-remove");
         if (!button) return;
-        const item = event.target.closest("[data-id]");
-        const phraseId = Number(item?.dataset.id);
-        if (!(phraseId >= 1)) return;
+        const keyword = button.closest("[data-keyword]")?.dataset.keyword;
+        if (!keyword) return;
         button.disabled = true;
         try {
             const { ok, data } = await apiRequest(
-                `/api/gem-tender-categories/${categoryId}/phrases/${phraseId}`,
+                `/api/gem-tender-categories/${categoryId}/keywords/${encodeURIComponent(keyword)}`,
                 "DELETE",
             );
             if (!ok) {
-                showAlert(alertElement, data.error || "Failed to unlink phrase.");
+                showAlert(alertElement, data.error || "Failed to remove keyword.");
                 return;
             }
-            state.phrases = data.phrases || [];
-            renderPhrases();
+            state.keywords = data.keywords || [];
+            renderKeywords();
         } catch (error) {
             console.error(error);
-            showAlert(alertElement, "Failed to unlink phrase.");
+            showAlert(alertElement, "Failed to remove keyword.");
         } finally {
             button.disabled = false;
         }

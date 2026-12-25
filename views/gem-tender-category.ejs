@@ -21,7 +21,7 @@
                 { label: category.name || 'Category' },
             ],
             heading: category.name || 'Category',
-            subtitle: 'Configure kind, active state, quantity, phrases, and vendors.',
+            subtitle: 'Configure kind, active state, quantity, keywords, and vendors.',
             actions: include('common/icon-actions', {
                 edit: false,
                 deleteId: 'gem-category-delete-btn',
@@ -85,17 +85,16 @@
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                             <div>
-                                <h2 class="h5 mb-1">In-scope phrases</h2>
-                                <p class="text-secondary small mb-0">Phrases linked to this category (unique globally; can also belong to other categories).</p>
+                                <h2 class="h5 mb-1">Keywords <span class="text-secondary small fw-normal ms-1" id="gem-category-keywords-count"></span></h2>
+                                <p class="text-secondary small mb-0">A tender is matched on the % of these words it contains (whole words, any order). Add several at once separated by commas or spaces.</p>
                             </div>
                         </div>
                         <div class="input-group mb-3">
-                            <input type="text" class="form-control" id="gem-category-phrase-input" list="gem-category-phrase-suggestions" maxlength="255" placeholder="Link or create phrase" />
-                            <datalist id="gem-category-phrase-suggestions"></datalist>
-                            <button type="button" class="btn btn-outline-primary" id="gem-category-phrase-add-btn">Add</button>
+                            <input type="text" class="form-control" id="gem-category-keyword-input" maxlength="2000" placeholder="e.g. processor, ram, keyboard, mouse" autocomplete="off" />
+                            <button type="button" class="btn btn-outline-primary" id="gem-category-keyword-add-btn">Add</button>
                         </div>
-                        <div id="gem-category-phrases-empty" class="text-secondary small d-none">No phrases linked yet.</div>
-                        <ul class="list-group list-group-flush gem-category-scroll-list" id="gem-category-phrases-list"></ul>
+                        <div id="gem-category-keywords-empty" class="text-secondary small d-none">No keywords yet. Without keywords this category never matches a tender.</div>
+                        <div class="d-flex flex-wrap gap-2 gem-category-scroll-list" id="gem-category-keywords-list"></div>
                     </div>
                 </div>
             </div>
@@ -124,8 +123,7 @@
 <script>
     window.__GEM_TENDER_CATEGORY_PAGE__ = <%- JSON.stringify({
         category: tenderCategory || null,
-        phrases: categoryPhrases || [],
-        allPhrases: allPhrases || [],
+        keywords: categoryKeywords || [],
         vendors: vendors || [],
         kindLabels: kindLabels || {},
     }).replace(/</g, "\\u003c") %>;

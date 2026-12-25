@@ -16,6 +16,7 @@ import {
     getProductPhrasesForVendor,
 } from "../db/gem_vendor_product_phrases.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
+import { DUPLICATE_PHRASE_ERROR, phraseWordKey } from "../libs/phrase.js";
 import { AUTHORITIES } from "../constants.js";
 import { hasAuthority } from "../libs/app_page.js";
 import { getCurrentUser } from "./authentication.js";
@@ -453,6 +454,15 @@ export async function addGemVendorProductPhrase({ params, body, cookie, set }) {
     if (!vendor) {
         set.status = 404;
         return { error: "Vendor not found" };
+    }
+
+    const wantedKey = phraseWordKey(phrase);
+    const sameWords = ((await getProductPhrasesForVendor({ vendor_id: vendorId })) ?? []).find(
+        (row) => phraseWordKey(row.phrase) === wantedKey,
+    );
+    if (sameWords) {
+        set.status = 409;
+        return { error: `${DUPLICATE_PHRASE_ERROR}: "${sameWords.phrase}"` };
     }
 
     const phraseId = await createVendorProductPhrase({

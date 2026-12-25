@@ -244,10 +244,25 @@
                                 ? `<span class="badge text-bg-success">In scope</span> ${escapeHtml(row.scope_note || "")}`
                                 : `<span class="badge text-bg-warning">Out of scope</span> ${escapeHtml(row.scope_note || "")}`
                             : "";
+                        const phrases = Array.isArray(row.phrases) ? row.phrases : [];
+                        const match =
+                            row.category || phrases.length
+                                ? [
+                                      row.category
+                                          ? `Category: <strong>${escapeHtml(row.category)}</strong>${row.percent != null ? ` (${escapeHtml(row.percent)}%)` : ""}`
+                                          : "",
+                                      phrases.length
+                                          ? `Keywords: <strong>${escapeHtml(phrases.slice(0, 5).join(", "))}</strong>${phrases.length > 5 ? ` <span class="text-secondary">(+${phrases.length - 5} more)</span>` : ""}`
+                                          : "",
+                                  ]
+                                      .filter(Boolean)
+                                      .join(" · ")
+                                : "";
+                        const detailParts = [match, scope, escapeHtml(row.note || "")].filter(Boolean);
                         return `<tr>
                             <td class="text-nowrap">${ref}</td>
                             <td><span class="badge ${cls}">${escapeHtml(label)}</span></td>
-                            <td class="text-break">${scope}${scope && row.note ? " · " : ""}${escapeHtml(row.note || "")}</td>
+                            <td class="text-break">${detailParts.join(" · ")}</td>
                         </tr>`;
                     })
                     .join("");
@@ -287,75 +302,6 @@
             return String(a[0]).localeCompare(String(b[0]));
         });
         return { rows, vendorsAssigned };
-    }
-
-    function phraseBreakdownHtml(items) {
-        const byCategory = {};
-        for (const item of items || []) {
-            const counts = (item.details || {}).phrase_counts || {};
-            for (const [category, phrases] of Object.entries(counts)) {
-                const bucket = (byCategory[category] ||= {});
-                for (const [phrase, count] of Object.entries(phrases || {})) {
-                    bucket[phrase] = (bucket[phrase] || 0) + num(count);
-                }
-            }
-        }
-        const rows = [];
-        for (const [category, phrases] of Object.entries(byCategory)) {
-            for (const [phrase, count] of Object.entries(phrases)) {
-                rows.push({ category, phrase, count });
-            }
-        }
-        if (!rows.length) return "";
-        rows.sort(
-            (a, b) =>
-                a.category.localeCompare(b.category) ||
-                b.count - a.count ||
-                a.phrase.localeCompare(b.phrase),
-        );
-        const body = rows
-            .map(
-                (row) => `
-                <tr>
-                    <td>${escapeHtml(row.category)}</td>
-                    <td>${escapeHtml(row.phrase)}</td>
-                    <td class="text-end">${row.count}</td>
-                </tr>`,
-            )
-            .join("");
-        return `
-        <div class="border rounded bg-white px-3 py-2 mb-3">
-            <div class="text-secondary small mb-2">By category and matched phrase (new tenders)</div>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light">
-                        <tr><th>Category</th><th>Phrase</th><th class="text-end">Tenders</th></tr>
-                    </thead>
-                    <tbody>${body}</tbody>
-                </table>
-            </div>
-        </div>`;
-    }
-
-    function categoryBreakdownHtml(items) {
-        const { rows, vendorsAssigned } = aggregateCategoryBreakdown(items);
-        if (!rows.length && !vendorsAssigned) return "";
-        const chips = rows
-            .map(
-                ([name, count]) => `
-            <span class="badge text-bg-light border me-1 mb-1">
-                ${escapeHtml(name)} <strong class="ms-1">${count}</strong>
-            </span>`,
-            )
-            .join("");
-        const vendorChip = vendorsAssigned
-            ? `<span class="badge text-bg-success me-1 mb-1">Vendors assigned <strong class="ms-1">${vendorsAssigned}</strong></span>`
-            : "";
-        return `
-        <div class="border rounded bg-white px-3 py-2 mb-3">
-            <div class="text-secondary small mb-2">By category (new tenders)</div>
-            <div>${chips || '<span class="text-secondary small">No category assignments recorded.</span>'}${vendorChip}</div>
-        </div>`;
     }
 
     function aiCriteriaHtml(settings) {
@@ -642,8 +588,6 @@
         return `
         <div class="p-3">
             <div class="row g-2 mb-3">${stats}</div>
-            ${categoryBreakdownHtml(items)}
-            ${phraseBreakdownHtml(items)}
             ${table}
             ${resultCards}
         </div>${aiSection}`;

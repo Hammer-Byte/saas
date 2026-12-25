@@ -117,7 +117,7 @@
                             <div>
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
-                                    Open a category to configure kind, active state, quantity range, phrases, and vendors.
+                                    Open a category to configure kind, active state, quantity range, keywords, and vendors.
                                     “Scan GeM” runs an Advance Search by bid end date From/To (today + 10 days) to add and update tenders. It also runs by itself at the interval set below.
                                 </p>
                             </div>
@@ -130,6 +130,15 @@
                                 </button>
                             </div>
                         </div>
+                        <form class="border rounded bg-light px-3 py-2 mb-3 d-flex flex-wrap align-items-center gap-3" id="gem-match-form" novalidate>
+                            <div class="input-group input-group-sm" style="width: 19rem;">
+                                <span class="input-group-text">Minimum keyword match</span>
+                                <input type="number" class="form-control" id="gem-match-percent" min="1" max="100" step="1" aria-label="Minimum keyword match percentage" required />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm" id="gem-match-save-btn">Save</button>
+                            <span class="text-secondary small">A tender gets the category whose keywords match the highest %, if it reaches this minimum; otherwise it is marked out of scope. Applies from the next scan.</span>
+                        </form>
                         <% if (access.canStartScan) { %>
                         <form class="border rounded bg-light px-3 py-2 mb-3 d-flex flex-wrap align-items-center gap-3" id="gem-auto-scan-form" novalidate>
                             <div class="form-check form-switch mb-0">
@@ -176,7 +185,7 @@
                                         <th>Kind</th>
                                         <th>Status</th>
                                         <th>Quantity</th>
-                                        <th>Phrases</th>
+                                        <th>Keywords</th>
                                         <th>Vendors</th>
                                     </tr>
                                 </thead>
@@ -343,8 +352,8 @@
                         <strong>How scanning analysis works</strong>
                         <ol class="mb-0 ps-3">
                             <li>Bid document and scope-of-work / specification PDFs are converted to text and combined.</li>
-                            <li>Each <em>active</em> category’s linked phrases are matched as whole phrases in that text. Quantity-gated categories only compete when quantity is in range.</li>
-                            <li>Categories with at least one phrase hit are ranked by hit count; ties prefer longer matched phrases, then the older category. Only the top category is assigned. Zero hits leaves the tender uncategorized (and marked out of scope).</li>
+                            <li>Each <em>active</em> category’s keywords are looked up as whole words in that text. Match % = keywords found ÷ the category’s total keywords. Quantity-gated categories only compete when quantity is in range.</li>
+                            <li>The category with the highest match % is assigned, as long as it reaches the minimum match set on the Categories tab (ties: more keywords matched, then the older category). Below the minimum the tender is left uncategorized and marked out of scope.</li>
                             <li>Tender type is set from those categories: Product, Service, or both. Vendors are not assigned at scan; pick them later on the tender.</li>
                         </ol>
                     </div>
@@ -472,7 +481,6 @@
     window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
-        inScopePhrases: [],
         vendors: [],
         kindLabels: typeof GEM_TENDER_CATEGORY_KIND_LABELS !== "undefined" ? GEM_TENDER_CATEGORY_KIND_LABELS || {} : {},
         initialTab: firstTab,

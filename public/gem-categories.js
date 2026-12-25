@@ -3,7 +3,6 @@
 
     const state = {
         tenderCategories: page.tenderCategories || [],
-        phrases: page.inScopePhrases || [],
         kindLabels: page.kindLabels || {},
     };
 
@@ -28,24 +27,6 @@
     const tenderCategoriesCount = document.getElementById("gem-tender-categories-count");
     const tenderCategoryAddButton = document.getElementById("gem-tender-category-add-btn");
 
-    const phrasesGrid = document.getElementById("gem-phrases-grid");
-    const phrasesSearch = document.getElementById("gem-phrases-search");
-    const phrasesSearchClear = document.getElementById("gem-phrases-search-clear");
-    const phrasesCount = document.getElementById("gem-phrases-count");
-    const phrasesNoMatch = document.getElementById("gem-phrases-no-match");
-    const phrasesMoreWrap = document.getElementById("gem-phrases-more-wrap");
-    const phrasesMoreButton = document.getElementById("gem-phrases-more-btn");
-    const PHRASES_PAGE_SIZE = 300;
-    let phrasesVisibleLimit = PHRASES_PAGE_SIZE;
-    const phrasesEmpty = document.getElementById("gem-phrases-empty");
-    const phrasesTableWrap = document.getElementById("gem-phrases-table-wrap");
-    const phraseAddButton = document.getElementById("gem-phrase-add-btn");
-    const phraseModalElement = document.getElementById("gem-phrase-modal");
-    const phraseForm = document.getElementById("gem-phrase-form");
-    const phraseFormAlert = document.getElementById("gem-phrase-form-alert");
-    const phraseIdInput = document.getElementById("gem-phrase-id");
-    const phraseInput = document.getElementById("gem-phrase-input");
-    const phraseSubmitButton = document.getElementById("gem-phrase-submit-btn");
 
     const tenderCategoryModalElement = document.getElementById("gem-tender-category-modal");
     const tenderCategoryForm = document.getElementById("gem-tender-category-form");
@@ -207,7 +188,7 @@
                     tenderCategory.kind ||
                     "Product";
                 const active = Number(tenderCategory.active) !== 0;
-                const phraseCount = Number(tenderCategory.phrase_count || 0);
+                const keywordCount = Number(tenderCategory.keyword_count || 0);
                 const vendorCount = (tenderCategory.vendor_ids || []).length;
                 return `
                 <tr class="gem-tender-category-row" data-id="${tenderCategory.id}" role="link" tabindex="0" style="cursor:pointer;">
@@ -219,7 +200,7 @@
                         </span>
                     </td>
                     <td>${escapeHtml(quantitySummary(tenderCategory))}</td>
-                    <td>${phraseCount}</td>
+                    <td>${keywordCount}</td>
                     <td>${vendorCount}</td>
                 </tr>`;
             })
@@ -313,170 +294,49 @@
         tenderCategoriesSearch?.focus();
     });
 
-    // ---------- In scope phrases (legacy pane removed; keep helpers no-ops when DOM absent) ----------
+    // ---------- Minimum keyword match % ----------
 
-    function renderPhrases() {
-        if (!phrasesGrid || !phrasesEmpty || !phrasesTableWrap) return;
-        document
-            .getElementById("gem-phrases-warning")
-            ?.classList.toggle("d-none", state.phrases.length > 0);
-        phrasesEmpty.classList.toggle("d-none", state.phrases.length > 0);
-        phrasesTableWrap.classList.toggle("d-none", state.phrases.length === 0);
-        const query = String(phrasesSearch?.value || "")
-            .trim()
-            .toLowerCase();
-        const matches = query
-            ? state.phrases.filter((item) => String(item.phrase).toLowerCase().includes(query))
-            : state.phrases;
-        const shown = matches.slice(0, phrasesVisibleLimit);
+    const matchForm = document.getElementById("gem-match-form");
+    const matchInput = document.getElementById("gem-match-percent");
+    const matchSaveButton = document.getElementById("gem-match-save-btn");
 
-        phrasesNoMatch?.classList.toggle("d-none", !state.phrases.length || matches.length > 0);
-        phrasesMoreWrap?.classList.toggle("d-none", matches.length <= shown.length);
-        if (phrasesCount) {
-            phrasesCount.textContent = state.phrases.length
-                ? `Showing ${shown.length} of ${matches.length}${
-                      query ? ` matching (${state.phrases.length} total)` : ""
-                  }`
-                : "";
-        }
-        phrasesGrid.innerHTML = shown
-            .map((item) => {
-                const cats = (item.categories || [])
-                    .map((cat) => escapeHtml(cat.name))
-                    .join(", ");
-                return `
-                <div class="col" data-id="${item.id}">
-                    <div class="d-flex align-items-center justify-content-between gap-2 border rounded px-2 py-1 h-100"
-                        title="Added on ${escapeHtml(String(item.created_on || "").slice(0, 10))}">
-                        <div class="min-w-0">
-                            <div class="text-break">${escapeHtml(item.phrase)}</div>
-                            <div class="text-secondary small text-truncate">${cats || "Unassigned"}</div>
-                        </div>
-                        <div class="flex-shrink-0">
-                            ${window.renderIconActionsHtml({
-                                editClass: "gem-phrase-edit-btn",
-                                deleteClass: "gem-phrase-delete-btn",
-                                editTitle: "Edit phrase",
-                                deleteTitle: "Delete phrase",
-                            })}
-                        </div>
-                    </div>
-                </div>`;
-            })
-            .join("");
+    async function loadMatchSettings() {
+        if (!matchInput) return;
+        const { ok, data } = await apiRequest("/api/gem-tender-categories/match-settings");
+        if (ok) matchInput.value = data.min_percent;
     }
 
-    let phrasesSearchTimer = null;
-    phrasesSearch?.addEventListener("input", () => {
-        clearTimeout(phrasesSearchTimer);
-        phrasesSearchTimer = setTimeout(() => {
-            phrasesVisibleLimit = PHRASES_PAGE_SIZE;
-            renderPhrases();
-        }, 150);
-    });
-    phrasesSearchClear?.addEventListener("click", () => {
-        if (phrasesSearch) phrasesSearch.value = "";
-        phrasesVisibleLimit = PHRASES_PAGE_SIZE;
-        renderPhrases();
-        phrasesSearch?.focus();
-    });
-    phrasesMoreButton?.addEventListener("click", () => {
-        phrasesVisibleLimit += PHRASES_PAGE_SIZE;
-        renderPhrases();
-    });
-
-    async function loadPhrases() {
-        const { ok, data } = await apiRequest("/api/gem-in-scope-phrases");
-        if (!ok) {
-            showAlert(alertElement, data.error || "Failed to load phrases.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            return;
-        }
-        state.phrases = data.phrases || [];
-        renderPhrases();
-    }
-
-    function openPhraseModal(item) {
-        phraseFormAlert.classList.add("d-none");
-        phraseIdInput.value = item ? item.id : "";
-        phraseInput.value = item ? item.phrase : "";
-        document.getElementById("gem-phrase-modal-title").textContent = item
-            ? "Edit phrase"
-            : "Add phrase";
-        bootstrap.Modal.getOrCreateInstance(phraseModalElement).show();
-    }
-
-    phraseAddButton?.addEventListener("click", () => openPhraseModal(null));
-    phraseModalElement?.addEventListener("shown.bs.modal", () => phraseInput.focus());
-
-    phraseForm?.addEventListener("submit", async (event) => {
+    matchForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
-        phraseFormAlert.classList.add("d-none");
-        const id = Number(phraseIdInput.value || 0);
-        const phrase = phraseInput.value.trim();
-        if (!phrase) {
-            showAlert(phraseFormAlert, "Phrase is required.");
+        const percent = Number(matchInput.value);
+        if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+            showAlert(alertElement, "Minimum match must be a whole number from 1 to 100.");
             return;
         }
-
-        phraseSubmitButton.disabled = true;
+        matchSaveButton.disabled = true;
         try {
             const { ok, data } = await apiRequest(
-                id ? `/api/gem-in-scope-phrases/${id}` : "/api/gem-in-scope-phrases",
-                id ? "PATCH" : "POST",
-                { phrase },
+                "/api/gem-tender-categories/match-settings",
+                "PUT",
+                { min_percent: percent },
             );
-            if (!ok) {
-                showAlert(phraseFormAlert, data.error || "Failed to save phrase.");
-                return;
-            }
-            bootstrap.Modal.getOrCreateInstance(phraseModalElement).hide();
-            await loadPhrases();
+            showAlert(
+                alertElement,
+                ok ? data.message : data.error || "Failed to save.",
+                ok ? "success" : "danger",
+            );
         } catch (error) {
             console.error(error);
-            showAlert(phraseFormAlert, "Failed to save phrase.");
+            showAlert(alertElement, "Failed to save the minimum match.");
         } finally {
-            phraseSubmitButton.disabled = false;
+            matchSaveButton.disabled = false;
         }
     });
 
-    phrasesGrid?.addEventListener("click", async (event) => {
-        const row = event.target.closest("[data-id]");
-        if (!row) return;
-        const id = Number(row.dataset.id);
-        const item = state.phrases.find((entry) => Number(entry.id) === id);
-        if (!item) return;
-
-        if (event.target.closest(".gem-phrase-edit-btn")) {
-            openPhraseModal(item);
-            return;
-        }
-
-        if (event.target.closest(".gem-phrase-delete-btn")) {
-            const confirmed = await confirmDelete(
-                "Delete phrase",
-                `Delete in scope phrase "${item.phrase}"?`,
-            );
-            if (!confirmed) return;
-            try {
-                const { ok, data } = await apiRequest(`/api/gem-in-scope-phrases/${id}`, "DELETE");
-                if (!ok) {
-                    showAlert(alertElement, data.error || "Failed to delete phrase.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-                    return;
-                }
-                await loadPhrases();
-            } catch (error) {
-                console.error(error);
-                showAlert(alertElement, "Failed to delete phrase.");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-        }
-    });
+    loadMatchSettings();
 
     function renderAll() {
         renderTenderCategories();
-        renderPhrases();
     }
 
     renderAll();

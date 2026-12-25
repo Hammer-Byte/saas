@@ -117,9 +117,9 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
                     GEM_TENDER_CATEGORIES.*,
                     (
                         SELECT COUNT(*)
-                        FROM GEM_TENDER_CATEGORY_PHRASES
-                        WHERE GEM_TENDER_CATEGORY_PHRASES.tender_category_id = GEM_TENDER_CATEGORIES.id
-                    ) AS phrase_count
+                        FROM GEM_TENDER_CATEGORY_KEYWORDS
+                        WHERE GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
+                    ) AS keyword_count
                 FROM GEM_TENDER_CATEGORIES
                 WHERE GEM_TENDER_CATEGORIES.active = TRUE
                 ORDER BY GEM_TENDER_CATEGORIES.name ASC
@@ -130,9 +130,9 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
                 GEM_TENDER_CATEGORIES.*,
                 (
                     SELECT COUNT(*)
-                    FROM GEM_TENDER_CATEGORY_PHRASES
-                    WHERE GEM_TENDER_CATEGORY_PHRASES.tender_category_id = GEM_TENDER_CATEGORIES.id
-                ) AS phrase_count
+                    FROM GEM_TENDER_CATEGORY_KEYWORDS
+                    WHERE GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
+                ) AS keyword_count
             FROM GEM_TENDER_CATEGORIES
             ORDER BY GEM_TENDER_CATEGORIES.name ASC
         `;
@@ -144,8 +144,8 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
         });
 }
 
-/** Active categories with linked phrases for scan scoring. */
-export async function getActiveGemTenderCategoriesWithPhrases() {
+/** Active categories with their keywords for scan scoring. */
+export async function getActiveGemTenderCategoriesWithKeywords() {
     const rows = await executeSQLQuery(
         (sql) => sql`
             SELECT
@@ -156,20 +156,17 @@ export async function getActiveGemTenderCategoriesWithPhrases() {
                 GEM_TENDER_CATEGORIES.quantity_applicable,
                 GEM_TENDER_CATEGORIES.quantity_min,
                 GEM_TENDER_CATEGORIES.quantity_max,
-                GEM_IN_SCOPE_PHRASES.id AS phrase_id,
-                GEM_IN_SCOPE_PHRASES.phrase
+                GEM_TENDER_CATEGORY_KEYWORDS.keyword
             FROM GEM_TENDER_CATEGORIES
-            LEFT JOIN GEM_TENDER_CATEGORY_PHRASES
-                ON GEM_TENDER_CATEGORY_PHRASES.tender_category_id = GEM_TENDER_CATEGORIES.id
-            LEFT JOIN GEM_IN_SCOPE_PHRASES
-                ON GEM_IN_SCOPE_PHRASES.id = GEM_TENDER_CATEGORY_PHRASES.phrase_id
+            LEFT JOIN GEM_TENDER_CATEGORY_KEYWORDS
+                ON GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
             WHERE GEM_TENDER_CATEGORIES.active = TRUE
-            ORDER BY GEM_TENDER_CATEGORIES.id ASC, GEM_IN_SCOPE_PHRASES.phrase ASC
+            ORDER BY GEM_TENDER_CATEGORIES.id ASC, GEM_TENDER_CATEGORY_KEYWORDS.keyword ASC
         `,
     )
         .then((result) => Array.from(result ?? []))
         .catch((error) => {
-            logger.error(`getActiveGemTenderCategoriesWithPhrases: ${error}`);
+            logger.error(`getActiveGemTenderCategoriesWithKeywords: ${error}`);
             return null;
         });
 
@@ -188,15 +185,10 @@ export async function getActiveGemTenderCategoriesWithPhrases() {
                 quantity_applicable: !!Number(row.quantity_applicable),
                 quantity_min: row.quantity_min == null ? null : Number(row.quantity_min),
                 quantity_max: row.quantity_max == null ? null : Number(row.quantity_max),
-                phrases: [],
+                keywords: [],
             });
         }
-        if (row.phrase_id != null && row.phrase) {
-            byId.get(id).phrases.push({
-                id: Number(row.phrase_id),
-                phrase: row.phrase,
-            });
-        }
+        if (row.keyword) byId.get(id).keywords.push(row.keyword);
     }
     return [...byId.values()];
 }

@@ -49,29 +49,6 @@ export function prepareInScopePhrases(phrases = []) {
 }
 
 /**
- * Every saved in scope phrase found in the PDF text (catalog order). A phrase is found when all its
- * words appear in the text as whole words (case-insensitive, any order, anywhere):
- * "website development" matches "Development of a Website" but not "redevelopment of websites".
- */
-export function findAllInScopePhrases(pdfText, phrases) {
-    const prepared = Array.isArray(phrases) && phrases.length && phrases[0]?.needle
-        ? phrases
-        : prepareInScopePhrases(phrases);
-    if (!prepared.length) return [];
-    const wordSet = wordSetOf(pdfText);
-    if (!wordSet) return [];
-    return prepared.filter((item) => phraseMatches(wordSet, item)).map((item) => item.phrase);
-}
-
-/**
- * First saved in scope phrase found in the PDF text, or null.
- */
-export function findInScopePhrase(pdfText, phrases) {
-    const hits = findAllInScopePhrases(pdfText, phrases);
-    return hits.length ? hits[0] : null;
-}
-
-/**
  * Whether tender quantity is inside a category's configured range.
  * Missing / non-positive quantity fails when quantity_applicable is on.
  */
@@ -85,48 +62,28 @@ export function categoryPassesQuantityGate(category, quantity) {
     return q >= min && q <= max;
 }
 
-/**
- * Score active categories by whole-word in-scope phrase hits against combined bid+SOW text.
- * Winner = highest hit count; ties → larger sum of matched phrase lengths; then lowest id.
- * Categories that fail the quantity gate are skipped.
- *
- * @returns {{ categoryId: number, matchedPhrases: string[], hitCount: number } | null}
- */
-export function pickWinningCategoryByPhrases({
-    pdfText,
-    categories = [],
-    quantity = null,
-}) {
-    const [best] = pickTopCategoriesByPhrases({
-        pdfText,
-        categories,
-        quantity,
-        limit: 1,
-    });
-    if (!best) return null;
-    return {
-        categoryId: best.categoryId,
-        matchedPhrases: best.matchedPhrases,
-        hitCount: best.hitCount,
-    };
-}
+export const MIN_CATEGORY_MATCH_PERCENT_DEFAULT = 25;
 
 /**
- * Rank active categories by phrase hits. Same order as the single winner:
- * hit count, then matched-phrase length, then lower category id.
- * Quantity-gated categories that fail the range are skipped.
+ * Rank categories by keyword coverage: percent = distinct category keywords found as whole words in
+ * the tender text / total keywords of that category. Highest percent wins; ties: more matched
+ * keywords, then the lower category id. Categories under minPercent, without keywords, or failing the
+ * quantity gate are dropped.
  *
- * @returns {{ categoryId: number, matchedPhrases: string[], hitCount: number, lengthScore: number, kind: string|null }[]}
+ * @returns {{ categoryId: number, matchedKeywords: string[], hitCount: number, keywordCount: number,
+ *   percent: number, kind: string|null }[]}
  */
-export function pickTopCategoriesByPhrases({
+export function pickTopCategoriesByKeywords({
     pdfText,
     categories = [],
     quantity = null,
+    minPercent = MIN_CATEGORY_MATCH_PERCENT_DEFAULT,
     limit = 10,
 }) {
     const wordSet = wordSetOf(pdfText);
     if (!wordSet) return [];
     const cap = Number(limit) >= 1 ? Math.round(Number(limit)) : 10;
+    const threshold = Number.isFinite(Number(minPercent)) ? Number(minPercent) : MIN_CATEGORY_MATCH_PERCENT_DEFAULT;
     const ranked = [];
 
     for (const category of categories || []) {
@@ -134,25 +91,32 @@ export function pickTopCategoriesByPhrases({
         if (!(categoryId >= 1)) continue;
         if (!categoryPassesQuantityGate(category, quantity)) continue;
 
-        const prepared = prepareInScopePhrases(category.phrases || []);
-        if (!prepared.length) continue;
+        const keywords = [
+            ...new Set(
+                (category.keywords || [])
+                    .map((keyword) => normalizePhraseText(keyword))
+                    .filter(Boolean),
+            ),
+        ];
+        if (!keywords.length) continue;
 
-        const matched = prepared.filter((item) => phraseMatches(wordSet, item));
-        if (!matched.length) continue;
-        if (matched.length / prepared.length <= 0.5) continue;
+        const matchedKeywords = keywords.filter((keyword) => wordSet.has(keyword));
+        const percent = (matchedKeywords.length / keywords.length) * 100;
+        if (!matchedKeywords.length || percent < threshold) continue;
 
         ranked.push({
             categoryId,
-            matchedPhrases: matched.map((item) => item.phrase),
-            hitCount: matched.length,
-            lengthScore: matched.reduce((sum, item) => sum + item.needle.length, 0),
+            matchedKeywords,
+            hitCount: matchedKeywords.length,
+            keywordCount: keywords.length,
+            percent: Math.round(percent * 10) / 10,
             kind: category.kind || null,
         });
     }
 
     ranked.sort((left, right) => {
+        if (right.percent !== left.percent) return right.percent - left.percent;
         if (right.hitCount !== left.hitCount) return right.hitCount - left.hitCount;
-        if (right.lengthScore !== left.lengthScore) return right.lengthScore - left.lengthScore;
         return left.categoryId - right.categoryId;
     });
 
@@ -234,7 +198,7 @@ export function resolveVendorForCategory({
     return { vendorId: win.vendorId, matchedPhrases: win.matchedPhrases };
 }
 
-export const NO_IN_SCOPE_PHRASE_REASON = "No in scope phrase was found in the tender document";
+export const NO_IN_SCOPE_PHRASE_REASON = "No category matched enough of its keywords in the tender document";
 
 /**
  * Mark a freshly inserted tender out of scope the way a person would

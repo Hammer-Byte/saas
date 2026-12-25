@@ -3,9 +3,11 @@ import {
     addGemTenderCategory,
     deleteGemTenderCategory,
     getGemTenderCategoryDetail,
-    linkCategoryPhrase,
+    addGemTenderCategoryKeywords,
+    deleteGemTenderCategoryKeyword,
+    getGemCategoryMatchSettings,
     getGemTenderCategories,
-    unlinkCategoryPhrase,
+    updateGemCategoryMatchSettings,
     updateGemTenderCategory,
 } from "../../services/gem_tender_categories.js";
 
@@ -16,6 +18,25 @@ export default function (app) {
             detail: {
                 tags: ["GEM Tender Categories"],
                 summary: "List HammerByte tender categories",
+            },
+        })
+        .get("/match-settings", getGemCategoryMatchSettings, {
+            detail: {
+                tags: ["GEM Tender Categories"],
+                summary: "Get the minimum keyword match percentage",
+            },
+        })
+        .put("/match-settings", updateGemCategoryMatchSettings, {
+            body: t.Object({
+                min_percent: t.Integer({
+                    minimum: 1,
+                    maximum: 100,
+                    error: "Minimum match must be a whole number from 1 to 100",
+                }),
+            }),
+            detail: {
+                tags: ["GEM Tender Categories"],
+                summary: "Set the minimum keyword match percentage",
             },
         })
         .get("/:id", getGemTenderCategoryDetail, {
@@ -39,7 +60,6 @@ export default function (app) {
                 quantity_applicable: t.Optional(t.Boolean()),
                 quantity_min: t.Optional(t.Union([t.Number(), t.Null()])),
                 quantity_max: t.Optional(t.Union([t.Number(), t.Null()])),
-                phrase_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["GEM Tender Categories"],
@@ -63,34 +83,32 @@ export default function (app) {
                 quantity_applicable: t.Optional(t.Boolean()),
                 quantity_min: t.Optional(t.Union([t.Number(), t.Null()])),
                 quantity_max: t.Optional(t.Union([t.Number(), t.Null()])),
-                phrase_ids: t.Optional(t.Array(t.Numeric({ minimum: 1 }))),
             }),
             detail: {
                 tags: ["GEM Tender Categories"],
                 summary: "Update HammerByte tender category",
             },
         })
-        .post("/:id/phrases", linkCategoryPhrase, {
+        .post("/:id/keywords", addGemTenderCategoryKeywords, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
             }),
             body: t.Object({
-                phrase_id: t.Optional(t.Numeric({ minimum: 1 })),
-                phrase: t.Optional(t.String({ minLength: 1, maxLength: 255 })),
+                keywords: t.String({ minLength: 1, maxLength: 2000, error: "Enter at least one keyword" }),
             }),
             detail: {
                 tags: ["GEM Tender Categories"],
-                summary: "Link or create an in-scope phrase on a category",
+                summary: "Add keywords to a category (comma / space separated)",
             },
         })
-        .delete("/:id/phrases/:phraseId", unlinkCategoryPhrase, {
+        .delete("/:id/keywords/:keyword", deleteGemTenderCategoryKeyword, {
             params: t.Object({
                 id: t.Numeric({ minimum: 1 }),
-                phraseId: t.Numeric({ minimum: 1 }),
+                keyword: t.String({ minLength: 1, maxLength: 64 }),
             }),
             detail: {
                 tags: ["GEM Tender Categories"],
-                summary: "Unlink an in-scope phrase from a category",
+                summary: "Remove a keyword from a category",
             },
         })
         .delete("/:id", deleteGemTenderCategory, {

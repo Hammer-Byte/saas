@@ -5,9 +5,8 @@ import { toDbDateTime } from "../date.js";
 import { normalizeIndianPhone } from "../phone.js";
 import {
     NO_IN_SCOPE_PHRASE_REASON,
-    findAllInScopePhrases,
     markTenderOutOfScopeFromScan,
-    pickTopCategoriesByPhrases,
+    pickTopCategoriesByKeywords,
 } from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
@@ -1441,52 +1440,33 @@ function scanDetailsDiffer(existingTender, nextDetails) {
  * Runs first-time phrase check only when in_scope_phrases_json is still null.
  * Returns { filled, in_scope_phrase, out_of_scope_reason } or null if nothing to do.
  */
-function resolveCategoryPhraseMatch({
+function resolveCategoryKeywordMatch({
     extractedText,
     quantity = null,
     categoryPhraseCatalog = null,
-    inScopePhrases = [],
 }) {
-    // Category is assigned only from a phrase win — never from a keyword/scan default.
-    if (Array.isArray(categoryPhraseCatalog)) {
-        const matches = pickTopCategoriesByPhrases({
-            pdfText: extractedText,
-            categories: categoryPhraseCatalog,
-            quantity,
-            // Only the best-matching category is assigned (highest phrase hits).
-            limit: 1,
-        });
-        if (matches.length) {
-            const matchedPhrases = [];
-            const seen = new Set();
-            for (const match of matches) {
-                for (const phrase of match.matchedPhrases || []) {
-                    const key = String(phrase || "").trim().toLowerCase();
-                    if (!key || seen.has(key)) continue;
-                    seen.add(key);
-                    matchedPhrases.push(phrase);
-                }
-            }
-            return {
-                categoryId: matches[0].categoryId,
-                matches,
-                matchedPhrases,
-                phrase: matchedPhrases[0] || null,
-            };
-        }
-        return {
-            categoryId: null,
-            matches: [],
-            matchedPhrases: [],
-            phrase: null,
-        };
-    }
-    const matchedPhrases = findAllInScopePhrases(extractedText, inScopePhrases);
+    // Category is assigned only from a keyword-percentage win, never from a keyword/scan default.
+    const none = { categoryId: null, matches: [], matchedPhrases: [], phrase: null, percent: null };
+    if (!Array.isArray(categoryPhraseCatalog)) return none;
+    const matches = pickTopCategoriesByKeywords({
+        pdfText: extractedText,
+        categories: categoryPhraseCatalog,
+        quantity,
+        // The minimum % is a setting; the scan runner stores it on the catalog array.
+        minPercent: categoryPhraseCatalog.min_percent,
+        // Only the best-matching category is assigned.
+        limit: 1,
+    });
+    if (!matches.length) return none;
+    const [best] = matches;
+    // matches[].matchedPhrases keeps the name the rest of the pipeline stores (they are keywords now).
+    for (const match of matches) match.matchedPhrases = match.matchedKeywords;
     return {
-        categoryId: null,
-        matches: [],
-        matchedPhrases,
-        phrase: matchedPhrases.length ? matchedPhrases[0] : null,
+        categoryId: best.categoryId,
+        matches,
+        matchedPhrases: best.matchedKeywords,
+        phrase: best.matchedKeywords[0] || null,
+        percent: best.percent,
     };
 }
 
@@ -1529,7 +1509,6 @@ function assignedCategoryNamesFromMatch(match, categoryPhraseCatalog) {
 
 async function backfillExtractedTextFromCachedMedia({
     tenderRow,
-    inScopePhrases = [],
     categoryPhraseCatalog = null,
     scanUserId = null,
 }) {
@@ -1562,11 +1541,10 @@ async function backfillExtractedTextFromCachedMedia({
         String(tenderRow.in_scope_phrases_json).trim() === "";
     const scopeChecked = phrasesNeverChecked && !!scanUserId;
     const match = scopeChecked
-        ? resolveCategoryPhraseMatch({
+        ? resolveCategoryKeywordMatch({
               extractedText,
               quantity: tenderRow.quantity,
               categoryPhraseCatalog,
-              inScopePhrases,
           })
         : { categoryId: null, matches: [], matchedPhrases: [], phrase: null };
     const phrase = match.phrase;
@@ -1635,7 +1613,6 @@ export const processTender = async ({
     userAgent = "",
     existingTender = null,
     report = null,
-    inScopePhrases = [],
     categoryPhraseCatalog = null,
     vendorsByCategory = null,
     scanUserId = null,
@@ -1701,11 +1678,10 @@ export const processTender = async ({
             // Empty combined text skips the check. A failure after insert never undoes it.
             const scopeChecked = !!scanUserId && !!extractedText;
             const match = scopeChecked
-                ? resolveCategoryPhraseMatch({
+                ? resolveCategoryKeywordMatch({
                       extractedText,
                       quantity: gemTenderDetails.quantity,
                       categoryPhraseCatalog,
-                      inScopePhrases,
                   })
                 : {
                       categoryId: null,
@@ -1755,7 +1731,9 @@ export const processTender = async ({
             if (scanUserId) {
                 const categoryNote = assignedCategoryNames.length
                     ? `category ${assignedCategoryNames[0]}` +
-                      (matchedPhrases.length ? ` (phrases: ${matchedPhrases.join(", ")})` : "")
+                      (matchedPhrases.length
+                          ? ` (${match.percent}% keyword match: ${matchedPhrases.join(", ")})`
+                          : "")
                     : "no category matched";
                 await createGemTenderActivity({
                     gem_tender_id: tenderRowId,
@@ -1767,6 +1745,7 @@ export const processTender = async ({
             if (report) {
                 report.tender_category_id = assignedCategoryId;
                 report.tender_category_names = assignedCategoryNames;
+                report.match_percent = match.percent ?? null;
                 report.matched_phrases = matchedPhrases;
                 if (assignedCategoryNames.length) {
                     report.tender_category_name = assignedCategoryNames[0];
@@ -1959,6 +1938,9 @@ function addScanRow(result, kind, entry) {
         page: result.pages_scanned || 0,
         tender_id: tenderId,
         kind,
+        category: kind === "inserted" ? entry?.category || null : undefined,
+        phrases: kind === "inserted" && entry?.phrases?.length ? entry.phrases : undefined,
+        percent: kind === "inserted" && entry?.percent != null ? entry.percent : undefined,
         note:
             kind === "ra"
                 ? entry?.bid
@@ -2016,7 +1998,6 @@ export const searchTendersByKeyword = async (
         tender_category_id = null,
         search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
         first_result_only = false,
-        inScopePhrases = [],
         categoryPhraseCatalog = null,
         vendorsByCategory = null,
         scanUserId = null,
@@ -2106,7 +2087,6 @@ export const searchTendersByKeyword = async (
             shouldStop,
             knownTenderIds,
             missingTextByTenderId,
-            inScopePhrases,
             categoryPhraseCatalog,
             vendorsByCategory,
             scanUserId,
@@ -2134,7 +2114,6 @@ export const searchTendersByDateRange = async (
     {
         start,
         end,
-        inScopePhrases = [],
         categoryPhraseCatalog = null,
         vendorsByCategory = null,
         scanUserId = null,
@@ -2212,7 +2191,6 @@ export const searchTendersByDateRange = async (
                     shouldStop,
                     knownTenderIds,
                     missingTextByTenderId,
-                    inScopePhrases,
                     categoryPhraseCatalog,
                     vendorsByCategory,
                     scanUserId,
@@ -2298,7 +2276,6 @@ async function crawlSearchResultPages({
     shouldStop = null,
     knownTenderIds,
     missingTextByTenderId,
-    inScopePhrases = [],
     categoryPhraseCatalog = null,
     vendorsByCategory = null,
     scanUserId = null,
@@ -2474,7 +2451,6 @@ async function crawlSearchResultPages({
                         try {
                             const backfill = await backfillExtractedTextFromCachedMedia({
                                 tenderRow: pendingBackfill,
-                                inScopePhrases,
                                 categoryPhraseCatalog,
                                 scanUserId,
                             });
@@ -2534,7 +2510,6 @@ async function crawlSearchResultPages({
                         userAgent: sessionHeaders.userAgent,
                         existingTender: null,
                         report,
-                        inScopePhrases,
                         categoryPhraseCatalog,
                         vendorsByCategory,
                         scanUserId,
@@ -2543,10 +2518,17 @@ async function crawlSearchResultPages({
                     if (changed) {
                         knownTenderIds.set(tenderId, null);
                         result.inserted += 1;
-                        recordScanTender(result, "inserted", { tender_id: tenderId });
                         const assignedNames = Array.isArray(report.tender_category_names)
                             ? report.tender_category_names.filter(Boolean)
                             : [];
+                        recordScanTender(result, "inserted", {
+                            tender_id: tenderId,
+                            category: assignedNames.join(", ") || report.tender_category_name || null,
+                            percent: report.match_percent ?? null,
+                            phrases: Array.isArray(report.matched_phrases)
+                                ? report.matched_phrases.filter(Boolean).slice(0, 6)
+                                : [],
+                        });
                         if (assignedNames.length) {
                             for (const categoryName of assignedNames) {
                                 bumpCategoryCount(result, categoryName);

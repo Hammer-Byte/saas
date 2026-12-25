@@ -1,6 +1,7 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
-import { getActiveGemTenderCategoriesWithPhrases } from "../db/gem_tender_categories.js";
+import { getGemCategoryMatchMinPercent } from "../db/gem_category_match_settings.js";
+import { getActiveGemTenderCategoriesWithKeywords } from "../db/gem_tender_categories.js";
 import {
     getGemTenderScanRunById,
     getUnfinishedGemTenderScanRunIds,
@@ -186,20 +187,22 @@ async function loadScanPhraseCatalogs(scanUserId, runId) {
     if (!scanUserId) {
         return { categoryPhraseCatalog: null };
     }
-    const catalog = await getActiveGemTenderCategoriesWithPhrases();
+    const catalog = await getActiveGemTenderCategoriesWithKeywords();
     if (catalog === null) {
-        const message = "Could not load category in-scope phrases, nothing was scanned";
+        const message = "Could not load category keywords, nothing was scanned";
         logger.error(`gem scan ${runId || "adhoc"} failed: ${message}`);
         return { error: message };
     }
-    const phraseCount = catalog.reduce((sum, row) => sum + (row.phrases?.length || 0), 0);
-    if (phraseCount) {
+    // Read once per scan, so a changed setting applies from the next scan on.
+    catalog.min_percent = await getGemCategoryMatchMinPercent();
+    const keywordCount = catalog.reduce((sum, row) => sum + (row.keywords?.length || 0), 0);
+    if (keywordCount) {
         logger.info(
-            `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${phraseCount} linked phrase(s)`,
+            `gem scan: ${catalog.length} active categor${catalog.length === 1 ? "y" : "ies"}, ${keywordCount} keyword(s), minimum match ${catalog.min_percent}%`,
         );
     } else {
         logger.info(
-            "gem scan: no phrases linked to active categories, every new tender will be marked out of scope",
+            "gem scan: no keywords on active categories, every new tender will be marked out of scope",
         );
     }
     return { categoryPhraseCatalog: catalog };
