@@ -14,6 +14,7 @@ export default function (app) {
                 start: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
                 end: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
                 run_as_user_id: t.Optional(t.Integer({ minimum: 1 })),
+                category_ids: t.Optional(t.Array(t.Integer({ minimum: 1 }), { maxItems: 500 })),
             }),
             detail: {
                 tags: TAGS,

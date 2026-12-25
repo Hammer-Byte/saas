@@ -331,6 +331,18 @@
                     <label for="gem-scan-date-end" class="form-label">End</label>
                     <input type="date" class="form-control" id="gem-scan-date-end" required />
                 </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label mb-0">Categories to scan</label>
+                        <span class="small">
+                            <button type="button" class="btn btn-link btn-sm p-0" id="gem-scan-categories-all">All</button>
+                            ·
+                            <button type="button" class="btn btn-link btn-sm p-0" id="gem-scan-categories-none">None</button>
+                        </span>
+                    </div>
+                    <div class="border rounded p-2" id="gem-scan-categories" style="max-height: 14rem; overflow-y: auto;"></div>
+                    <div class="form-text" id="gem-scan-categories-hint"></div>
+                </div>
                 <div class="mb-0 d-none" id="gem-scan-run-as-wrap">
                     <label for="gem-scan-run-as" class="form-label">Run as</label>
                     <select class="form-select" id="gem-scan-run-as"></select>
@@ -419,6 +431,10 @@
 <script>
     window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
     window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
+    window.__GEM_SCAN_PAGE__ = <%- JSON.stringify({
+        runAsUsers: typeof runAsUsers !== "undefined" ? runAsUsers : [],
+        currentUserId: typeof currentUserId !== "undefined" ? currentUserId : null,
+    }).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],
         vendors: [],

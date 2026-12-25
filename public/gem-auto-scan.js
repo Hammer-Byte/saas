@@ -9,7 +9,7 @@
     const alertEl = document.getElementById("gem-auto-scan-alert");
 
     function fillRunAs(savedUserId) {
-        const scanPage = window.__GEM_AI_SCAN__ || {};
+        const scanPage = window.__GEM_SCAN_PAGE__ || {};
         const users = scanPage.runAsUsers || [];
         const wanted = Number(savedUserId) || Number(scanPage.currentUserId);
         runAsSelect.replaceChildren(

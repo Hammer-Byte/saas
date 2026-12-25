@@ -130,3 +130,47 @@ if (form && nameInput && phoneInput && emailInput && submitButton) {
         modal.hidden = false;
     }, 1200);
 })();
+
+(function initNavToggle() {
+    const toggle = document.getElementById("nav-toggle");
+    const nav = document.getElementById("site-nav");
+    if (!toggle || !nav) {
+        return;
+    }
+
+    const setOpen = (open) => {
+        nav.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+    };
+
+    toggle.addEventListener("click", () => setOpen(!nav.classList.contains("is-open")));
+    nav.addEventListener("click", (event) => {
+        if (event.target.closest("a")) {
+            setOpen(false);
+        }
+    });
+})();
+
+(function initProjectFilters() {
+    const filterBar = document.getElementById("project-filters");
+    if (!filterBar) {
+        return;
+    }
+
+    const buttons = filterBar.querySelectorAll("[data-filter]");
+    const projects = document.querySelectorAll("[data-category]");
+
+    filterBar.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-filter]");
+        if (!button) {
+            return;
+        }
+        const { filter } = button.dataset;
+        buttons.forEach((el) => el.setAttribute("aria-pressed", String(el === button)));
+        projects.forEach((project) => {
+            project.hidden = filter !== "all" && project.dataset.category !== filter;
+        });
+    });
+
+    filterBar.hidden = false;
+})();

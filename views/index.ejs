@@ -36,7 +36,7 @@
         content="Software development and website development in Nadiad. Looking for an internship near me? Apply to HammerByte."
     />
     <meta name="twitter:image" content="https://hammerbyte.co.in/public/images/hammerbyte-logo.avif" />
-    <link rel="stylesheet" href="/public/style.css" />
+    <link rel="stylesheet" href="/public/landing.css" />
     <script type="application/ld+json">
         {
             "@context": "https://schema.org",
@@ -205,840 +205,567 @@
 </head>
 
 <body>
-    <header class="header-logo">
-        <a href="#contact" class="header-contact-btn">Contact</a>
-        <a href="/">
-            <img src="/public/images/hammerbyte-logo.avif" alt="HammerByte IT company in Nadiad logo" />
-        </a>
-        <a href="/consultation" class="header-free-consult-btn">Free consult</a>
-        <a href="/app" class="app-entry-btn">App</a>
+    <script>
+        document.documentElement.classList.add("js");
+    </script>
+    <header class="site-header">
+        <div class="wrap site-header-inner">
+            <a class="brand" href="/">
+                <img src="/public/images/hammerbyte-logo.avif" alt="HammerByte IT company in Nadiad logo" width="181" height="40" />
+            </a>
+            <button type="button" id="nav-toggle" class="btn btn-outline nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+            <nav id="site-nav" class="site-nav" aria-label="Main">
+                <a href="#services">Services</a>
+                <a href="#industries">Industries</a>
+                <a href="#projects">Work</a>
+                <a href="/careers">Careers</a>
+                <a href="#contact">Contact</a>
+                <a class="btn btn-primary" href="/consultation">Free consult</a>
+                <a class="nav-app" href="/app">App</a>
+            </nav>
+        </div>
     </header>
     <main>
-    <section class="hero-section">
-        <div class="slider">
-            <video class="slide active" autoplay muted loop playsinline aria-hidden="true">
-                <source src="/public/images/banner-gif.mp4" type="video/mp4" />
-            </video>
-        </div>
-        <div class="overlay"></div>
-        <div class="container hero-content">
-            <h1>
-                IT Company in Nadiad for Software &amp; Website Development
-            </h1>
-            <p>
-                HammerByte is an IT company in Nadiad for software development, website development, and mobile apps.
-                We ship digital products for businesses in education, healthcare, retail, e-commerce, manufacturing,
-                and security — from startups to enterprises across Gujarat.
-            </p>
-            <div class="hero-actions">
-                <a class="hero-cta" href="#contact">Start a project</a>
-                <a class="hero-cta hero-cta-secondary" href="#projects">See our work</a>
-                <a class="hero-cta hero-cta-consult" href="/consultation">Free consult</a>
+    <section class="hero">
+        <div class="wrap">
+            <div class="hero-grid">
+                <div>
+                    <p class="eyebrow">HammerByte · Nadiad, Gujarat</p>
+                    <h1>IT Company in Nadiad for Software &amp; Website Development</h1>
+                    <p class="hero-lead">
+                        HammerByte is an IT company in Nadiad for software development, website development, and mobile apps.
+                        We ship digital products for businesses in education, healthcare, retail, e-commerce, manufacturing,
+                        and security — from startups to enterprises across Gujarat.
+                    </p>
+                    <div class="actions">
+                        <a class="btn btn-primary" href="#contact">Start a project</a>
+                        <a class="btn btn-outline" href="#projects">See our work</a>
+                    </div>
+                </div>
+                <div class="hero-collage" aria-hidden="true">
+                    <img src="/public/images/sahas.avif" alt="" />
+                    <img src="/public/images/starlight.avif" alt="" />
+                    <img src="/public/images/food-hunt.avif" alt="" />
+                    <img src="/public/images/warlock.avif" alt="" />
+                </div>
             </div>
-        </div>
-    </section>
-    <section id="about" class="about-section container">
-        <!-- <div class="container"> -->
-        <!-- Left Content -->
-        <div class="about-left">
-            <h2>About HammerByte</h2>
             <div class="stats">
-                <div class="stat">
-                    <p class="stat-value">70+</p>
-                    <p>Projects Delivered</p>
-                </div>
-                <div class="stat">
-                    <p class="stat-value">11+</p>
-                    <p>Years of Experience</p>
-                </div>
-                <div class="stat">
-                    <p class="stat-value">32+</p>
-                    <p>Happy Clients</p>
-                </div>
-            </div>
-            <p class="about-text">
-                Looking for <b>IT companies in Nadiad</b>? Hire a team that has shipped <b>70+ projects for 32+ clients</b>
-                over <b>11+ years</b>. We offer <b>software development</b> and <b>website development in Nadiad</b> —
-                plus mobile apps, EdTech platforms, e-commerce, healthcare sites, and enterprise tools for businesses
-                across Gujarat.
-            </p>
-            <a class="export-btn" href="#projects">Explore Portfolio</a>
-        </div>
-        <!-- Right Image -->
-        <div class="about-right">
-            <img src="/public/images/about-hammerbyte.avif" alt="HammerByte office in Nadiad, Gujarat" />
-        </div>
-        <!-- </div> -->
-    </section>
-    <section id="services" class="services">
-        <div class="container">
-            <h2 class="title">Our Services</h2>
-            <p class="subtitle">Website development, software development, and Android &amp; iOS apps — from an IT company in Nadiad for clients across Gujarat and beyond.</p>
-            <div class="services-content">
-                <!-- Left Image -->
-                <div class="services-image">
-                    <img src="/public/images/service-bg.avif" alt="HammerByte team delivering website design and mobile app development" />
-                </div>
-                <!-- Right Text -->
-                <div class="services-text">
-                    <div class="service-item">
-                        <h3>1. Mobile Application Development — Android &amp; iOS</h3>
-                        <ul>
-                            <li>
-                                We build <b>high-quality, performance-optimized mobile applications</b>
-                                for Android and iOS using Flutter, React Native, Android Studio, and Java.
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="service-item">
-                        <h3>2. Website Design &amp; Web Application Development</h3>
-                        <ul>
-                            <li>
-                                We <b>design websites</b> — including corporate sites for manufacturers and service businesses —
-                                and build <b>responsive, secure, and scalable web applications</b>
-                                using React, Node.js, PHP Laravel, Java, and Spring Boot.
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="service-item">
-                        <h3>3. Digital Products, Games, Desktop Software &amp; IoT</h3>
-                        <ul>
-                            <li>
-                                We ship <b>digital products</b> including <b>games, desktop applications, and IoT systems</b>
-                                using
-                                <b>Unity, C#, Electron.js, Raspberry Pi, Arduino, C, and Python</b> to enable
-                                automation, connectivity, and real-time
-                                insights.
-                            </li>
-                        </ul>
-                    </div>
-                </div>
+                <div><strong>70+</strong><span>Projects Delivered</span></div>
+                <div><strong>11+</strong><span>Years of Experience</span></div>
+                <div><strong>32+</strong><span>Happy Clients</span></div>
             </div>
         </div>
     </section>
-    <section id="industries" class="industries">
-        <div class="container">
-            <h2 class="industries-title">Industries we serve</h2>
-            <p class="industries-subtitle">
-                You get a team that has already shipped in your sector — websites, mobile apps, and custom software,
-                not generic templates.
-            </p>
-            <div class="industry-grid">
-                <article class="industry-card">
+
+    <section id="about" class="section">
+        <div class="wrap split">
+            <div>
+                <p class="eyebrow">Who we are</p>
+                <h2>About HammerByte</h2>
+                <p>
+                    Looking for <b>IT companies in Nadiad</b>? Hire a team that has shipped <b>70+ projects for 32+ clients</b>
+                    over <b>11+ years</b>. We offer <b>software development</b> and <b>website development in Nadiad</b> —
+                    plus mobile apps, EdTech platforms, e-commerce, healthcare sites, and enterprise tools for businesses
+                    across Gujarat.
+                </p>
+                <div class="actions">
+                    <a class="btn btn-outline" href="#projects">Explore Portfolio</a>
+                </div>
+            </div>
+            <img class="about-image" src="/public/images/about-hammerbyte.avif" alt="HammerByte office in Nadiad, Gujarat" width="768" height="656" loading="lazy" />
+        </div>
+    </section>
+
+    <section id="services" class="section section-paper">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="eyebrow">What we do</p>
+                <h2>Our Services</h2>
+                <p>Website development, software development, and Android &amp; iOS apps — from an IT company in Nadiad for clients across Gujarat and beyond.</p>
+            </div>
+            <div class="grid-3">
+                <article class="card">
+                    <span class="service-number" aria-hidden="true">01</span>
+                    <h3>Mobile Application Development — Android &amp; iOS</h3>
+                    <p>We build <b>high-quality, performance-optimized mobile applications</b> for Android and iOS using Flutter, React Native, Android Studio, and Java.</p>
+                    <ul class="chips" aria-label="Tools">
+                        <li>Flutter</li>
+                        <li>React Native</li>
+                        <li>Android Studio</li>
+                        <li>Java</li>
+                    </ul>
+                </article>
+                <article class="card">
+                    <span class="service-number" aria-hidden="true">02</span>
+                    <h3>Website Design &amp; Web Application Development</h3>
+                    <p>We <b>design websites</b> — including corporate sites for manufacturers and service businesses — and build <b>responsive, secure, and scalable web applications</b> using React, Node.js, PHP Laravel, Java, and Spring Boot.</p>
+                    <ul class="chips" aria-label="Tools">
+                        <li>React</li>
+                        <li>Node.js</li>
+                        <li>Laravel</li>
+                        <li>Spring Boot</li>
+                    </ul>
+                </article>
+                <article class="card">
+                    <span class="service-number" aria-hidden="true">03</span>
+                    <h3>Digital Products, Games, Desktop Software &amp; IoT</h3>
+                    <p>We ship <b>digital products</b> including <b>games, desktop applications, and IoT systems</b> using <b>Unity, C#, Electron.js, Raspberry Pi, Arduino, C, and Python</b> to enable automation, connectivity, and real-time insights.</p>
+                    <ul class="chips" aria-label="Tools">
+                        <li>Unity</li>
+                        <li>Electron.js</li>
+                        <li>Raspberry Pi</li>
+                        <li>Python</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="industries" class="section">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="eyebrow">Where we work</p>
+                <h2>Industries we serve</h2>
+                <p>You get a team that has already shipped in your sector — websites, mobile apps, and custom software, not generic templates.</p>
+            </div>
+            <div class="grid-3">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11.5V17c3.5 3 8.500 3 12 0v-5.5" /></svg>
                     <h3>Education &amp; EdTech</h3>
-                    <p>
-                        Learning platforms, institute apps, staff training, and university management systems for
-                        colleges and training businesses.
-                    </p>
-                    <a class="industry-product-link" href="/products/your-institute">Your Institute →</a>
+                    <p>Learning platforms, institute apps, staff training, and university management systems for colleges and training businesses.</p>
+                    <a class="card-link" href="/products/your-institute">Your Institute →</a>
                 </article>
-                <article class="industry-card">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" /></svg>
                     <h3>Healthcare</h3>
-                    <p>
-                        Care-provider websites and health-product platforms that explain services clearly and help
-                        people get in touch or buy.
-                    </p>
+                    <p>Care-provider websites and health-product platforms that explain services clearly and help people get in touch or buy.</p>
                 </article>
-                <article class="industry-card">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 016 0v2" /></svg>
                     <h3>Retail &amp; E-commerce</h3>
-                    <p>
-                        Online stores, food ordering apps, and product catalogues with inventory, orders, and a smooth
-                        checkout.
-                    </p>
+                    <p>Online stores, food ordering apps, and product catalogues with inventory, orders, and a smooth checkout.</p>
                 </article>
-                <article class="industry-card">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V10l6 4v-4l6 4V3h6v18zM7 18h2M13 18h2" /></svg>
                     <h3>Manufacturing &amp; engineering</h3>
-                    <p>
-                        Corporate websites for CNC, fabrication, interiors, and industrial firms that need to look
-                        credible to global buyers.
-                    </p>
+                    <p>Corporate websites for CNC, fabrication, interiors, and industrial firms that need to look credible to global buyers.</p>
                 </article>
-                <article class="industry-card">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S3 15 3 8.500A4.500 4.500 0 0112 7a4.500 4.500 0 019 1.500C21 15 12 20 12 20z" /></svg>
                     <h3>Nonprofits &amp; communities</h3>
-                    <p>
-                        Donation sites, alumni apps, and community platforms so trusts and institutes can stay connected
-                        with members.
-                    </p>
+                    <p>Donation sites, alumni apps, and community platforms so trusts and institutes can stay connected with members.</p>
                 </article>
-                <article class="industry-card">
+                <article class="card">
+                    <svg class="card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4" /></svg>
                     <h3>Business tools &amp; security</h3>
-                    <p>
-                        Internal finance tools, desktop software, games, and security-related products when you need
-                        more than a marketing site.
-                    </p>
+                    <p>Internal finance tools, desktop software, games, and security-related products when you need more than a marketing site.</p>
                 </article>
             </div>
         </div>
     </section>
-    <section id="products" class="product-spotlight">
-        <div class="container product-spotlight-inner">
-            <div class="product-spotlight-copy">
-                <p class="product-spotlight-eyebrow">Digital product</p>
+
+    <section id="products" class="product-band">
+        <div class="wrap product-band-inner">
+            <div class="product-band-copy">
+                <p class="eyebrow">Digital product</p>
                 <h2>Your Institute</h2>
-                <p>
-                    Coaching centre software with one login and four corners — students, staff, admin, and roles.
-                    Run batches, fees, courses, and exams under your institute’s own name.
-                </p>
+                <p>Coaching centre software with one login and four corners — students, staff, admin, and roles. Run batches, fees, courses, and exams under your institute’s own name.</p>
             </div>
-            <a class="export-btn" href="/products/your-institute">Explore Your Institute</a>
+            <a class="btn btn-outline" href="/products/your-institute">Explore Your Institute</a>
         </div>
     </section>
-    <section id="projects" class="projects">
-        <div class="container">
-            <h2 class="project-title">Our Projects &amp; Clients</h2>
-            <p class="project-subtitle">Education, healthcare, manufacturing, e-commerce, and more — live websites, apps, and platforms we have shipped.</p>
-            <div class="btn-center">
-                <a class="brochure-btn" href="#contact">Start a project</a>
-            </div>
-            <div class="">
-                <div class="project-column">
-                    <h2>EdTech Solutions</h2>
-                    <p class="column-subtitle">Innovative learning platforms for education leaders</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="/products/your-institute">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/hammerbyte-logo.avif" alt="Your Institute coaching centre software by HammerByte" />
-                                </div>
-                                <h6>Your Institute</h6>
-                            </a>
-                            <p>
-                                Coaching centre software for batches, fees, courses, exams, and a public site —
-                                one login for students, staff, admin, and roles.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://www.sahasinstitute.com/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/sahas.avif" alt="Sahas Smart Studies EdTech website and learning platform" />
-                                </div>
-                                <h6>Sahas Smart Studies</h6>
-                            </a>
-                            <p>
-                                Sahas Learning Programs give students a holistic learning experience, connecting them
-                                with top teachers and bringing
-                                concepts to life.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://iietedu.ac.in" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/IIET.avif" alt="I.I.E.T. Dharmaj engineering college mobile application" />
-                                </div>
-                                <h6>I.I.E.T. Dharmaj</h6>
-                            </a>
-                            <p>
-                                Android application for Ipcowala Institute of Engineering & Technology Dharmaj to Manage
-                                & Distribute Study Material Across
-                                All Engineering Department.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <div class="project-logo-img">
-                                <img src="/public/images/HSTP_Logo.avif" alt="HSTP hospitality staff training platform" />
-                            </div>
-                            <h6>HSTP</h6>
-                            <p>
-                                Android & Web-based training platform for hospitality institutes and hotels to manage,
-                                deliver, and track staff training programs.
-                                It enables role-based access and seamless learning through a mobile application with
-                                subscription support.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <div class="project-logo-img">
-                                <img src="/public/images/CUShah_UMS_logo.avif" alt="C.U. Shah University management system" />
-                            </div>
-                            <h6>University Management System</h6>
-                            <p>
-                                Comprehensive university management system designed for C.U. Shah University to manage
-                                multiple colleges, departments, and academic operations.
-                                It streamlines student, faculty, and administrative processes across the entire
-                                university ecosystem.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="project-column">
-                    <h2>Security Solutions</h2>
-                    <p class="column-subtitle">Accurate security scanning solutions for data driven resources</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <div class="project-logo-img">
-                                <img src="/public/images/sequel-eye.avif" alt="Sequel Eye SQL injection testing mobile tool" />
-                            </div>
-                            <h6>Sequel Eye</h6>
-                            <p>
-                                Sequel Eye is a mobile tool for automated SQL injection testing with URL and Google Dork
-                                modes, offering powerful payloads
-                                and full control.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://github.com/Hammer-Byte/python_MPT" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/mpt.avif" alt="Master Pentest Tool website and network security software" />
-                                </div>
-                                <h6>Master Pentest Tool</h6>
-                            </a>
-                            <p>
-                                MPT is a free, beginner friendly penetration testing tool for websites, networks, and
-                                PCs, with Python included and features
-                                like Wi-Fi testing.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://github.com/Hammer-Byte/android_VulnEye" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/vulneye.avif" alt="VulnEye Android web app security testing tool" />
-                                </div>
-                                <h6>VulenEye</h6>
-                            </a>
-                            <p>
-                                VulnEye is a lightweight Android tool for quick and easy web app security testing,
-                                including SQL Injection, admin panel
-                                lookup, and port scanning.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="games-section">
-                <h2>Games Solutions</h2>
-                <p class="column-subtitle">Innovative gaming platforms for players and creators</p>
-                <div class="game-logo-row">
-                    <div class="logo-card">
-                        <div class="project-logo-img">
-                            <img src="/public/images/digi-lotto.avif" alt="Digiloto digital lottery and trivia game" />
-                        </div>
-                        <h6>Digiloto</h6>
-                        <p>
-                            Digital Lotto is an online platform where users can play games like Spot the Ball and
-                            Trivia, compete with others, and win real
-                            money prizes on their scores.
-                        </p>
-                    </div>
-                    <div class="logo-card">
-                        <div class="project-logo-img">
-                            <img src="/public/images/warlock.avif" alt="Warlock PL first-person shooter game" />
-                        </div>
-                        <h6>Warlock PL</h6>
-                        <p>
-                            Warlock PL is a fast FPS where you play as Warlock, fighting robots to save humanity. Unlock
-                            weapons, battle bosses, and earn
-                            bonus health.
-                        </p>
-                    </div>
-                    <div class="logo-card">
-                        <div class="project-logo-img">
-                            <img src="/public/images/quizzer.avif" alt="Quizzer trivia mobile application" />
-                        </div>
-                        <h6>Quizzer</h6>
-                        <p>
-                            Quizzer lets you earn money by answering questions anytime, anywhere. Sign up, answer on
-                            time, and get rewards in your wallet,
-                            withdrawable via Paytm.
-                        </p>
-                    </div>
-                    <div class="logo-card">
-                        <a class="logo-card-link" href="https://play.google.com/store/apps/details?id=com.hammerbyte.cec&hl=en_IN" target="_blank" rel="noopener noreferrer">
-                            <div class="project-logo-img">
-                                <img src="/public/images/CEC.avif" alt="CEC Pharaoh chess mobile game" />
-                            </div>
-                            <h6>CEC</h6>
-                        </a>
-                        <p>
-                            Checkmate the enemy Pharaoh to win the game. If in check, he must escape before play
-                            continues. The game ends with checkmate or
-                            a draw.
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <div>
-                <div class="project-column">
-                    <h2>Social Solutions</h2>
-                    <p class="column-subtitle">Innovative social platforms for connection and engagement</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://play.google.com/store/apps/details?id=com.ritanyasanstha&hl=en_IN" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/ritanya-sanstha.avif" alt="Ritanya Sanstha alumni mobile application" />
-                                </div>
-                                <h6>Ritanya Sanstha</h6>
-                            </a>
-                            <p>
-                                Stay connected with your institute's vibrant community using Ritanya Sanstha, the ultimate
-                                alumni app and your gateway to all
-                                important institute updates.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://divyadhammandir.org/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/DivyaDham_Logo.avif" alt="Divyadham charitable trust website" />
-                                </div>
-                                <h6>Divyadham</h6>
-                            </a>
-                            <p>
-                                Divyadham is a digital platform for a charitable trust dedicated to religious, social,
-                                and humanitarian initiatives. It provides a seamless way to manage donations,
-                                volunteers, and event registrations.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://www.xiente.org/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/xiente_Logo.avif" alt="Xiente social impact organization website" />
-                                </div>
-                                <h6>Xiente</h6>
-                            </a>
-                            <p>
-                                Xiente is a purpose-driven website built to support an organization focused on improving
-                                the economic mobility of families through innovative social interventions and
-                                community-driven initiatives.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="mid-section">
-                <div class="project-column">
-                    <h2>Utility Solutions</h2>
-                    <p class="column-subtitle">Smart tools and services designed to simplify tasks and improve
-                        everyday efficiency.</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <div class="project-logo-img">
-                                <img src="/public/images/food-geek.avif" alt="Food Geek recipe mobile application" />
-                            </div>
-                            <h6>Food Geek</h6>
-                            <p>
-                                Food Geek is a smart app that helps you discover recipes using ingredients you
-                                already have at home. Simply enter what’s
-                                available, and get creative meal ideas with instructions.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <div class="project-logo-img">
-                                <img src="/public/images/FDM_Logo.avif" alt="Financial Data Management business application" />
-                            </div>
-                            <h6>Financial Data Management</h6>
-                            <p>
-                                Financial data management application for businesses to track expenses, manage balances, and maintain ledgers. It includes role-based access control and enables seamless communication between employees through an integrated chat system.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="project-column">
-                    <h2>Business Solutions</h2>
-                    <p class="column-subtitle">Innovative digital platforms for modern businesses</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://adhirajtechsoul.in/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/adhirajtechsoul_Logo.avif" alt="Adhiraj Tech Solution corporate website" />
-                                </div>
-                                <h6>Adhiraj Tech Solution</h6>
-                            </a>
-                            <p>
-                                Adhiraj Tech Solution is a corporate website designed to showcase a wide range of IT
-                                services, including software development, web solutions, and digital services. The
-                                platform highlights the company’s expertise, portfolio, and service offerings with a
-                                modern and user-friendly interface.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://facetechengineer.com/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/facetech-engineers.png" alt="Face-Tech Engineers" />
-                                </div>
-                                <h6>Face-Tech Engineers</h6>
-                            </a>
-                            <p>
-                                CNC machining experts serving global industries. Face-Tech Engineers manufactures
-                                precision machined components for Textile, Printing, Packaging, Valve, Engineering,
-                                Pharma and Oil &amp; Gas industries.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://www.ckrinteriorsolutions.com/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/ckr-interior-solutions.png" alt="CKR Interior Solutions" />
-                                </div>
-                                <h6>CKR Interior Solutions</h6>
-                            </a>
-                            <p>
-                                CKR Interior Solutions is a corporate website for an interiors brand, showcasing design
-                                services, project work, and a polished online presence for residential and commercial
-                                clients.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://spaceagelaser.com/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/space-age-laser.png" alt="Space Age Laser" />
-                                </div>
-                                <h6>Space Age Laser</h6>
-                            </a>
-                            <p>
-                                Space Age Laser is a business website built to present laser cutting and fabrication
-                                capabilities, services, and company information with a clear, conversion-focused layout.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-            <div>
-                <div class="project-column">
-                    <h2>HealthCare Solutions</h2>
-                    <p class="column-subtitle">Innovative digital platforms for healthcare leaders</p>
-                    <div class="logo-row">
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://www.starlightcarepartnership.co.uk/About_Us.html" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/starlight.avif" alt="Starlight Care Partnership home care website" />
-                                </div>
-                                <h6>Starlight Care Partnership</h6>
-                            </a>
-                            <p>
-                                At Starlight Care Partnership, we provide reliable home care—from a few hours to
-                                24/7 live-in support—tailored to your
-                                needs.
-                            </p>
-                        </div>
-                        <div class="logo-card">
-                            <a class="logo-card-link" href="https://mentalathlete.gg/" target="_blank" rel="noopener noreferrer">
-                                <div class="project-logo-img">
-                                    <img src="/public/images/mental-athlete.avif" alt="Mental Athlete product website" />
-                                </div>
-                                <h6>Mental Athlete</h6>
-                            </a>
-                            <p>
-                                Mental Athlete is a premium chewable brain booster that enhances focus, clarity, and
-                                mental energy all day. Shop now to
-                                elevate your mind and perform at your peak.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+    <section id="projects" class="section section-paper">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="eyebrow">Portfolio</p>
+                <h2>Our Projects &amp; Clients</h2>
+                <p>Education, healthcare, manufacturing, e-commerce, and more — live websites, apps, and platforms we have shipped.</p>
             </div>
+            <div id="project-filters" class="filters" role="group" aria-label="Filter projects by category" hidden>
+                <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+                <button type="button" class="filter" data-filter="edtech" aria-pressed="false">EdTech</button>
+                <button type="button" class="filter" data-filter="security" aria-pressed="false">Security</button>
+                <button type="button" class="filter" data-filter="games" aria-pressed="false">Games</button>
+                <button type="button" class="filter" data-filter="social" aria-pressed="false">Social</button>
+                <button type="button" class="filter" data-filter="utility" aria-pressed="false">Utility</button>
+                <button type="button" class="filter" data-filter="business" aria-pressed="false">Business</button>
+                <button type="button" class="filter" data-filter="healthcare" aria-pressed="false">Healthcare</button>
+                <button type="button" class="filter" data-filter="commerce" aria-pressed="false">Commerce</button>
+            </div>
+            <div class="project-grid">
+                <article class="project" data-category="edtech">
+                    <img src="/public/images/hammerbyte-logo.avif" alt="Your Institute coaching centre software by HammerByte" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">EdTech</p>
+                        <h3><a href="/products/your-institute">Your Institute</a></h3>
+                        <p>Coaching centre software for batches, fees, courses, exams, and a public site — one login for students, staff, admin, and roles.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="edtech">
+                    <img src="/public/images/sahas.avif" alt="Sahas Smart Studies EdTech website and learning platform" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">EdTech</p>
+                        <h3><a href="https://www.sahasinstitute.com/" target="_blank" rel="noopener noreferrer">Sahas Smart Studies</a></h3>
+                        <p>Sahas Learning Programs give students a holistic learning experience, connecting them with top teachers and bringing concepts to life.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="edtech">
+                    <img src="/public/images/IIET.avif" alt="I.I.E.T. Dharmaj engineering college mobile application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">EdTech</p>
+                        <h3><a href="https://iietedu.ac.in" target="_blank" rel="noopener noreferrer">I.I.E.T. Dharmaj</a></h3>
+                        <p>Android application for Ipcowala Institute of Engineering & Technology Dharmaj to Manage & Distribute Study Material Across All Engineering Department.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="edtech">
+                    <img src="/public/images/HSTP_Logo.avif" alt="HSTP hospitality staff training platform" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">EdTech</p>
+                        <h3>HSTP</h3>
+                        <p>Android & Web-based training platform for hospitality institutes and hotels to manage, deliver, and track staff training programs. It enables role-based access and seamless learning through a mobile application with subscription support.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="edtech">
+                    <img src="/public/images/CUShah_UMS_logo.avif" alt="C.U. Shah University management system" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">EdTech</p>
+                        <h3>University Management System</h3>
+                        <p>Comprehensive university management system designed for C.U. Shah University to manage multiple colleges, departments, and academic operations. It streamlines student, faculty, and administrative processes across the entire university ecosystem.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="security">
+                    <img src="/public/images/sequel-eye.avif" alt="Sequel Eye SQL injection testing mobile tool" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Security</p>
+                        <h3>Sequel Eye</h3>
+                        <p>Sequel Eye is a mobile tool for automated SQL injection testing with URL and Google Dork modes, offering powerful payloads and full control.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="security">
+                    <img src="/public/images/mpt.avif" alt="Master Pentest Tool website and network security software" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Security</p>
+                        <h3><a href="https://github.com/Hammer-Byte/python_MPT" target="_blank" rel="noopener noreferrer">Master Pentest Tool</a></h3>
+                        <p>MPT is a free, beginner friendly penetration testing tool for websites, networks, and PCs, with Python included and features like Wi-Fi testing.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="security">
+                    <img src="/public/images/vulneye.avif" alt="VulnEye Android web app security testing tool" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Security</p>
+                        <h3><a href="https://github.com/Hammer-Byte/android_VulnEye" target="_blank" rel="noopener noreferrer">VulnEye</a></h3>
+                        <p>VulnEye is a lightweight Android tool for quick and easy web app security testing, including SQL Injection, admin panel lookup, and port scanning.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="games">
+                    <img src="/public/images/digi-lotto.avif" alt="Digiloto digital lottery and trivia game" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Games</p>
+                        <h3>Digiloto</h3>
+                        <p>Digital Lotto is an online platform where users can play games like Spot the Ball and Trivia, compete with others, and win real money prizes on their scores.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="games">
+                    <img src="/public/images/warlock.avif" alt="Warlock PL first-person shooter game" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Games</p>
+                        <h3>Warlock PL</h3>
+                        <p>Warlock PL is a fast FPS where you play as Warlock, fighting robots to save humanity. Unlock weapons, battle bosses, and earn bonus health.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="games">
+                    <img src="/public/images/quizzer.avif" alt="Quizzer trivia mobile application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Games</p>
+                        <h3>Quizzer</h3>
+                        <p>Quizzer lets you earn money by answering questions anytime, anywhere. Sign up, answer on time, and get rewards in your wallet, withdrawable via Paytm.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="games">
+                    <img src="/public/images/CEC.avif" alt="CEC Pharaoh chess mobile game" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Games</p>
+                        <h3><a href="https://play.google.com/store/apps/details?id=com.hammerbyte.cec&hl=en_IN" target="_blank" rel="noopener noreferrer">CEC</a></h3>
+                        <p>Checkmate the enemy Pharaoh to win the game. If in check, he must escape before play continues. The game ends with checkmate or a draw.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="social">
+                    <img src="/public/images/ritanya-sanstha.avif" alt="Ritanya Sanstha alumni mobile application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Social</p>
+                        <h3><a href="https://play.google.com/store/apps/details?id=com.ritanyasanstha&hl=en_IN" target="_blank" rel="noopener noreferrer">Ritanya Sanstha</a></h3>
+                        <p>Stay connected with your institute's vibrant community using Ritanya Sanstha, the ultimate alumni app and your gateway to all important institute updates.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="social">
+                    <img src="/public/images/DivyaDham_Logo.avif" alt="Divyadham charitable trust website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Social</p>
+                        <h3><a href="https://divyadhammandir.org/" target="_blank" rel="noopener noreferrer">Divyadham</a></h3>
+                        <p>Divyadham is a digital platform for a charitable trust dedicated to religious, social, and humanitarian initiatives. It provides a seamless way to manage donations, volunteers, and event registrations.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="social">
+                    <img src="/public/images/xiente_Logo.avif" alt="Xiente social impact organization website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Social</p>
+                        <h3><a href="https://www.xiente.org/" target="_blank" rel="noopener noreferrer">Xiente</a></h3>
+                        <p>Xiente is a purpose-driven website built to support an organization focused on improving the economic mobility of families through innovative social interventions and community-driven initiatives.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="utility">
+                    <img src="/public/images/food-geek.avif" alt="Food Geek recipe mobile application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Utility</p>
+                        <h3>Food Geek</h3>
+                        <p>Food Geek is a smart app that helps you discover recipes using ingredients you already have at home. Simply enter what’s available, and get creative meal ideas with instructions.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="utility">
+                    <img src="/public/images/FDM_Logo.avif" alt="Financial Data Management business application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Utility</p>
+                        <h3>Financial Data Management</h3>
+                        <p>Financial data management application for businesses to track expenses, manage balances, and maintain ledgers. It includes role-based access control and enables seamless communication between employees through an integrated chat system.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="business">
+                    <img src="/public/images/adhirajtechsoul_Logo.avif" alt="Adhiraj Tech Solution corporate website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Business</p>
+                        <h3><a href="https://adhirajtechsoul.in/" target="_blank" rel="noopener noreferrer">Adhiraj Tech Solution</a></h3>
+                        <p>Adhiraj Tech Solution is a corporate website designed to showcase a wide range of IT services, including software development, web solutions, and digital services. The platform highlights the company’s expertise, portfolio, and service offerings with a modern and user-friendly interface.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="business">
+                    <img src="/public/images/facetech-engineers.png" alt="Face-Tech Engineers" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Business</p>
+                        <h3><a href="https://facetechengineer.com/" target="_blank" rel="noopener noreferrer">Face-Tech Engineers</a></h3>
+                        <p>CNC machining experts serving global industries. Face-Tech Engineers manufactures precision machined components for Textile, Printing, Packaging, Valve, Engineering, Pharma and Oil &amp; Gas industries.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="business">
+                    <img src="/public/images/ckr-interior-solutions.png" alt="CKR Interior Solutions" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Business</p>
+                        <h3><a href="https://www.ckrinteriorsolutions.com/" target="_blank" rel="noopener noreferrer">CKR Interior Solutions</a></h3>
+                        <p>CKR Interior Solutions is a corporate website for an interiors brand, showcasing design services, project work, and a polished online presence for residential and commercial clients.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="business">
+                    <img src="/public/images/space-age-laser.png" alt="Space Age Laser" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Business</p>
+                        <h3><a href="https://spaceagelaser.com/" target="_blank" rel="noopener noreferrer">Space Age Laser</a></h3>
+                        <p>Space Age Laser is a business website built to present laser cutting and fabrication capabilities, services, and company information with a clear, conversion-focused layout.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="healthcare">
+                    <img src="/public/images/starlight.avif" alt="Starlight Care Partnership home care website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Healthcare</p>
+                        <h3><a href="https://www.starlightcarepartnership.co.uk/About_Us.html" target="_blank" rel="noopener noreferrer">Starlight Care Partnership</a></h3>
+                        <p>At Starlight Care Partnership, we provide reliable home care—from a few hours to 24/7 live-in support—tailored to your needs.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="healthcare">
+                    <img src="/public/images/mental-athlete.avif" alt="Mental Athlete product website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Healthcare</p>
+                        <h3><a href="https://mentalathlete.gg/" target="_blank" rel="noopener noreferrer">Mental Athlete</a></h3>
+                        <p>Mental Athlete is a premium chewable brain booster that enhances focus, clarity, and mental energy all day. Shop now to elevate your mind and perform at your peak.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="commerce">
+                    <img src="/public/images/food-hunt.avif" alt="Food Hunt 24x7 food ordering mobile application" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Commerce</p>
+                        <h3><a href="https://play.google.com/store/apps/details?id=com.foodhunt24x7.foodhunt24x7&hl=en_IN" target="_blank" rel="noopener noreferrer">Food Hunt 24*7</a></h3>
+                        <p>Food Hunt is an online food-ordering platform that connects users with nearby restaurants, allowing them to explore menus, place customized orders, and track deliveries seamlessly.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="commerce">
+                    <img src="/public/images/mataji-fashion.avif" alt="Mataji Fashion e-commerce website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Commerce</p>
+                        <h3>Mataji Fashion</h3>
+                        <p>Mataji Fashion is an e-commerce platform for fabric sellers to showcase products, manage inventory, and provide a smooth shopping experience.</p>
+                    </div>
+                </article>
+                <article class="project" data-category="commerce">
+                    <img src="/public/images/rehals.avif" alt="Rehal's Divine restaurant website" loading="lazy" />
+                    <div class="project-body">
+                        <p class="project-tag">Commerce</p>
+                        <h3><a href="https://rehalsdivine.com.au/" target="_blank" rel="noopener noreferrer">Rehal's Divine</a></h3>
+                        <p>Rehal's Divine Indian restaurant in Australia, offering authentic cuisine. It showcases their menu, services, catering options, and allows users to conveniently order food online.</p>
+                    </div>
+                </article>
+            </div>
+            <div class="center">
+                <a class="btn btn-primary" href="#contact">Start a project</a>
+            </div>
+        </div>
+    </section>
 
-            <div class="quick-section">
-                <h2>Quick Commerce Solutions</h2>
-                <p class="column-subtitle">Innovative digital platforms for ecommerce business leaders</p>
-                <div class="logo-row">
-                    <div class="logo-card">
-                        <a class="logo-card-link" href="https://play.google.com/store/apps/details?id=com.foodhunt24x7.foodhunt24x7&hl=en_IN" target="_blank" rel="noopener noreferrer">
-                            <div class="project-logo-img">
-                                <img src="/public/images/food-hunt.avif" alt="Food Hunt 24x7 food ordering mobile application" />
-                            </div>
-                            <h6>Food Hunt 24*7</h6>
-                        </a>
-                        <p>
-                            Food Hunt is an online food-ordering platform that connects users with nearby restaurants,
-                            allowing them to explore menus, place
-                            customized orders, and track deliveries seamlessly.
-                        </p>
-                    </div>
-                    <div class="logo-card">
-                        <div class="project-logo-img">
-                            <img src="/public/images/mataji-fashion.avif" alt="Mataji Fashion e-commerce website" />
-                        </div>
-                        <h6>Mataji Fashion</h6>
-                        <p>
-                            Mataji Fashion is an e-commerce platform for fabric sellers to showcase products, manage
-                            inventory, and provide a smooth
-                            shopping experience.
-                        </p>
-                    </div>
-                    <div class="logo-card">
-                        <a class="logo-card-link" href="https://rehalsdivine.com.au/" target="_blank" rel="noopener noreferrer">
-                            <div class="project-logo-img">
-                                <img src="/public/images/rehals.avif" alt="Rehal's Divine restaurant website" />
-                            </div>
-                            <h6>Rehal's Divine</h6>
-                        </a>
-                        <p>
-                            Rehal's Divine Indian restaurant in Australia, offering authentic cuisine. It showcases
-                            their menu, services, catering options,
-                            and allows users to conveniently order food online.
-                        </p>
-                    </div>
-                </div>
+    <section id="technology" class="section">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="eyebrow">Our stack</p>
+                <h2>Technologies &amp; Platforms</h2>
+                <p>At HammerByte, we use modern technologies and platforms to deliver scalable, secure, and high-performing IT services — from website design and web applications to mobile apps and other digital products. Our tech stack stays current with industry practice while matching each client's needs.</p>
+            </div>
+            <div class="tech-row">
+                <h3>Mobile Technologies</h3>
+                <ul class="tech-list">
+                    <li><img src="/public/images/android.avif" alt="Android" loading="lazy" />Android</li>
+                    <li><img src="/public/images/apple-img.avif" alt="iOS" loading="lazy" />iOS</li>
+                    <li><img src="/public/images/flutter.avif" alt="Flutter" loading="lazy" />Flutter</li>
+                    <li><img src="/public/images/React.png" alt="React" loading="lazy" />React Native</li>
+                    <li><img src="/public/images/ionic.avif" alt="Ionic" loading="lazy" />Ionic</li>
+                    <li><img src="/public/images/kotlin.avif" alt="Kotlin" loading="lazy" />Kotlin</li>
+                </ul>
+            </div>
+            <div class="tech-row">
+                <h3>Frontend Technologies</h3>
+                <ul class="tech-list">
+                    <li><img src="/public/images/React.png" alt="React" loading="lazy" />React Js</li>
+                    <li><img src="/public/images/angular.avif" alt="Angular" loading="lazy" />Angular</li>
+                    <li><img src="/public/images/vuejs.avif" alt="Vue.js" loading="lazy" />Vue Js</li>
+                    <li><img src="/public/images/html5.avif" alt="HTML5" loading="lazy" />HTML 5</li>
+                    <li><img src="/public/images/css3.avif" alt="CSS3" loading="lazy" />CSS 3</li>
+                </ul>
+            </div>
+            <div class="tech-row">
+                <h3>Backend Technologies</h3>
+                <ul class="tech-list">
+                    <li><img src="/public/images/nodejs-img.avif" alt="Node.js" loading="lazy" />Node Js</li>
+                    <li><img src="/public/images/php.avif" alt="PHP" loading="lazy" />PHP</li>
+                    <li><img src="/public/images/dotnet.avif" alt=".NET" loading="lazy" />.NET</li>
+                    <li><img src="/public/images/java.avif" alt="Java" loading="lazy" />Java</li>
+                    <li><img src="/public/images/python.avif" alt="Python" loading="lazy" />Python</li>
+                    <li><img src="/public/images/rais.avif" alt="Ruby on Rails" loading="lazy" />Rails</li>
+                </ul>
+            </div>
+            <div class="tech-row">
+                <h3>Database</h3>
+                <ul class="tech-list">
+                    <li><img src="/public/images/mysql.avif" alt="MySQL" loading="lazy" />My Sql</li>
+                    <li><img src="/public/images/mongodb-img.avif" alt="MongoDB" loading="lazy" />Mongo Db</li>
+                    <li><img src="/public/images/mysql-img.avif" alt="Microsoft SQL Server" loading="lazy" />MsSQL</li>
+                    <li><img src="/public/images/oracle.avif" alt="Oracle" loading="lazy" />Oracle</li>
+                    <li><img src="/public/images/firebase.avif" alt="Firebase" loading="lazy" />FireBase</li>
+                </ul>
+            </div>
+            <div class="tech-row">
+                <h3>Infra and DevOps</h3>
+                <ul class="tech-list">
+                    <li><img src="/public/images/aws.avif" alt="Amazon Web Services" loading="lazy" />AWS</li>
+                    <li><img src="/public/images/google-cloud.avif" alt="Google Cloud" loading="lazy" />Google Cloud</li>
+                    <li><img src="/public/images/jenkins.avif" alt="Jenkins" loading="lazy" />Jenkins</li>
+                    <li><img src="/public/images/gradle.avif" alt="Gradle" loading="lazy" />Gradle</li>
+                    <li><img src="/public/images/azure.avif" alt="Microsoft Azure" loading="lazy" />Azure</li>
+                    <li><img src="/public/images/selenium.avif" alt="Selenium" loading="lazy" />Selenium</li>
+                </ul>
             </div>
         </div>
     </section>
-    <section id="technology" class="technology">
-        <div class="container">
-            <h2 class="tech-title">Technologies &amp; Platforms</h2>
-            <p class="tech-text">
-                At HammerByte, we use modern technologies and platforms to deliver scalable, secure, and high-performing
-                IT services — from website design and web applications to mobile apps and other digital products.
-                Our tech stack stays current with industry practice while matching each client's needs.
-            </p>
-            <div class="tech-category">
-                <h2>Mobile Technologies</h2>
-                <div class="tech-grid">
-                    <div class="tech-item">
-                        <img src="/public/images/android.avif" alt="Android" />
-                        <p>Android</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/apple-img.avif" alt="iOS" />
-                        <p>iOS</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/flutter.avif" alt="Flutter" />
-                        <p>Flutter</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/React.png" alt="React" />
-                        <p>React Native</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/ionic.avif" alt="Ionic" />
-                        <p>Ionic</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/kotlin.avif" alt="Kotlin" />
-                        <p>Kotlin</p>
-                    </div>
-                </div>
+
+    <section id="faq" class="section section-paper">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="eyebrow">FAQ</p>
+                <h2>Questions about our IT services</h2>
             </div>
-            <!-- Frontend Technologies -->
-            <div class="tech-category">
-                <h2>Frontend Technologies</h2>
-                <div class="tech-grid">
-                    <div class="tech-item">
-                        <img src="/public/images/React.png" alt="React" />
-                        <p>React Js</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/angular.avif" alt="Angular" />
-                        <p>Angular</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/vuejs.avif" alt="Vue.js" />
-                        <p>Vue Js</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/html5.avif" alt="HTML5" />
-                        <p>HTML 5</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/css3.avif" alt="CSS3" />
-                        <p>CSS 3</p>
-                    </div>
-                </div>
-            </div>
-            <div class="tech-category">
-                <h2>Backend Technologies</h2>
-                <div class="tech-grid">
-                    <div class="tech-item">
-                        <img src="/public/images/nodejs-img.avif" alt="Node.js" />
-                        <p>Node Js</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/php.avif" alt="PHP" />
-                        <p>PHP</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/dotnet.avif" alt=".NET" />
-                        <p>.NET</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/java.avif" alt="Java" />
-                        <p>Java</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/python.avif" alt="Python" />
-                        <p>Python</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/rais.avif" alt="Ruby on Rails" />
-                        <p>Rails</p>
-                    </div>
-                </div>
-            </div>
-            <div class="tech-category">
-                <h2>Database</h2>
-                <div class="tech-grid">
-                    <div class="tech-item">
-                        <img src="/public/images/mysql.avif" alt="MySQL" />
-                        <p>My Sql</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/mongodb-img.avif" alt="MongoDB" />
-                        <p>Mongo Db</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/mysql-img.avif" alt="Microsoft SQL Server" />
-                        <p>MsSQL</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/oracle.avif" alt="Oracle" />
-                        <p>Oracle</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/firebase.avif" alt="Firebase" />
-                        <p>FireBase</p>
-                    </div>
-                </div>
-            </div>
-            <div class="tech-category">
-                <h2>Infra and DevOps</h2>
-                <div class="tech-grid">
-                    <div class="tech-item">
-                        <img src="/public/images/aws.avif" alt="Amazon Web Services" />
-                        <p>AWS</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/google-cloud.avif" alt="Google Cloud" />
-                        <p>Google Cloud</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/jenkins.avif" alt="Jenkins" />
-                        <p>Jenkins</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/gradle.avif" alt="Gradle" />
-                        <p>Gradle</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/azure.avif" alt="Microsoft Azure" />
-                        <p>Azure</p>
-                    </div>
-                    <div class="tech-item">
-                        <img src="/public/images/selenium.avif" alt="Selenium" />
-                        <p>Selenium</p>
-                    </div>
-                </div>
+            <div class="faq-list">
+                <details>
+                    <summary><h3>What IT services does HammerByte provide?</h3></summary>
+                    <p>HammerByte provides IT services including website design, web application development, mobile application development for Android and iOS, and digital product development such as games, desktop software, and IoT systems.</p>
+                </details>
+                <details>
+                    <summary><h3>Does HammerByte design websites?</h3></summary>
+                    <p>Yes. HammerByte designs websites and builds data-driven web applications with modern, responsive layouts and secure, scalable backends.</p>
+                </details>
+                <details>
+                    <summary><h3>Does HammerByte develop mobile applications?</h3></summary>
+                    <p>Yes. HammerByte builds mobile applications for Android and iOS using Flutter, React Native, Android Studio, and Java.</p>
+                </details>
+                <details>
+                    <summary><h3>Where is HammerByte located?</h3></summary>
+                    <p>HammerByte is an IT company in Nadiad, Gujarat, India, at 206 Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road, Nadiad 387001. We work with clients in Gujarat and internationally.</p>
+                </details>
+                <details>
+                    <summary><h3>Is HammerByte an IT company in Nadiad for software and website development?</h3></summary>
+                    <p>Yes. HammerByte is one of the IT companies in Nadiad offering software development, website development, and mobile app development for businesses across Gujarat and beyond.</p>
+                </details>
+                <details>
+                    <summary><h3>Does HammerByte offer internships near me in Nadiad?</h3></summary>
+                    <p>Yes. If you are looking for an internship near me in Nadiad, HammerByte offers internships and early-career roles. Apply on our <a href="/careers">careers page</a> or connect on LinkedIn.</p>
+                </details>
+                <details>
+                    <summary><h3>Which industries does HammerByte work with?</h3></summary>
+                    <p>HammerByte builds software for education and EdTech, healthcare, retail and e-commerce, manufacturing and engineering, nonprofits, and security. Work includes university platforms, corporate websites, food-ordering apps, and custom business tools.</p>
+                </details>
+                <details>
+                    <summary><h3>How do I hire HammerByte for a website or app?</h3></summary>
+                    <p>Share your name and phone on this page, email <a href="mailto:support@hammerbyte.co.in">support@hammerbyte.co.in</a>, or call <a href="tel:+919725837442">+91 97258-37442</a>. We respond within 48 hours to discuss your website, mobile app, or custom software project.</p>
+                </details>
             </div>
         </div>
     </section>
-    <section id="faq" class="faq">
-        <div class="container">
-            <h2 class="faq-title">Questions about our IT services</h2>
-            <div class="faq-item">
-                <h3>What IT services does HammerByte provide?</h3>
-                <p>
-                    HammerByte provides IT services including website design, web application development, mobile
-                    application development for Android and iOS, and digital product development such as games, desktop
-                    software, and IoT systems.
-                </p>
+
+    <section id="contact" class="section">
+        <div class="wrap split">
+            <div>
+                <p class="eyebrow">Contact</p>
+                <h2>Start your website, app, or software project</h2>
+                <p>Tell us what you need — a new website, a mobile app, or custom software. We reply within 48 hours.</p>
+                <ul class="contact-details">
+                    <li><a href="mailto:support@hammerbyte.co.in">support@hammerbyte.co.in</a></li>
+                    <li><a href="tel:+919725837442">+91 97258-37442</a></li>
+                    <li>206, Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road, Nadiad, Gujarat 387001</li>
+                </ul>
             </div>
-            <div class="faq-item">
-                <h3>Does HammerByte design websites?</h3>
-                <p>
-                    Yes. HammerByte designs websites and builds data-driven web applications with modern, responsive
-                    layouts and secure, scalable backends.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>Does HammerByte develop mobile applications?</h3>
-                <p>
-                    Yes. HammerByte builds mobile applications for Android and iOS using Flutter, React Native, Android
-                    Studio, and Java.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>Where is HammerByte located?</h3>
-                <p>
-                    HammerByte is an IT company in Nadiad, Gujarat, India, at 206 Beverly Arcade, Near Woodland
-                    Restaurant, Maha Gujarat Hospital Road, Nadiad 387001. We work with clients in Gujarat and
-                    internationally.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>Is HammerByte an IT company in Nadiad for software and website development?</h3>
-                <p>
-                    Yes. HammerByte is one of the IT companies in Nadiad offering software development, website
-                    development, and mobile app development for businesses across Gujarat and beyond.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>Does HammerByte offer internships near me in Nadiad?</h3>
-                <p>
-                    Yes. If you are looking for an internship near me in Nadiad, HammerByte offers internships and
-                    early-career roles. Apply on our
-                    <a href="/careers">careers page</a>
-                    or connect on LinkedIn.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>Which industries does HammerByte work with?</h3>
-                <p>
-                    HammerByte builds software for education and EdTech, healthcare, retail and e-commerce,
-                    manufacturing and engineering, nonprofits, and security. Work includes university platforms,
-                    corporate websites, food-ordering apps, and custom business tools.
-                </p>
-            </div>
-            <div class="faq-item">
-                <h3>How do I hire HammerByte for a website or app?</h3>
-                <p>
-                    Share your name and phone on this page, email
-                    <a href="mailto:support@hammerbyte.co.in">support@hammerbyte.co.in</a>,
-                    or call <a href="tel:+919725837442">+91 97258-37442</a>. We respond within 48 hours to discuss
-                    your website, mobile app, or custom software project.
-                </p>
+            <div class="card">
+                <form id="inquiry-form" class="inquiry-form" novalidate>
+                    <label for="inquiry-name">Your Name</label>
+                    <input id="inquiry-name" type="text" name="name" placeholder="Enter your name here" required autocomplete="name" />
+                    <label for="inquiry-phone">Your Phone</label>
+                    <input id="inquiry-phone" type="tel" name="phone" placeholder="Enter your phone here" required autocomplete="tel" />
+                    <label for="inquiry-email">Your Email Address</label>
+                    <input id="inquiry-email" type="email" name="email" placeholder="Enter your email here (optional)" autocomplete="email" />
+                    <button id="inquiry-submit" class="btn btn-primary" type="submit" disabled>Submit Your Inquiry</button>
+                    <p id="inquiry-status" class="inquiry-status" role="status" hidden></p>
+                </form>
             </div>
         </div>
     </section>
     </main>
-    <footer class="footer-section">
-        <div class="container footer-content">
-            <div class="footer-left">
-                <h2>Careers & Technology Partners</h2>
-                <p>Looking for an <b>internship near me</b> in Nadiad, or a full-time role at an IT company in Nadiad?
-                    See open positions and apply online at HammerByte.</p>
-                <p>
-                    <a href="/careers">View careers and apply</a>
-                    or connect over
-                    <a href="https://www.linkedin.com/in/priya-rajesh-46b148382/" rel="nofollow"
-                        target="_blank">LinkedIn</a>
-                </p>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div class="split">
+                <div>
+                    <h2>Careers &amp; Technology Partners</h2>
+                    <p>Looking for an <b>internship near me</b> in Nadiad, or a full-time role at an IT company in Nadiad?
+                        See open positions and apply online at HammerByte.</p>
+                    <p>
+                        <a href="/careers">View careers and apply</a>
+                        or connect over
+                        <a href="https://www.linkedin.com/in/priya-rajesh-46b148382/" rel="nofollow" target="_blank">LinkedIn</a>
+                    </p>
+                </div>
                 <div class="partner-logos">
-                    <img src="/public/images/aws.avif" alt="Amazon Web Services" />
-                    <img src="/public/images/debian.avif" alt="Debian" />
-                    <img src="/public/images/microsoft.avif" alt="Microsoft" />
-                    <img src="/public/images/hostinger.avif" alt="Hostinger" />
+                    <img src="/public/images/aws.avif" alt="Amazon Web Services" loading="lazy" />
+                    <img src="/public/images/debian.avif" alt="Debian" loading="lazy" />
+                    <img src="/public/images/microsoft.avif" alt="Microsoft" loading="lazy" />
+                    <img src="/public/images/hostinger.avif" alt="Hostinger" loading="lazy" />
                 </div>
             </div>
-            <div class="divider"></div>
-            <div id="contact" class="footer-right">
-                <h2>Start your website, app, or software project</h2>
-                <div class="contact-row">
-                    <a href="mailto:support@hammerbyte.co.in">support@hammerbyte.co.in</a>
-                    <a href="tel:+919725837442">+91 97258-37442</a>
-                </div>
-                <p class="address">206, Beverly Arcade, Near Woodland Restaurant, Maha Gujarat Hospital Road, Nadiad,
-                    Gujarat 387001</p>
-                <p>Tell us what you need — a new website, a mobile app, or custom software. We reply within 48 hours.</p>
-                <form id="inquiry-form" class="inquiry-form" novalidate>
-                    <div class="email-desc">
-                        <label for="inquiry-name">Your Name</label>
-                        <input id="inquiry-name" type="text" name="name" placeholder="Enter your name here" required autocomplete="name" />
-                    </div>
-                    <div class="email-desc">
-                        <label for="inquiry-phone">Your Phone</label>
-                        <input id="inquiry-phone" type="tel" name="phone" placeholder="Enter your phone here" required autocomplete="tel" />
-                    </div>
-                    <div class="email-desc">
-                        <label for="inquiry-email">Your Email Address</label>
-                        <input id="inquiry-email" type="email" name="email" placeholder="Enter your email here (optional)" autocomplete="email" />
-                    </div>
-                    <div class="submit-section">
-                        <button id="inquiry-submit" class="submit-btn" type="submit" disabled>Submit Your Inquiry</button>
-                        <p id="inquiry-status" class="inquiry-status" hidden></p>
-                    </div>
-                </form>
-            </div>
-        </div>
-        <!-- Bottom -->
-        <div class="footer-bottom">
-            <div class="social">
+            <div class="footer-bottom">
+                <p>HammerByte © 2026. All rights reserved.</p>
+                <div class="social">
                 <a href="https://youtube.com/" rel="noopener" target="_blank" aria-label="HammerByte on YouTube">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -1054,7 +781,7 @@
                     </svg>
                 </a>
             </div>
-            <p>HammerByte © 2026. All rights reserved.</p>
+            </div>
         </div>
     </footer>
     <a
@@ -1078,13 +805,11 @@
         <div class="hb-consult-modal-backdrop" data-consult-dismiss></div>
         <div class="hb-consult-modal-panel" role="dialog" aria-modal="true" aria-labelledby="hb-consult-modal-title">
             <button type="button" class="hb-consult-modal-close" data-consult-dismiss aria-label="Close">×</button>
-            <p class="hb-consult-modal-eyebrow">Enterprise automation</p>
+            <p class="eyebrow">Enterprise automation</p>
             <h2 id="hb-consult-modal-title">Need help automating operations?</h2>
-            <p>
-                Book a free 30-minute consultation with HammerByte. We will map your workflow pain points and outline a practical next step.
-            </p>
+            <p>Book a free 30-minute consultation with HammerByte. We will map your workflow pain points and outline a practical next step.</p>
             <div class="hb-consult-modal-actions">
-                <a class="hero-cta" href="/consultation">Book free consult</a>
+                <a class="btn btn-primary" href="/consultation">Book free consult</a>
                 <button type="button" class="hb-consult-modal-dismiss" data-consult-dismiss>Maybe later</button>
             </div>
         </div>

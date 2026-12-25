@@ -432,7 +432,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
  * tenders found get all those categories. Each new tender goes straight to the AI scope check (aiSink),
  * which runs in the background as the scan user while the scraping carries on.
  */
-async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, createAiSink = null }) {
+async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, createAiSink = null, categoryIds = null }) {
     const start = String(dateRange?.start || "").trim();
     const end = String(dateRange?.end || "").trim();
     const trackRun = runId >= 1;
@@ -465,7 +465,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
 
-    const groups = await getAllActiveGemSearchKeywordGroups();
+    const groups = await getAllActiveGemSearchKeywordGroups({ category_ids: categoryIds });
     if (groups === null || !groups.length) {
         await finishRun({
             status: GEM_TENDER_SCAN_STATUSES.FAILED,
@@ -677,6 +677,7 @@ export function enqueueGemScanJob({
     createdBy = null,
     onInserted = null,
     createAiSink = null,
+    categoryIds = null,
 }) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
     queueTail = queueTail
@@ -687,6 +688,7 @@ export function enqueueGemScanJob({
                     dateRange,
                     createdBy,
                     createAiSink,
+                    categoryIds,
                 });
             }
             return runGemScan({ runId: Number(runId), keywords, createdBy, onInserted });

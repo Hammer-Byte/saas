@@ -86,14 +86,62 @@
 
     // "Run as" list comes from the page data; hidden when the user may not pick someone else.
     function fillScanRunAs() {
-        const users = window.__GEM_AI_SCAN__?.runAsUsers || [];
+        const users = window.__GEM_SCAN_PAGE__?.runAsUsers || [];
         if (!scanRunAsSelect || !scanRunAsWrap) return;
         scanRunAsWrap.classList.toggle("d-none", users.length < 2);
-        const currentId = Number(window.__GEM_AI_SCAN__?.currentUserId);
+        const currentId = Number(window.__GEM_SCAN_PAGE__?.currentUserId);
         scanRunAsSelect.replaceChildren(
             ...users.map((user) => new Option(user.name, user.id, false, Number(user.id) === currentId)),
         );
     }
+
+    // One checkbox per active category; only the ticked ones are scanned. Categories without search keywords are disabled.
+    const scanCategoriesBox = document.getElementById("gem-scan-categories");
+    const scanCategoriesHint = document.getElementById("gem-scan-categories-hint");
+
+    function selectedScanCategoryIds() {
+        return [...(scanCategoriesBox?.querySelectorAll("input[type=checkbox]:checked") || [])].map((input) =>
+            Number(input.value),
+        );
+    }
+
+    function showScanCategoryHint() {
+        if (!scanCategoriesHint) return;
+        const count = selectedScanCategoryIds().length;
+        scanCategoriesHint.textContent = count
+            ? `${count} categor${count === 1 ? "y" : "ies"} will be scanned.`
+            : "Tick at least one category.";
+    }
+
+    function fillScanCategories() {
+        if (!scanCategoriesBox) return;
+        const active = state.tenderCategories.filter((category) => Number(category.active) !== 0);
+        scanCategoriesBox.innerHTML = active.length
+            ? active
+                  .map((category) => {
+                      const count = Number(category.keyword_count || 0);
+                      return `<div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="gem-scan-cat-${category.id}" value="${category.id}" ${count ? "checked" : "disabled"} />
+                        <label class="form-check-label ${count ? "" : "text-secondary"}" for="gem-scan-cat-${category.id}">
+                            ${escapeHtml(category.name)}
+                            <span class="small text-secondary">${count ? `· ${count} search keyword${count === 1 ? "" : "s"}` : "· no search keywords"}</span>
+                        </label>
+                    </div>`;
+                  })
+                  .join("")
+            : '<span class="text-secondary small">No active categories.</span>';
+        showScanCategoryHint();
+    }
+
+    scanCategoriesBox?.addEventListener("change", showScanCategoryHint);
+    document.getElementById("gem-scan-categories-all")?.addEventListener("click", () => {
+        scanCategoriesBox?.querySelectorAll("input[type=checkbox]:not(:disabled)").forEach((input) => (input.checked = true));
+        showScanCategoryHint();
+    });
+    document.getElementById("gem-scan-categories-none")?.addEventListener("click", () => {
+        scanCategoriesBox?.querySelectorAll("input[type=checkbox]").forEach((input) => (input.checked = false));
+        showScanCategoryHint();
+    });
 
     function openScanDateModal() {
         if (!scanDateModalElement || !scanDateForm) return;
@@ -102,6 +150,7 @@
         if (scanDateStart) scanDateStart.value = defaults.start;
         if (scanDateEnd) scanDateEnd.value = defaults.end;
         fillScanRunAs();
+        fillScanCategories();
         bootstrap.Modal.getOrCreateInstance(scanDateModalElement).show();
     }
 
@@ -120,11 +169,17 @@
             showAlert(scanDateFormAlert, "Start date must be on or before end date.");
             return;
         }
+        const category_ids = selectedScanCategoryIds();
+        if (!category_ids.length) {
+            showAlert(scanDateFormAlert, "Tick at least one category to scan.");
+            return;
+        }
         if (scanDateSubmitButton) scanDateSubmitButton.disabled = true;
         try {
             const { ok, data } = await apiRequest("/api/gem-scanner/scan", "POST", {
                 start,
                 end,
+                category_ids,
                 ...(scanRunAsSelect && !scanRunAsWrap.classList.contains("d-none") && scanRunAsSelect.value
                     ? { run_as_user_id: Number(scanRunAsSelect.value) }
                     : {}),

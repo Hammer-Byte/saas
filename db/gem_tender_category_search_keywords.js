@@ -58,7 +58,8 @@ export async function deleteGemTenderCategorySearchKeywordByName({ tender_catego
  * (case-insensitive) with all the categories that own it. Returns null when the query fails.
  * @returns {Promise<{ keyword: string, categories: { id: number, name: string, kind: string|null }[] }[]|null>}
  */
-export async function getAllActiveGemSearchKeywordGroups() {
+/** `category_ids` (optional) limits the groups to those categories; a shared keyword keeps only the chosen ones. */
+export async function getAllActiveGemSearchKeywordGroups({ category_ids = null } = {}) {
     const rows = await executeSQLQuery(
         (sql) => sql`
             SELECT
@@ -79,9 +80,11 @@ export async function getAllActiveGemSearchKeywordGroups() {
             return null;
         });
     if (rows === null) return null;
+    const wanted = Array.isArray(category_ids) ? new Set(category_ids.map(Number)) : null;
 
     const byKeyword = new Map();
     for (const row of rows) {
+        if (wanted && !wanted.has(Number(row.category_id))) continue;
         const key = String(row.keyword || "").trim().toLowerCase();
         if (!key) continue;
         if (!byKeyword.has(key)) byKeyword.set(key, { keyword: String(row.keyword).trim(), categories: [] });

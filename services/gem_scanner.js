@@ -51,6 +51,7 @@ export async function enqueueGemDateRangeScan({
     skipIfActive = false,
     triggeredBy = null,
     triggerSource = "manual",
+    categoryIds = null,
 } = {}) {
     const defaults = defaultGemScanDateRange();
     const parsed = parseGemScanDateRange({
@@ -71,14 +72,17 @@ export async function enqueueGemDateRangeScan({
     }
 
     // The scan searches every active category's search keywords, so there must be at least one.
-    const keywordGroups = await getAllActiveGemSearchKeywordGroups();
+    const selectedCategoryIds = Array.isArray(categoryIds) && categoryIds.length ? categoryIds.map(Number) : null;
+    const keywordGroups = await getAllActiveGemSearchKeywordGroups({ category_ids: selectedCategoryIds });
     if (keywordGroups === null) {
         return { ok: false, error: "Could not load the category search keywords" };
     }
     if (!keywordGroups.length) {
         return {
             ok: false,
-            error: "No active category has a search keyword. Add search keywords to a category first.",
+            error: selectedCategoryIds
+                ? "None of the selected categories is active with a search keyword."
+                : "No active category has a search keyword. Add search keywords to a category first.",
         };
     }
 
@@ -103,6 +107,7 @@ export async function enqueueGemDateRangeScan({
         dateRange: { start: parsed.start, end: parsed.end },
         createdBy: actorId,
         createAiSink: createGemScanAiSink,
+        categoryIds: selectedCategoryIds,
     });
     if (!job) {
         return { ok: false, error: "Failed to queue GeM scan" };
@@ -159,6 +164,7 @@ export async function startGemScannerScan({ body, cookie, set }) {
         createdBy: actorId,
         triggeredBy: currentUser.id,
         triggerSource: "manual",
+        categoryIds: body?.category_ids,
     });
 
     if (!queued.ok) {
