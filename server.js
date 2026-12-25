@@ -10,6 +10,7 @@ import { uiRoutes } from "./routes/ui.js";
 import { apiRoutes } from "./routes/api.js";
 import { SWAGGER } from "./constants.js";
 import { getMaxRequestBodySize } from "./libs/upload_limits.js";
+import { versionPublicAssets } from "./libs/asset_version.js";
 
 const { HEADERS } = hammerbyteUtils.CONSTANTS.SAAS;
 
@@ -63,7 +64,7 @@ app.decorate("render", async (template, data = {}) => {
     const viewsDir = join(import.meta.dir, "views");
     const path = join(viewsDir, `${template}.ejs`);
     const html = await ejs.renderFile(path, data, { views: [viewsDir] });
-    return new Response(html, { headers: { "Content-Type": "text/html" } });
+    return new Response(versionPublicAssets(html), { headers: { "Content-Type": "text/html" } });
 });
 
 // 3. Plugin the separated routes
