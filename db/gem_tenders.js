@@ -57,6 +57,8 @@ export async function createGemTender({
     emd_amount = 0,
     is_product = false,
     is_service = false,
+    assignee_user_id = null,
+    requires_review = false,
 }) {
     const quantityValue = Number(quantity);
     const safeQuantity =
@@ -127,6 +129,10 @@ export async function createGemTender({
                     emd_amount: safeEmdAmount,
                     ...(is_product ? { is_product: true } : {}),
                     ...(is_service ? { is_service: true } : {}),
+                    ...(assignee_user_id != null && Number(assignee_user_id) >= 1
+                        ? { assignee_user_id: Number(assignee_user_id) }
+                        : {}),
+                    ...(requires_review ? { requires_review: true } : {}),
                 },
                 "category_group_id",
                 "tender_category_id",
@@ -158,6 +164,8 @@ export async function createGemTender({
                 "emd_amount",
                 ...(is_product ? ["is_product"] : []),
                 ...(is_service ? ["is_service"] : []),
+                ...(assignee_user_id != null && Number(assignee_user_id) >= 1 ? ["assignee_user_id"] : []),
+                ...(requires_review ? ["requires_review"] : []),
             )}
         `,
     )

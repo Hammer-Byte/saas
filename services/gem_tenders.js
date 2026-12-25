@@ -1131,8 +1131,9 @@ export async function bulkChangeGemTenderStages({ body, cookie, set }) {
 }
 
 /**
- * An AI analysis + action needs an assignee (stage and eligibility can't be set without one). An unassigned
- * tender is assigned to `currentUser`; an assigned one must already be theirs (or they manage all tenders).
+ * An AI analysis + action needs an assignee (stage and eligibility can't be set without one). Tenders a scan or
+ * "Add tenders" creates are already assigned to the user who ran it, so this normally just checks that. An older
+ * unassigned tender is assigned to `currentUser`; one assigned to somebody else is refused unless they manage all.
  * Returns { ok, claimed, message }.
  */
 export async function claimGemTenderForAiAction({

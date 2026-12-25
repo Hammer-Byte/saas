@@ -1572,6 +1572,9 @@ export const processTender = async ({
                 extracted_text: extractedText,
                 is_product: assignedTypeFlags.is_product,
                 is_service: assignedTypeFlags.is_service,
+                // Whoever scans / adds the tender owns it. It stays "requires review" until the AI decides.
+                assignee_user_id: scanUserId,
+                requires_review: !!scanUserId,
             });
 
             if (!tenderRowId) {
@@ -1590,7 +1593,8 @@ export const processTender = async ({
                     user_id: scanUserId,
                     activity:
                         `Added by GeM ${how}` +
-                        (assignedCategoryNames.length ? ` (category ${assignedCategoryNames.join(", ")})` : ""),
+                        (assignedCategoryNames.length ? ` (category ${assignedCategoryNames.join(", ")})` : "") +
+                        ". Assigned to them, requires review until the AI scope check answers",
                 });
             }
 
@@ -1913,141 +1917,6 @@ export const searchTendersByKeyword = async (
     return finalizeScanResult(result);
 };
 
-/**
- * Advance-search by Bid End Date (From)/(To); insert every new tender in the results.
- */
-const SCAN_RESTART_LIMIT = 2;
-const SCAN_RESTART_WAIT_MS = 10 * 60 * 1000;
-
-export const searchTendersByDateRange = async (
-    driver,
-    {
-        start,
-        end,
-        scanUserId = null,
-        shouldStop = null,
-        onProgress = null,
-    },
-) => {
-    const startKey = String(start || "").trim();
-    const endKey = String(end || "").trim();
-    const label = `dates ${startKey} → ${endKey}`;
-    const result = createScanResult(label, GEM_SEARCH_MODES.ADVANCE_SEARCH);
-    result.item_type = "date_range";
-    setScanProgressHook(result, onProgress);
-
-    if (!startKey || !endKey) {
-        result.error = "Start and end dates are required";
-        return finalizeScanResult(result);
-    }
-
-    const startDisplay = toGemDisplayDate(startKey);
-    const endDisplay = toGemDisplayDate(endKey);
-    if (!startDisplay || !endDisplay) {
-        result.error = "Invalid start/end dates";
-        return finalizeScanResult(result);
-    }
-
-    try {
-        await ensureTenderStorage();
-
-        const knownTenderIds = await getAllGemTenderIds();
-        const missingTextByTenderId = new Map();
-        for (const row of await getGemTendersMissingExtractedText()) {
-            const key = String(row?.tender_id || "").trim();
-            if (key) missingTextByTenderId.set(key, row);
-        }
-        logger.info(
-            `Date-range scan skip cache: ${knownTenderIds.size} existing` +
-                (missingTextByTenderId.size
-                    ? `, ${missingTextByTenderId.size} missing text`
-                    : ""),
-        );
-
-        const page = new GemPage(driver, GEM_URL);
-        const openAndSearch = async () => {
-            await page.open();
-            const prepared = await page.prepareDateRangeSearch({ startDisplay, endDisplay });
-            if (!prepared?.start?.ok || !prepared?.end?.ok) {
-                const describe = (side, side_result) => {
-                    if (side_result?.ok) return null;
-                    const parts = [`${side}:${side_result?.reason || "failed"}`];
-                    if (side_result?.selector) parts.push(`selector=${side_result.selector}`);
-                    if (side_result?.wanted) parts.push(`wanted=${side_result.wanted}`);
-                    if (side_result?.got !== undefined) parts.push(`got=${JSON.stringify(side_result.got)}`);
-                    return parts.join(" ");
-                };
-                const reason = [describe("from", prepared?.start), describe("to", prepared?.end)]
-                    .filter(Boolean)
-                    .join(", ");
-                throw new Error(`Could not set GeM bid end dates (${reason})`);
-            }
-            logger.info(`Advance-search date range: start=${startDisplay} end=${endDisplay}`);
-        };
-
-        // If GeM stops answering (pager dead, connections reset), wait and restart the search from the
-        // page it was on instead of ending the run. Tenders already added are skipped without any request.
-        for (let restart = 0; ; restart++) {
-            try {
-                await openAndSearch();
-                await crawlSearchResultPages({
-                    driver,
-                    page,
-                    result,
-                    label,
-                    first_result_only: false,
-                    shouldStop,
-                    knownTenderIds,
-                    missingTextByTenderId,
-                    scanUserId,
-                    category_group_id: null,
-                    tender_category_id: null,
-                    startPage: result.resume_from || 1,
-                    // Used when GeM's pager breaks mid-scan: search again from scratch with the same dates.
-                    reopenSearch: async () => {
-                        await openAndSearch();
-                        await page.clickSearch();
-                        await page.waitForSearchSettled();
-                        await page.bidCardContainer();
-                    },
-                });
-                break;
-            } catch (error) {
-                const stopping = result.stopped || (shouldStop && shouldStop());
-                if (restart >= SCAN_RESTART_LIMIT || stopping) throw error;
-                const message = String(error?.message || error).slice(0, 200);
-                result.restarts = restart + 1;
-                logger.error(
-                    `[scan] ${label}: ${message} — restarting the search from page ${result.resume_from || 1} ` +
-                        `in ${SCAN_RESTART_WAIT_MS / 60000} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
-                );
-                recordScanTender(result, "skipped", {
-                    tender_id: `page ${result.resume_from || 1}`,
-                    reason: `GeM stopped answering (${message}); restart ${restart + 1}/${SCAN_RESTART_LIMIT} in ${SCAN_RESTART_WAIT_MS / 60000} min`,
-                });
-                const waitUntil = Date.now() + SCAN_RESTART_WAIT_MS;
-                while (Date.now() < waitUntil) {
-                    if (shouldStop && shouldStop()) {
-                        result.stopped = true;
-                        break;
-                    }
-                    markScanCurrent(
-                        result,
-                        `GeM stopped answering — restarting from page ${result.resume_from || 1} in ${Math.ceil((waitUntil - Date.now()) / 60000)} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
-                    );
-                    await sleep(driver, Math.min(15000, Math.max(0, waitUntil - Date.now())));
-                }
-                if (result.stopped) break;
-            }
-        }
-    } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error(`Date-range scan failed for "${label}": ${message}`);
-        result.error = message.slice(0, 1000);
-    }
-
-    return finalizeScanResult(result);
-};
 
 /**
  * One category search keyword: GeM /all-bids, Contains search for the keyword with the Bid End Date range,

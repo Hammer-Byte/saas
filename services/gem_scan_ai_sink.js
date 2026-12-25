@@ -84,7 +84,7 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
         try {
             const tender = await getGemTenderById({ id: job.tenderRowId });
             if (!tender) throw new Error("Tender not found after adding");
-            const criteria = checkGemTenderAiJobCriteria(tender);
+            const criteria = checkGemTenderAiJobCriteria(tender, currentUser.id);
             if (!criteria.matches) {
                 await createGemTenderAiBatchItem({
                     ...item,

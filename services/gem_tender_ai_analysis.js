@@ -343,7 +343,7 @@ export async function getGemTenderAiSetupError() {
 
 /**
  * "Add tenders" with the AI box ticked: each newly added tender (GeM bid number) that passes the AI scan's checks
- * (text, active, no assignee) gets analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
+ * (text, active, not owned by someone else) gets analysis + action as `currentUser`; the rest are skipped. Recorded as one AI run in History.
  * Never throws: the tenders are already added whatever happens here.
  */
 export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser, scanRunId = null }) {
@@ -375,7 +375,7 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser,
             try {
                 const tender = rowId ? await getGemTenderById({ id: rowId }) : null;
                 if (!tender) throw new Error("Tender not found after adding");
-                const criteria = checkGemTenderAiJobCriteria(tender);
+                const criteria = checkGemTenderAiJobCriteria(tender, currentUser.id);
                 if (!criteria.matches) {
                     await createGemTenderAiBatchItem({
                         ...item,

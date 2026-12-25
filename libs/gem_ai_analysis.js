@@ -133,14 +133,16 @@ export function checkGemTenderAiCriteria(tender) {
 }
 
 /**
- * Whether a tender added through "Add tenders" can go through AI analysis + action: it has text, is not
- * missed/unattended, and has no assignee. (The scan may have locked + hidden it as out of scope; that is fine,
- * the user asked for AI to decide.) Returns { matches, reason }.
+ * Whether a tender can go through AI analysis + action: it has text, is not missed/unattended, and is not
+ * assigned to somebody other than `ownerUserId` (the user who added it). Returns { matches, reason }.
  */
-export function checkGemTenderAiJobCriteria(tender) {
+export function checkGemTenderAiJobCriteria(tender, ownerUserId = null) {
     const no = (reason) => ({ matches: false, reason });
     if (!String(tender.extracted_text || "").trim()) return no("it has no extracted text");
     if (Number(tender.missed) || Number(tender.unattended)) return no("it is missed or unattended");
-    if (Number(tender.assignee_user_id) >= 1) return no("it already has an assignee");
+    const assigneeId = Number(tender.assignee_user_id);
+    if (assigneeId >= 1 && Number(ownerUserId) >= 1 && assigneeId !== Number(ownerUserId)) {
+        return no("it is assigned to someone else");
+    }
     return { matches: true, reason: "" };
 }

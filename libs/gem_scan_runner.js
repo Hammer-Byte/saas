@@ -20,7 +20,6 @@ import { openHeadlessFirefox, quitDriver } from "./gem_browser.js";
 import { cleanupCachedSourceMediaForClosedTenders } from "./gem_tender_source_files.js";
 import {
     GEM_SCAN_ITEM_OUTCOMES,
-    searchTendersByDateRange,
     searchTendersByKeyword,
     searchTendersByKeywordAndDates,
 } from "./tenderer/gem_crawler.js";
@@ -103,6 +102,33 @@ function failedResult(entry, message) {
         in_scope: 0,
         out_of_scope: 0,
         tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
+    };
+}
+
+/** A tender number that is already in the database: nothing to search on GeM, nothing to change. */
+function alreadyInSystemResult(entry) {
+    return {
+        ...failedResult(entry, null),
+        outcome: GEM_SCAN_ITEM_OUTCOMES.SKIPPED_ONLY,
+        total_records: 1,
+        cards_found: 1,
+        skipped_existing: 1,
+        tenders: {
+            inserted: [],
+            failed: [],
+            existing: [{ tender_id: entry.keyword }],
+            ra: [],
+            in_scope: [],
+            out_of_scope: [],
+        },
+        rows: [
+            {
+                page: 1,
+                tender_id: entry.keyword,
+                kind: "existing",
+                note: "Already in the system, so GeM was not searched",
+            },
+        ],
     };
 }
 
@@ -245,7 +271,8 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
     try {
         await cleanupCachedSourceMediaForClosedTenders();
 
-        driver = await openHeadlessFirefox({ label: "gem-scan" });
+        // Tender numbers already in the database are not searched on GeM at all.
+        const knownTenderIds = await getAllGemTenderIds();
 
         for (let position = 0; position < keywordList.length; position++) {
             if (stopRequested()) {
@@ -266,12 +293,17 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
 
             let result;
             try {
-                result = await searchTendersByKeyword(driver, {
+                if (initialItemType(entry) === "tender_number" && knownTenderIds.has(entry.keyword.toUpperCase())) {
+                    result = alreadyInSystemResult(entry);
+                } else {
+                    driver ||= await openHeadlessFirefox({ label: "gem-scan" });
+                    result = await searchTendersByKeyword(driver, {
                     ...entry,
                     scanUserId,
                     shouldStop: stopRequested,
                     onProgress: itemId ? createProgressWriter(itemId) : null,
-                });
+                    });
+                }
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 logger.error(`gem scan item "${entry.keyword}" failed: ${message}`);
@@ -393,174 +425,6 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
     await assignPrioritiesAfterScan();
 }
 
-async function runGemDateRangeScan({ runId, dateRange, createdBy = null }) {
-    const start = String(dateRange?.start || "").trim();
-    const end = String(dateRange?.end || "").trim();
-    const label = `dates ${start} → ${end}`;
-    const trackRun = runId >= 1;
-    const stopRequested = () => trackRun && stopRequests.has(runId);
-
-    if (!start || !end) {
-        throw new Error("Date-range scan needs start and end");
-    }
-
-    if (stopRequested()) {
-        await updateGemTenderScanRunById({
-            id: runId,
-            status: GEM_TENDER_SCAN_STATUSES.STOPPED,
-            tender_count: 0,
-            error_message: "Stopped before it started",
-            finished_on: getIstDateTime(),
-        });
-        stopRequests.delete(runId);
-        await notifyGemScanFinished({ runId });
-        return;
-    }
-
-    let scanUserId = Number(createdBy) >= 1 ? Number(createdBy) : null;
-    if (!scanUserId && trackRun) {
-        const run = await getGemTenderScanRunById({ id: runId });
-        scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
-    }
-
-
-    if (trackRun) {
-        await updateGemTenderScanRunById({
-            id: runId,
-            status: GEM_TENDER_SCAN_STATUSES.RUNNING,
-        });
-    }
-
-    let driver = null;
-    const totals = {
-        items: 1,
-        inserted: 0,
-        skippedExisting: 0,
-        skippedRa: 0,
-        failedTenders: 0,
-        inScope: 0,
-        outOfScope: 0,
-        vendorsAssigned: 0,
-        categoryCounts: {},
-        failedItems: 0,
-    };
-
-    try {
-        await cleanupCachedSourceMediaForClosedTenders();
-        driver = await openHeadlessFirefox({ label: "gem-scan" });
-
-        const itemId = trackRun
-            ? await createGemTenderScanRunItem({
-                  run_id: runId,
-                  position: 0,
-                  item_type: "date_range",
-                  label,
-                  search_mode: GEM_SEARCH_MODES.ADVANCE_SEARCH,
-                  started_on: getIstDateTime(),
-              })
-            : null;
-
-        let result;
-        try {
-            result = await searchTendersByDateRange(driver, {
-                start,
-                end,
-                scanUserId,
-                shouldStop: stopRequested,
-                onProgress: itemId ? createProgressWriter(itemId) : null,
-            });
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            logger.error(`gem date-range scan failed: ${message}`);
-            result = failedResult(
-                { keyword: label, search_mode: GEM_SEARCH_MODES.ADVANCE_SEARCH },
-                message,
-            );
-            result.item_type = "date_range";
-        }
-
-        totals.inserted += result.inserted;
-        totals.skippedExisting += result.skipped_existing;
-        totals.skippedRa += result.skipped_ra;
-        totals.failedTenders += result.failed;
-        totals.inScope += result.in_scope || 0;
-        totals.outOfScope += result.out_of_scope || 0;
-        totals.vendorsAssigned += result.vendors_assigned || 0;
-        mergeCategoryCounts(totals.categoryCounts, result.category_counts);
-        if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.FAILED) {
-            totals.failedItems += 1;
-        }
-
-        if (itemId) {
-            await finishGemTenderScanRunItem({
-                id: itemId,
-                item_type: "date_range",
-                matched_category_text: null,
-                outcome: result.outcome,
-                total_records: result.total_records,
-                expected_pages: result.expected_pages,
-                pages_scanned: result.pages_scanned,
-                ended_early: result.ended_early,
-                cards_found: result.cards_found,
-                inserted_count: result.inserted,
-                skipped_existing_count: result.skipped_existing,
-                skipped_ra_count: result.skipped_ra,
-                failed_count: result.failed,
-                in_scope_count: result.in_scope || 0,
-                out_of_scope_count: result.out_of_scope || 0,
-                error_message: result.error,
-                details: JSON.stringify(scanItemDetailsPayload(result)),
-                finished_on: getIstDateTime(),
-            });
-        }
-
-        let status = GEM_TENDER_SCAN_STATUSES.COMPLETED;
-        let summary = runSummary(totals);
-        if (result.stopped || stopRequested()) {
-            status = GEM_TENDER_SCAN_STATUSES.STOPPED;
-            summary = `Stopped by user — ${summary}`;
-        } else if (totals.failedItems === totals.items) {
-            status = GEM_TENDER_SCAN_STATUSES.FAILED;
-        } else if (totals.failedItems > 0 || totals.failedTenders > 0) {
-            status = GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS;
-        }
-
-        if (trackRun) {
-            await updateGemTenderScanRunById({
-                id: runId,
-                status,
-                tender_count: totals.inserted,
-                error_message: summary,
-                finished_on: getIstDateTime(),
-            });
-        }
-        logger.info(`gem scan ${runId} ${status} — ${summary} (date range)`);
-    } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error(`gem date-range scan ${runId} failed: ${message}`);
-        if (trackRun) {
-            await updateGemTenderScanRunById({
-                id: runId,
-                status: GEM_TENDER_SCAN_STATUSES.FAILED,
-                tender_count: totals.inserted,
-                error_message: `${message} (${runSummary(totals)})`,
-                finished_on: getIstDateTime(),
-            });
-        }
-    } finally {
-        await quitDriver(driver, "gem-scan");
-        if (trackRun) {
-            stopRequests.delete(runId);
-            await closeUnfinishedGemTenderScanRunItems({
-                run_id: runId,
-                finished_on: getIstDateTime(),
-            });
-        }
-    }
-
-    if (trackRun) await notifyGemScanFinished({ runId });
-    await assignPrioritiesAfterScan();
-}
 
 /**
  * The GeM scan: for every ACTIVE category, every search keyword is searched on /all-bids for the Bid End
