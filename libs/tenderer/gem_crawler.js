@@ -1467,6 +1467,7 @@ function resolveCategoryKeywordMatch({
         matchedPhrases: best.matchedKeywords,
         phrase: best.matchedKeywords[0] || null,
         percent: best.percent,
+        keywordCount: best.keywordCount,
     };
 }
 
@@ -1746,6 +1747,7 @@ export const processTender = async ({
                 report.tender_category_id = assignedCategoryId;
                 report.tender_category_names = assignedCategoryNames;
                 report.match_percent = match.percent ?? null;
+                report.match_keyword_total = match.keywordCount ?? null;
                 report.matched_phrases = matchedPhrases;
                 if (assignedCategoryNames.length) {
                     report.tender_category_name = assignedCategoryNames[0];
@@ -1939,8 +1941,9 @@ function addScanRow(result, kind, entry) {
         tender_id: tenderId,
         kind,
         category: kind === "inserted" ? entry?.category || null : undefined,
-        phrases: kind === "inserted" && entry?.phrases?.length ? entry.phrases : undefined,
         percent: kind === "inserted" && entry?.percent != null ? entry.percent : undefined,
+        hits: kind === "inserted" && entry?.hits ? entry.hits : undefined,
+        total: kind === "inserted" && entry?.total ? entry.total : undefined,
         note:
             kind === "ra"
                 ? entry?.bid
@@ -2525,9 +2528,8 @@ async function crawlSearchResultPages({
                             tender_id: tenderId,
                             category: assignedNames.join(", ") || report.tender_category_name || null,
                             percent: report.match_percent ?? null,
-                            phrases: Array.isArray(report.matched_phrases)
-                                ? report.matched_phrases.filter(Boolean).slice(0, 6)
-                                : [],
+                            hits: Array.isArray(report.matched_phrases) ? report.matched_phrases.length : 0,
+                            total: report.match_keyword_total ?? null,
                         });
                         if (assignedNames.length) {
                             for (const categoryName of assignedNames) {

@@ -239,25 +239,19 @@
                         const ref = row.row_id
                             ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
                             : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
+                        const hasKeywords = !!row.category;
                         const scope = row.scope
                             ? row.scope === "in_scope"
-                                ? `<span class="badge text-bg-success">In scope</span> ${escapeHtml(row.scope_note || "")}`
+                                ? `<span class="badge text-bg-success">In scope</span>${hasKeywords ? "" : ` ${escapeHtml(row.scope_note || "")}`}`
                                 : `<span class="badge text-bg-warning">Out of scope</span> ${escapeHtml(row.scope_note || "")}`
                             : "";
-                        const phrases = Array.isArray(row.phrases) ? row.phrases : [];
-                        const match =
-                            row.category || phrases.length
-                                ? [
-                                      row.category
-                                          ? `Category: <strong>${escapeHtml(row.category)}</strong>${row.percent != null ? ` (${escapeHtml(row.percent)}%)` : ""}`
-                                          : "",
-                                      phrases.length
-                                          ? `Keywords: <strong>${escapeHtml(phrases.slice(0, 5).join(", "))}</strong>${phrases.length > 5 ? ` <span class="text-secondary">(+${phrases.length - 5} more)</span>` : ""}`
-                                          : "",
-                                  ]
-                                      .filter(Boolean)
-                                      .join(" · ")
-                                : "";
+                        const match = row.category
+                            ? `Category: <strong>${escapeHtml(row.category)}</strong>${
+                                  row.percent != null
+                                      ? ` · ${escapeHtml(row.percent)}%${row.total ? ` (${num(row.hits)}/${num(row.total)} matched)` : ""}`
+                                      : ""
+                              }`
+                            : "";
                         const detailParts = [match, scope, escapeHtml(row.note || "")].filter(Boolean);
                         return `<tr>
                             <td class="text-nowrap">${ref}</td>

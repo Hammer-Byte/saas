@@ -76,6 +76,7 @@ import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
 import { getAllGemTenderCategoryKeywordsByCategoryId } from "../db/gem_tender_category_keywords.js";
+import { getGemTenderAssignedCategoriesByTenderId } from "../db/gem_tender_assigned_categories.js";
 import {
     getAllGemTenderCategories,
     getGemTenderCategoryById,
@@ -2070,9 +2071,30 @@ export const uiRoutes = new Elysia()
                         }
                     }
 
+                    // Per assigned category: the matched keywords (all of them), the ones not found, and the %.
+                    const keywordMatches = [];
+                    for (const row of await getGemTenderAssignedCategoriesByTenderId({
+                        gem_tender_id: tender.id,
+                    })) {
+                        const allKeywords = await getAllGemTenderCategoryKeywordsByCategoryId({
+                            tender_category_id: row.tender_category_id,
+                        });
+                        const matchedSet = new Set(row.matched_phrases.map((word) => word.toLowerCase()));
+                        keywordMatches.push({
+                            name: row.name,
+                            matched: row.matched_phrases,
+                            unmatched: allKeywords.filter((word) => !matchedSet.has(word)),
+                            total: allKeywords.length,
+                            percent: allKeywords.length
+                                ? Math.round((row.matched_phrases.length / allKeywords.length) * 1000) / 10
+                                : null,
+                        });
+                    }
+
                     return render("gem-tender", appPage(session, {
                         title: `Tender ${tender.tender_id} — HammerByte`,
                         tender,
+                        keywordMatches,
                         userId: session?.id,
                         users: assigneeUsers,
                         tenderCategories: await getAllGemTenderCategories(),
