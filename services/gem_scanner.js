@@ -86,40 +86,54 @@ export async function enqueueGemDateRangeScan({
         };
     }
 
-    const runId = await createGemTenderScanRun({
-        keyword_count: keywordGroups.length,
-        created_by: actorId,
-        scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
-        date_start: parsed.start,
-        date_end: parsed.end,
-    });
-    if (!runId) {
-        return { ok: false, error: "Failed to create scan run" };
+    // One run per category (its own keywords, its own Stop button); they run one after another.
+    const categoryRuns = new Map();
+    for (const group of keywordGroups) {
+        for (const category of group.categories) {
+            if (!categoryRuns.has(category.id)) {
+                categoryRuns.set(category.id, { id: category.id, name: category.name, keywordCount: 0 });
+            }
+            categoryRuns.get(category.id).keywordCount += 1;
+        }
     }
-    await createGemTenderScanRunTrigger({
-        run_id: runId,
-        triggered_by: Number(triggeredBy) >= 1 ? Number(triggeredBy) : null,
-        source: triggerSource,
-    });
 
-    const job = enqueueGemScanJob({
-        runId,
-        dateRange: { start: parsed.start, end: parsed.end },
-        createdBy: actorId,
-        createAiSink: createGemScanAiSink,
-        categoryIds: selectedCategoryIds,
-    });
-    if (!job) {
-        return { ok: false, error: "Failed to queue GeM scan" };
+    const runs = [];
+    for (const category of categoryRuns.values()) {
+        const runId = await createGemTenderScanRun({
+            keyword_count: category.keywordCount,
+            created_by: actorId,
+            scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
+            date_start: parsed.start,
+            date_end: parsed.end,
+        });
+        if (!runId) continue;
+        await createGemTenderScanRunTrigger({
+            run_id: runId,
+            triggered_by: Number(triggeredBy) >= 1 ? Number(triggeredBy) : null,
+            source: triggerSource,
+        });
+        const job = enqueueGemScanJob({
+            runId,
+            dateRange: { start: parsed.start, end: parsed.end },
+            createdBy: actorId,
+            createAiSink: createGemScanAiSink,
+            categoryIds: [category.id],
+        });
+        if (job) runs.push({ runId, jobId: job.id, categoryName: category.name });
+    }
+    if (!runs.length) {
+        return { ok: false, error: "Failed to queue the GeM scan" };
     }
 
     return {
         ok: true,
-        runId,
-        jobId: job.id,
+        runId: runs[0].runId,
+        jobId: runs[0].jobId,
+        runIds: runs.map((run) => run.runId),
+        categoryNames: runs.map((run) => run.categoryName),
         start: parsed.start,
         end: parsed.end,
-        run: await getGemTenderScanRunById({ id: runId }),
+        run: await getGemTenderScanRunById({ id: runs[0].runId }),
     };
 }
 
@@ -174,11 +188,15 @@ export async function startGemScannerScan({ body, cookie, set }) {
 
     set.status = 202;
     return {
-        message: `Date-range scan queued (${queued.start} → ${queued.end})`,
+        message:
+            queued.runIds.length === 1
+                ? `Scan queued for ${queued.categoryNames[0]} (${queued.start} → ${queued.end})`
+                : `${queued.runIds.length} scans queued, one per category: ${queued.categoryNames.join(", ")} (${queued.start} → ${queued.end})`,
         processing: true,
         start: queued.start,
         end: queued.end,
         job_id: queued.jobId,
+        run_ids: queued.runIds,
         run: queued.run,
     };
 }

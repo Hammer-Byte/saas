@@ -24,15 +24,11 @@ const EMPTY_DETAILS = {
     failed: [],
     existing: [],
     ra: [],
-    in_scope: [],
-    out_of_scope: [],
     skipped: [],
     skipped_count: 0,
     current: null,
     rows: [],
     category_counts: {},
-    phrase_counts: {},
-    vendors_assigned: 0,
 };
 
 function parseItemDetails(item) {
@@ -112,7 +108,7 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
         details: parseItemDetails(item),
     }));
     // Tender entries get the tender page id so History can link to them.
-    const LINKED_KINDS = ["inserted", "existing", "in_scope", "out_of_scope", "failed"];
+    const LINKED_KINDS = ["inserted", "existing", "failed"];
     const rowIds = await getGemTenderRowIdsByTenderIds({
         tender_ids: items.flatMap((item) =>
             LINKED_KINDS.flatMap((kind) => (item.details?.[kind] || []).map((entry) => entry?.tender_id)),
@@ -131,12 +127,14 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
             }
         }
     }
-    // The AI results of the tenders this run added ("Add tenders" with the AI box, or a scan's instant AI scope check).
+    // The AI results of the tenders this run added are recorded on the run itself; older runs had a separate AI run.
     let aiRun = null;
-    {
-        const batch = await getGemTenderAiBatchBySourceRunId({ source_run_id: run.id });
-        const batchRun = batch ? await getGemTenderScanRunById({ id: batch.run_id }) : null;
-        if (batchRun) aiRun = { run: batchRun, ai: await buildAiRunPayload(batchRun) };
+    if (await getGemTenderAiBatchByRunId({ run_id: run.id })) {
+        aiRun = { run, ai: await buildAiRunPayload(run) };
+    } else {
+        const legacyBatch = await getGemTenderAiBatchBySourceRunId({ source_run_id: run.id });
+        const legacyRun = legacyBatch ? await getGemTenderScanRunById({ id: legacyBatch.run_id }) : null;
+        if (legacyRun) aiRun = { run: legacyRun, ai: await buildAiRunPayload(legacyRun) };
     }
     set.status = 200;
     return { run, items, ai_run: aiRun };

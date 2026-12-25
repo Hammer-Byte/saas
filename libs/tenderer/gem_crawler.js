@@ -10,7 +10,7 @@ import {
     getGemTendersMissingExtractedText,
     updateGemTenderById,
     updateGemTenderDatesById,
-    updateGemTenderExtractedScopeById,
+    updateGemTenderExtractedTextById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
 import {
@@ -1440,8 +1440,6 @@ async function persistAssignedCategories({ tenderRowId, categories }) {
         categories: (categories || []).map((category, index) => ({
             tender_category_id: category.id,
             rank_order: index + 1,
-            hit_count: 0,
-            matched_phrases: [],
         })),
     });
 }
@@ -1475,7 +1473,7 @@ async function backfillExtractedTextFromCachedMedia({ tenderRow }) {
         return null;
     }
 
-    await updateGemTenderExtractedScopeById({
+    await updateGemTenderExtractedTextById({
         id: tenderRow.id,
         extracted_text: extractedText,
     });
@@ -1497,6 +1495,7 @@ export const processTender = async ({
     categories = [],
     searchKeyword = null,
     scanUserId = null,
+    cardDates = null,
 }) => {
     let bidPromoted = false;
     try {
@@ -1564,6 +1563,9 @@ export const processTender = async ({
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
+                // The GeM result card dates are the live ones (extensions), so they win over the PDF.
+                start_date_time: cardDates?.start || gemTenderDetails.start_date_time,
+                end_date_time: cardDates?.end || gemTenderDetails.end_date_time,
                 category_group_id: resolvedCategoryGroupId,
                 tender_category_id: assignedCategoryId,
                 tender_id,
@@ -1648,8 +1650,6 @@ const SCAN_DETAIL_LIMITS = {
     failed: 150,
     existing: 50,
     ra: 30,
-    in_scope: 150,
-    out_of_scope: 150,
     skipped: 150,
 };
 
@@ -1686,14 +1686,10 @@ function createScanResult(searchKeyword, searchMode) {
         skipped_existing: 0,
         skipped_ra: 0,
         failed: 0,
-        in_scope: 0,
-        out_of_scope: 0,
-        vendors_assigned: 0,
         category_counts: {},
-        phrase_counts: {},
         stopped: false,
         error: null,
-        tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [], skipped: [] },
+        tenders: { inserted: [], failed: [], existing: [], ra: [], skipped: [] },
         skipped_other: 0,
         current: null,
         rows: [],
@@ -1736,20 +1732,9 @@ function markScanCurrent(result, step, tenderId = null) {
 
 const SCAN_ROWS_LIMIT = 4000;
 
-/** One table row per bid (grouped by results page in History). Scope notes join the bid's own row. */
+/** One table row per bid (grouped by results page in History). */
 function addScanRow(result, kind, entry) {
     const tenderId = entry?.tender_id || null;
-    if (kind === "in_scope" || kind === "out_of_scope") {
-        for (let i = result.rows.length - 1; i >= 0 && i >= result.rows.length - 5; i--) {
-            const row = result.rows[i];
-            if (row.tender_id === tenderId) {
-                row.scope = kind;
-                row.scope_note = entry.phrase || entry.reason || null;
-                return;
-            }
-        }
-        return;
-    }
     if (result.rows.length >= SCAN_ROWS_LIMIT) return;
     result.rows.push({
         page: result.pages_scanned || 0,
@@ -1939,6 +1924,7 @@ export const searchTendersByKeywordAndDates = async (
         shouldStop = null,
         onProgress = null,
         onNewTender = null,
+        onFound = null,
     },
 ) => {
     const searchKeyword = String(keyword || "").trim();
@@ -1989,6 +1975,7 @@ export const searchTendersByKeywordAndDates = async (
                     tender_category_id: null,
                     categories,
                     onNewTender,
+                    onFound,
                     startPage: result.resume_from || 1,
                     reopenSearch: async () => {
                         await openAndSearch();
@@ -2073,6 +2060,7 @@ async function crawlSearchResultPages({
     tender_category_id = null,
     categories = [],
     onNewTender = null,
+    onFound = null,
     reopenSearch = null,
     startPage = 1,
 }) {
@@ -2250,6 +2238,12 @@ async function crawlSearchResultPages({
                         }
                     }
 
+                    if (onFound && rowId >= 1) {
+                        await onFound({ tenderRowId: rowId, isNew: false }).catch((error) =>
+                            logger.error(`onFound ${tenderId}: ${error}`),
+                        );
+                    }
+
                     // Backfill extracted text from cached media if still missing
                     const pendingBackfill = missingTextByTenderId.get(tenderId);
                     if (pendingBackfill) {
@@ -2304,6 +2298,7 @@ async function crawlSearchResultPages({
                         categories,
                         searchKeyword: label,
                         scanUserId,
+                        cardDates: parseGemCardDates(cardText),
                     });
                     await noteDownloadOutcome(driver, result);
                     if (changed) {
@@ -2319,6 +2314,11 @@ async function crawlSearchResultPages({
                         });
                         for (const categoryName of assignedNames) {
                             bumpCategoryCount(result, categoryName);
+                        }
+                        if (onFound && report.tender_row_id) {
+                            await onFound({ tenderRowId: report.tender_row_id, isNew: true }).catch((error) =>
+                                logger.error(`onFound ${tenderId}: ${error}`),
+                            );
                         }
                         if (onNewTender && report.tender_row_id) {
                             try {

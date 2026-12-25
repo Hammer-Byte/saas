@@ -162,12 +162,6 @@
             listBlock("Failed", "text-danger", d.failed || [],
                 (t) => `<li>${tenderRef(t)} — ${escapeHtml(t.error || "Unknown error")}</li>`,
                 item.failed_count, "col-12 col-xl-6"),
-            listBlock("Kept in scope", "text-success", d.in_scope || [],
-                (t) => `<li>${tenderRef(t)} — matched “${escapeHtml(t.phrase)}”</li>`,
-                item.in_scope_count, "col-12 col-xl-6"),
-            listBlock("Marked out of scope", "text-warning", d.out_of_scope || [],
-                (t) => `<li>${tenderRef(t)} — ${escapeHtml(t.reason || "No in scope phrase matched")}</li>`,
-                item.out_of_scope_count, "col-12 col-xl-6"),
             listBlock("Added", "text-success", d.inserted || [],
                 (t) => `<li>${tenderRef(t)}</li>`,
                 item.inserted_count, "col-12 col-md-6 col-xl-3"),
@@ -240,12 +234,6 @@
                         const ref = row.row_id
                             ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
                             : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
-                        const hasKeywords = !!row.category;
-                        const scope = row.scope
-                            ? row.scope === "in_scope"
-                                ? `<span class="badge text-bg-success">In scope</span>${hasKeywords ? "" : ` ${escapeHtml(row.scope_note || "")}`}`
-                                : `<span class="badge text-bg-warning">Out of scope</span> ${escapeHtml(row.scope_note || "")}`
-                            : "";
                         const match = row.category
                             ? `Category: <strong>${escapeHtml(row.category)}</strong>${
                                   row.percent != null
@@ -253,7 +241,7 @@
                                       : ""
                               }${row.keyword ? ` · searched: <em>${escapeHtml(row.keyword)}</em>` : ""}`
                             : "";
-                        const detailParts = [match, scope, escapeHtml(row.note || "")].filter(Boolean);
+                        const detailParts = [match, escapeHtml(row.note || "")].filter(Boolean);
                         return `<tr>
                             <td class="text-nowrap">${ref}</td>
                             <td><span class="badge ${cls}">${escapeHtml(label)}</span></td>
@@ -279,24 +267,6 @@
             })
             .join("");
         return `<div>${sections}</div>`;
-    }
-
-    function aggregateCategoryBreakdown(items) {
-        const counts = {};
-        let vendorsAssigned = 0;
-        for (const item of items || []) {
-            const d = item.details || {};
-            vendorsAssigned += num(d.vendors_assigned);
-            for (const [name, count] of Object.entries(d.category_counts || {})) {
-                const key = String(name || "").trim() || "Uncategorized";
-                counts[key] = (counts[key] || 0) + num(count);
-            }
-        }
-        const rows = Object.entries(counts).sort((a, b) => {
-            if (b[1] !== a[1]) return b[1] - a[1];
-            return String(a[0]).localeCompare(String(b[0]));
-        });
-        return { rows, vendorsAssigned };
     }
 
     function aiCriteriaHtml(settings) {
@@ -588,7 +558,11 @@
             }
         }
         return `
-        <ul class="nav nav-tabs flex-nowrap overflow-auto mb-3">${tabs}</ul>
+        ${
+            names.length > 1
+                ? `<ul class="nav nav-tabs flex-nowrap overflow-auto mb-3">${tabs}</ul>`
+                : `<h3 class="h6 mb-3">Category: ${escapeHtml(names[0])}</h3>`
+        }
         ${sections.join("") || '<p class="text-secondary small">Nothing found for this category yet.</p>'}`;
     }
 
@@ -604,7 +578,6 @@
         const run = payload.run || {};
         const sum = (key) => items.reduce((total, item) => total + num(item[key]), 0);
         const failed = sum("failed_count");
-        const { vendorsAssigned } = aggregateCategoryBreakdown(items);
         // Every bid that was dealt with, whatever the outcome (added, already there, RA, failed, skipped).
         const processed =
             sum("inserted_count") +
@@ -618,9 +591,6 @@
             ["GeM records found", sum("total_records"), ""],
             ["Processed so far", processedText, sum("total_records") && processed >= sum("total_records") ? "text-success" : ""],
             ["New tenders", sum("inserted_count"), "text-success"],
-            ["In scope", sum("in_scope_count"), sum("in_scope_count") ? "text-success" : ""],
-            ["Marked out of scope", sum("out_of_scope_count"), sum("out_of_scope_count") ? "text-warning" : ""],
-            ["Vendors assigned", vendorsAssigned, vendorsAssigned ? "text-success" : ""],
             ["Already in DB", sum("skipped_existing_count"), ""],
             ["RA skipped", sum("skipped_ra_count"), ""],
             ["Failed tenders", failed, failed ? "text-danger" : ""],
@@ -665,8 +635,6 @@
                     <td class="text-end">${num(item.total_records)}</td>
                     <td class="text-end">${pages}</td>
                     <td class="text-end ${num(item.inserted_count) ? "text-success fw-semibold" : ""}">${num(item.inserted_count)}</td>
-                    <td class="text-end ${num(item.in_scope_count) ? "text-success fw-semibold" : ""}">${num(item.in_scope_count)}</td>
-                    <td class="text-end ${num(item.out_of_scope_count) ? "text-warning fw-semibold" : ""}">${num(item.out_of_scope_count)}</td>
                     <td class="text-end">${num(item.skipped_existing_count)}</td>
                     <td class="text-end">${num(item.skipped_ra_count)}</td>
                     <td class="text-end ${num(item.failed_count) ? "text-danger fw-semibold" : ""}">${num(item.failed_count)}</td>
@@ -681,7 +649,7 @@
                         <tr>
                             <th>#</th><th>Type</th><th>Searched</th><th>Categories</th><th>Result</th>
                             <th class="text-end">Records</th><th class="text-end">Pages</th>
-                            <th class="text-end">New</th><th class="text-end">In scope</th><th class="text-end">Out of scope</th>
+                            <th class="text-end">New</th>
                             <th class="text-end">In DB</th><th class="text-end">RA</th><th class="text-end">Failed</th>
                             <th>Error</th>
                         </tr>

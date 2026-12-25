@@ -2,28 +2,11 @@ import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_MAX_ASSIGNED_CATEGORIES } from "../constants.js";
 import { executeSQLQuery } from "../libs/db.js";
 
-function parsePhrasesJson(value) {
-    if (Array.isArray(value)) {
-        return value.map((item) => String(item || "").trim()).filter(Boolean);
-    }
-    if (value == null || value === "") return [];
-    try {
-        const parsed = typeof value === "string" ? JSON.parse(value) : value;
-        return Array.isArray(parsed)
-            ? parsed.map((item) => String(item || "").trim()).filter(Boolean)
-            : [];
-    } catch {
-        return [];
-    }
-}
-
 function mapAssignedRow(row) {
     return {
         gem_tender_id: Number(row.gem_tender_id),
         tender_category_id: Number(row.tender_category_id),
         rank_order: Number(row.rank_order) || 0,
-        hit_count: Number(row.hit_count) || 0,
-        matched_phrases: parsePhrasesJson(row.matched_phrases_json),
         name: String(row.name || "").trim(),
         kind: row.kind || null,
     };
@@ -37,8 +20,6 @@ function fallbackAssignedFromTender(tender) {
             gem_tender_id: Number(tender.id),
             tender_category_id: categoryId,
             rank_order: 1,
-            hit_count: 0,
-            matched_phrases: parsePhrasesJson(tender.in_scope_phrases_json),
             name: String(tender.tender_category_name || "").trim(),
             kind: tender.tender_category_kind || null,
         },
@@ -54,8 +35,6 @@ export async function getGemTenderAssignedCategoriesByTenderId({ gem_tender_id }
                 GEM_TENDER_ASSIGNED_CATEGORIES.gem_tender_id,
                 GEM_TENDER_ASSIGNED_CATEGORIES.tender_category_id,
                 GEM_TENDER_ASSIGNED_CATEGORIES.rank_order,
-                GEM_TENDER_ASSIGNED_CATEGORIES.hit_count,
-                GEM_TENDER_ASSIGNED_CATEGORIES.matched_phrases_json,
                 GEM_TENDER_CATEGORIES.name,
                 GEM_TENDER_CATEGORIES.kind
             FROM GEM_TENDER_ASSIGNED_CATEGORIES
@@ -83,8 +62,6 @@ export async function getGemTenderAssignedCategoriesByTenderIds({ tender_ids }) 
                 GEM_TENDER_ASSIGNED_CATEGORIES.gem_tender_id,
                 GEM_TENDER_ASSIGNED_CATEGORIES.tender_category_id,
                 GEM_TENDER_ASSIGNED_CATEGORIES.rank_order,
-                GEM_TENDER_ASSIGNED_CATEGORIES.hit_count,
-                GEM_TENDER_ASSIGNED_CATEGORIES.matched_phrases_json,
                 GEM_TENDER_CATEGORIES.name,
                 GEM_TENDER_CATEGORIES.kind
             FROM GEM_TENDER_ASSIGNED_CATEGORIES
@@ -128,16 +105,11 @@ export async function replaceGemTenderAssignedCategories({
         const categoryId = Number(item?.tender_category_id ?? item?.id ?? item);
         if (!(categoryId >= 1) || seen.has(categoryId)) continue;
         seen.add(categoryId);
-        const phrases = parsePhrasesJson(
-            item?.matched_phrases_json ?? item?.matched_phrases ?? item?.matchedPhrases,
-        );
         rows.push({
             gem_tender_id: tenderId,
             tender_category_id: categoryId,
             rank_order:
                 Number(item?.rank_order) >= 1 ? Number(item.rank_order) : index + 1,
-            hit_count: Number(item?.hit_count ?? item?.hitCount) || 0,
-            matched_phrases_json: phrases.length ? JSON.stringify(phrases) : null,
         });
         if (rows.length >= GEM_TENDER_MAX_ASSIGNED_CATEGORIES) break;
     }
@@ -150,8 +122,6 @@ export async function replaceGemTenderAssignedCategories({
                     "gem_tender_id",
                     "tender_category_id",
                     "rank_order",
-                    "hit_count",
-                    "matched_phrases_json",
                 )}
             `,
         ).catch((error) => {
@@ -209,8 +179,8 @@ export async function createGemTenderAssignedCategories({ gem_tender_id, categor
             await executeSQLQuery(
                 (sql) => sql`
                     INSERT IGNORE INTO GEM_TENDER_ASSIGNED_CATEGORIES
-                        (gem_tender_id, tender_category_id, rank_order, hit_count, matched_phrases_json)
-                    VALUES (${tenderId}, ${categoryId}, ${nextRank}, 0, NULL)
+                        (gem_tender_id, tender_category_id, rank_order)
+                    VALUES (${tenderId}, ${categoryId}, ${nextRank})
                 `,
             );
         }

@@ -1,6 +1,7 @@
 import { logger } from "@hammerbyte/utils";
 import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
 import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
+import { createGemTenderScanFinds } from "../db/gem_tender_scan_finds.js";
 import { getAllGemTenderIds, getGemTendersMissingExtractedText } from "../db/gem_tenders.js";
 import {
     getGemTenderScanRunById,
@@ -99,9 +100,7 @@ function failedResult(entry, message) {
         skipped_ra: 0,
         failed: 0,
         error: message,
-        in_scope: 0,
-        out_of_scope: 0,
-        tenders: { inserted: [], failed: [], existing: [], ra: [], in_scope: [], out_of_scope: [] },
+        tenders: { inserted: [], failed: [], existing: [], ra: [] },
     };
 }
 
@@ -118,8 +117,6 @@ function alreadyInSystemResult(entry) {
             failed: [],
             existing: [{ tender_id: entry.keyword }],
             ra: [],
-            in_scope: [],
-            out_of_scope: [],
         },
         rows: [
             {
@@ -137,9 +134,6 @@ function runSummary(totals) {
         `${totals.inserted} new`,
         `${totals.skippedExisting} already in DB`,
     ];
-    if (totals.inScope) parts.push(`${totals.inScope} in scope`);
-    if (totals.outOfScope) parts.push(`${totals.outOfScope} marked out of scope`);
-    if (totals.vendorsAssigned) parts.push(`${totals.vendorsAssigned} vendor-tagged`);
     if (totals.skippedRa) parts.push(`${totals.skippedRa} RA skipped`);
     if (totals.failedTenders) parts.push(`${totals.failedTenders} tender(s) failed`);
     if (totals.failedItems) {
@@ -158,8 +152,6 @@ function scanItemDetailsPayload(result) {
     return {
         ...result.tenders,
         category_counts: result.category_counts || {},
-        phrase_counts: result.phrase_counts || {},
-        vendors_assigned: result.vendors_assigned || 0,
         skipped_count: result.skipped_other || 0,
         // One row per bid with its results page (History shows them as a table per page).
         rows: result.rows || [],
@@ -190,8 +182,6 @@ function createProgressWriter(itemId) {
                 skipped_existing_count: result.skipped_existing || 0,
                 skipped_ra_count: result.skipped_ra || 0,
                 failed_count: result.failed || 0,
-                in_scope_count: result.in_scope || 0,
-                out_of_scope_count: result.out_of_scope || 0,
                 details: JSON.stringify(scanItemDetailsPayload(result)),
             });
         } finally {
@@ -255,9 +245,6 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
         skippedExisting: 0,
         skippedRa: 0,
         failedTenders: 0,
-        inScope: 0,
-        outOfScope: 0,
-        vendorsAssigned: 0,
         categoryCounts: {},
         failedItems: 0,
     };
@@ -314,9 +301,6 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
             totals.skippedExisting += result.skipped_existing;
             totals.skippedRa += result.skipped_ra;
             totals.failedTenders += result.failed;
-            totals.inScope += result.in_scope || 0;
-            totals.outOfScope += result.out_of_scope || 0;
-            totals.vendorsAssigned += result.vendors_assigned || 0;
             mergeCategoryCounts(totals.categoryCounts, result.category_counts);
             for (const entry of result.tenders?.inserted || []) {
                 if (entry?.tender_id) insertedTenderIds.push(String(entry.tender_id));
@@ -342,8 +326,6 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
                     skipped_existing_count: result.skipped_existing,
                     skipped_ra_count: result.skipped_ra,
                     failed_count: result.failed,
-                    in_scope_count: result.in_scope || 0,
-                    out_of_scope_count: result.out_of_scope || 0,
                     error_message: result.error,
                     details: JSON.stringify(scanItemDetailsPayload(result)),
                     finished_on: getIstDateTime(),
@@ -488,15 +470,23 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
 
     let driver = null;
     let aiSink = null;
+    let aiFinished = false;
+    const finishAiSink = async () => {
+        if (!aiSink || aiFinished) return null;
+        aiFinished = true;
+        try {
+            return await aiSink.finish();
+        } catch (error) {
+            logger.error(`gem scan ${runId}: AI scope check finish failed: ${error}`);
+            return null;
+        }
+    };
     const totals = {
         items: groups.length,
         inserted: 0,
         skippedExisting: 0,
         skippedRa: 0,
         failedTenders: 0,
-        inScope: 0,
-        outOfScope: 0,
-        vendorsAssigned: 0,
         categoryCounts: {},
         failedItems: 0,
     };
@@ -557,6 +547,15 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
                     onNewTender: aiSink
                         ? ({ tenderRowId, tenderId }) => aiSink.enqueue({ tenderRowId, tenderId })
                         : null,
+                    // Which scan, keyword and categories found the tender (shown on the tender page).
+                    onFound: ({ tenderRowId, isNew }) =>
+                        createGemTenderScanFinds({
+                            gem_tender_id: tenderRowId,
+                            scan_run_id: trackRun ? runId : null,
+                            keyword: group.keyword,
+                            category_ids: group.categories.map((category) => category.id),
+                            is_new: isNew,
+                        }),
                 });
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
@@ -587,8 +586,6 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
                     skipped_existing_count: result.skipped_existing,
                     skipped_ra_count: result.skipped_ra,
                     failed_count: result.failed,
-                    in_scope_count: 0,
-                    out_of_scope_count: 0,
                     error_message: result.error,
                     details: JSON.stringify(scanItemDetailsPayload(result)),
                     finished_on: getIstDateTime(),
@@ -612,8 +609,17 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
             await new Promise((resolve) => setTimeout(resolve, 2000));
         }
 
+        // The run stays open until every new tender has its AI scope-check result (recorded on this run).
+        await quitDriver(driver, "gem-scan");
+        driver = null;
+        const aiStats = await finishAiSink();
         let status = GEM_TENDER_SCAN_STATUSES.COMPLETED;
         let summary = runSummary(totals);
+        if (aiStats && (aiStats.analyzed || aiStats.failed || aiStats.skipped || aiStats.dropped)) {
+            summary += ` · AI: ${aiStats.analyzed} analysed${aiStats.failed ? `, ${aiStats.failed} failed` : ""}${
+                aiStats.skipped ? `, ${aiStats.skipped} skipped` : ""
+            }${aiStats.dropped ? `, ${aiStats.dropped} not analysed (stopped)` : ""}`;
+        }
         if (stopped || stopRequested()) {
             stopSeen = true;
             status = GEM_TENDER_SCAN_STATUSES.STOPPED;
@@ -646,6 +652,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
             });
         }
     } finally {
+        await finishAiSink();
         await quitDriver(driver, "gem-scan");
         if (trackRun) {
             await closeUnfinishedGemTenderScanRunItems({ run_id: runId, finished_on: getIstDateTime() });
@@ -653,14 +660,6 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
     }
 
     if (trackRun) await notifyGemScanFinished({ runId });
-    // The scan itself is finished; the AI scope check may still be working through the last tenders.
-    if (aiSink) {
-        try {
-            await aiSink.finish();
-        } catch (error) {
-            logger.error(`gem scan ${runId}: AI scope check finish failed: ${error}`);
-        }
-    }
     if (trackRun) stopRequests.delete(runId);
     await assignPrioritiesAfterScan();
 }

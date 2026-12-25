@@ -353,13 +353,17 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser,
         const settings = await getGemAiAnalysisSetting();
         const rowIds = await getAllGemTenderIds();
 
-        const runId = await createGemTenderScanRun({
-            scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
-            keyword_count: tenderIds.length,
-            created_by: currentUser.id,
-        });
+        // Results go on the "Add tenders" run itself; only a run-less call (no scanRunId) gets its own AI run.
+        const ownRun = !(Number(scanRunId) >= 1);
+        const runId = ownRun
+            ? await createGemTenderScanRun({
+                  scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
+                  keyword_count: tenderIds.length,
+                  created_by: currentUser.id,
+              })
+            : Number(scanRunId);
         if (!runId) return;
-        await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
+        if (ownRun) await updateGemTenderScanRunById({ id: runId, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
         await createGemTenderAiBatch({
             run_id: runId,
             model: `${resolved.platform.slug}/${resolved.model}`,
@@ -420,17 +424,19 @@ export async function runGemTenderAiAnalysisForTenders({ tenderIds, currentUser,
             }
         }
 
-        await updateGemTenderScanRunById({
-            id: runId,
-            status: !failed
-                ? GEM_TENDER_SCAN_STATUSES.COMPLETED
-                : analyzed
-                  ? GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS
-                  : GEM_TENDER_SCAN_STATUSES.FAILED,
-            tender_count: analyzed,
-            error_message: failed ? `${failed} of ${tenderIds.length} tender(s) failed` : null,
-            finished_on: getIstDateTime(),
-        });
+        if (ownRun) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: !failed
+                    ? GEM_TENDER_SCAN_STATUSES.COMPLETED
+                    : analyzed
+                      ? GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS
+                      : GEM_TENDER_SCAN_STATUSES.FAILED,
+                tender_count: analyzed,
+                error_message: failed ? `${failed} of ${tenderIds.length} tender(s) failed` : null,
+                finished_on: getIstDateTime(),
+            });
+        }
     } catch (error) {
         logger.error(`runGemTenderAiAnalysisForTenders: ${error}`);
     }

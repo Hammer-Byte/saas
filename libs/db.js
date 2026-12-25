@@ -1147,6 +1147,31 @@ export async function generateDBTables() {
                 ON DELETE SET NULL
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_FINDS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            gem_tender_id INT NOT NULL,
+            scan_run_id INT NULL,
+            tender_category_id INT NULL,
+            keyword VARCHAR(255) NOT NULL,
+            is_new TINYINT(1) NOT NULL DEFAULT 0,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_gem_tender_scan_find (gem_tender_id, scan_run_id, tender_category_id, keyword),
+            CONSTRAINT fk_gem_tender_scan_finds_tender
+                FOREIGN KEY (gem_tender_id)
+                REFERENCES GEM_TENDERS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_scan_finds_run
+                FOREIGN KEY (scan_run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE,
+            CONSTRAINT fk_gem_tender_scan_finds_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE SET NULL
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_RUN_TRIGGERS (
             run_id INT PRIMARY KEY,
             triggered_by INT NULL,

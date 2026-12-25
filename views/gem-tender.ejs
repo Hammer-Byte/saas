@@ -550,41 +550,11 @@
                         <%= emdAmount > 0 ? emdAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "NA" %>
                     </div>
                     <div class="col-md-4"><strong>Asked documents</strong><br /><%= tender.asked_documents || "-" %></div>
-                    <div class="col-12">
-                        <strong>Specification / Scope of Work</strong><br />
-                        <% if (specificationLinks.length) { %>
-                            <ul class="mb-0 ps-3">
-                                <% specificationLinks.forEach(function (link) {
-                                    const mediaId = link.media_id != null && Number(link.media_id) >= 1
-                                        ? Number(link.media_id)
-                                        : null;
-                                %>
-                                    <li>
-                                        <% if (mediaId) { %>
-                                            <a href="/api/media/<%= mediaId %>" target="_blank" rel="noopener noreferrer">
-                                                <%= link.label || "Specification" %>
-                                            </a>
-                                        <% } else { %>
-                                            <span><%= link.label || "Specification" %></span>
-                                            <span class="text-secondary">(not cached)</span>
-                                            <% if (link.url) { %>
-                                                ·
-                                                <a href="<%= link.url %>" target="_blank" rel="noopener noreferrer">GeM link</a>
-                                            <% } %>
-                                        <% } %>
-                                    </li>
-                                <% }) %>
-                            </ul>
-                        <% } else { %>
-                            -
-                        <% } %>
-                    </div>
                     <div class="col-12 mt-2 pt-2 border-top">
-                        <div class="row g-3">
-                            <% if (hasOriginalSources) { %>
-                            <div class="col-12 col-lg gem-tender-source-col">
-                                <strong>Original source</strong>
-                                <ul class="mb-0 ps-3">
+                        <div class="row g-0 gem-tender-doc-split">
+                            <div class="col-12 col-lg-6 pe-lg-4 pb-3 pb-lg-0 gem-tender-doc-col gem-tender-doc-col--original">
+                                <strong>Original documents <span class="text-secondary fw-normal">(GeM)</span></strong>
+                                <ul class="mb-0 mt-1 ps-3">
                                     <% if (tender.document) { %>
                                         <li>
                                             Bid document:
@@ -597,20 +567,35 @@
                                             <a href="<%= link.url %>" target="_blank" rel="noopener noreferrer"><%= link.url %></a>
                                         </li>
                                     <% }) %>
+                                    <% if (!hasOriginalSources) { %>
+                                        <li class="list-unstyled text-secondary">No GeM links stored.</li>
+                                    <% } %>
                                 </ul>
                             </div>
-                            <% } %>
-                            <div class="col-12 col-lg-auto gem-tender-bid-document">
-                                <strong>Bid document</strong><br />
-                                <% if (bidMediaId) { %>
-                                    <a href="/api/media/<%= bidMediaId %>" target="_blank" rel="noopener noreferrer">Open bid PDF</a>
-                                <% } else if (tender.document) { %>
-                                    <span class="text-secondary">Not cached</span>
-                                    ·
-                                    <a href="<%= tender.document %>" target="_blank" rel="noopener noreferrer">GeM link</a>
-                                <% } else { %>
-                                    -
-                                <% } %>
+                            <div class="col-12 col-lg-6 ps-lg-4 pt-3 pt-lg-0 gem-tender-doc-col gem-tender-doc-col--hammerbyte">
+                                <strong>HammerByte documents <span class="text-secondary fw-normal">(saved copies)</span></strong>
+                                <ul class="mb-0 mt-1 ps-3">
+                                    <li>
+                                        Bid document:
+                                        <% if (bidMediaId) { %>
+                                            <a href="/api/media/<%= bidMediaId %>" target="_blank" rel="noopener noreferrer">Open bid PDF</a>
+                                        <% } else { %>
+                                            <span class="text-secondary">not saved</span>
+                                        <% } %>
+                                    </li>
+                                    <% specificationLinks.forEach(function (link) {
+                                        const copyId = link.media_id != null && Number(link.media_id) >= 1 ? Number(link.media_id) : null;
+                                    %>
+                                        <li>
+                                            <%= link.label || "Specification" %>:
+                                            <% if (copyId) { %>
+                                                <a href="/api/media/<%= copyId %>" target="_blank" rel="noopener noreferrer">Open saved copy</a>
+                                            <% } else { %>
+                                                <span class="text-secondary">not saved</span>
+                                            <% } %>
+                                        </li>
+                                    <% }) %>
+                                </ul>
                             </div>
                         </div>
                     </div>
@@ -728,42 +713,7 @@
 
         <div class="tab-content border border-top-0 bg-white shadow-sm rounded-bottom p-4 mb-4">
             <%
-                let matchedScopePhrases = [];
-                let phrasesChecked = false;
-                try {
-                    if (tender.in_scope_phrases_json != null && String(tender.in_scope_phrases_json).trim() !== "") {
-                        const parsedPhrases = JSON.parse(tender.in_scope_phrases_json);
-                        if (Array.isArray(parsedPhrases)) {
-                            matchedScopePhrases = parsedPhrases.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                            phrasesChecked = true;
-                        }
-                    }
-                } catch (e) {
-                    matchedScopePhrases = [];
-                }
-                if (!phrasesChecked && tender.in_scope_phrase) {
-                    matchedScopePhrases = [String(tender.in_scope_phrase)];
-                    phrasesChecked = true;
-                }
-                let matchedVendorPhrases = [];
-                let vendorPhrasesChecked = false;
-                try {
-                    if (tender.vendor_match_phrases_json != null && String(tender.vendor_match_phrases_json).trim() !== "") {
-                        const parsedVendor = JSON.parse(tender.vendor_match_phrases_json);
-                        if (Array.isArray(parsedVendor)) {
-                            matchedVendorPhrases = parsedVendor.map(function (p) { return String(p || "").trim(); }).filter(Boolean);
-                            vendorPhrasesChecked = true;
-                        }
-                    }
-                } catch (e) {
-                    matchedVendorPhrases = [];
-                }
                 const extractedText = String(tender.extracted_text || "").trim();
-                const analysisCategoryName = assignedCategoryLabel !== "-" ? assignedCategoryLabel : null;
-                const analysisTenderType = tenderTypeLabel || null;
-                const analysisVendorNames = (tenderVendors || [])
-                    .map(function (row) { return row.vendor_name || ""; })
-                    .filter(Boolean);
             %>
 
             <div
@@ -889,41 +839,53 @@
                                 aria-expanded="<%= showAiPanel ? 'false' : 'true' %>"
                                 aria-controls="gem-tender-automation-gem"
                             >
-                                GEM Scrapper
+                                Scan details
                             </button>
                         </h2>
                         <div id="gem-tender-automation-gem" class="accordion-collapse collapse<%= showAiPanel ? '' : ' show' %>">
                             <div class="accordion-body">
                         <div class="mb-4">
-                            <h2 class="h6 mb-2">Matched category keywords</h2>
-                            <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
-                                <p class="text-secondary mb-0">Keyword check was not run for this tender (or no result was stored).</p>
-                            <% } else if (!matchedScopePhrases.length) { %>
-                                <p class="text-secondary mb-0">None matched.</p>
+                            <h2 class="h6 mb-2">Found by GeM scan</h2>
+                            <% if (!scanFinds || !scanFinds.length) { %>
+                                <p class="text-secondary mb-0">No scan search is recorded for this tender (added by hand or before scans recorded this).</p>
                             <% } else { %>
-                                <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
-                                    <% matchedScopePhrases.forEach(function (phrase) { %>
-                                        <li><span class="badge text-bg-info text-dark"><%= phrase %></span></li>
-                                    <% }) %>
-                                </ul>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr><th>Scan</th><th>Category</th><th>Searched keyword</th><th>Result</th><th>When</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <% scanFinds.forEach(function (find) { %>
+                                                <tr>
+                                                    <td><%= find.scan_run_id ? "#" + find.scan_run_id : "—" %></td>
+                                                    <td><%= find.category_name || "—" %></td>
+                                                    <td><span class="badge text-bg-info text-dark"><%= find.keyword %></span></td>
+                                                    <td>
+                                                        <span class="badge <%= Number(find.is_new) ? 'text-bg-success' : 'text-bg-secondary' %>">
+                                                            <%= Number(find.is_new) ? "Added" : "Found again" %>
+                                                        </span>
+                                                    </td>
+                                                    <td data-readable-date="<%= find.created_on || '' %>" data-date-format="DD/MM/YYYY HH:mm:ss"></td>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
+                                </div>
                             <% } %>
                         </div>
                         <div class="mb-4">
-                            <h2 class="h6 mb-2">Matched vendor product phrases</h2>
-                            <% if (!vendorPhrasesChecked && !analysisVendorNames.length) { %>
-                                <p class="text-secondary mb-0">No vendor product-phrase match was stored.</p>
-                            <% } else if (!matchedVendorPhrases.length) { %>
-                                <p class="text-secondary mb-0">
-                                    <%= analysisVendorNames.length
-                                        ? "Assigned without product-phrase hits (single mapped vendor, or no phrases stored)."
-                                        : "None matched." %>
-                                </p>
+                            <h2 class="h6 mb-2">AI scope check</h2>
+                            <% const latestAiRun = (aiAnalysisRuns || [])[0]; %>
+                            <% if (!latestAiRun) { %>
+                                <p class="text-secondary mb-0">No AI analysis yet. Newly scanned tenders are analysed right after they are added; you can also run it from the AI analysis section.</p>
                             <% } else { %>
-                                <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
-                                    <% matchedVendorPhrases.forEach(function (phrase) { %>
-                                        <li><span class="badge text-bg-secondary"><%= phrase %></span></li>
-                                    <% }) %>
-                                </ul>
+                                <p class="mb-1">
+                                    <span class="fw-semibold text-capitalize"><%= String(latestAiRun.status || "—").replace(/_/g, " ") %></span>
+                                    <% if (latestAiRun.action) { %>
+                                        <span class="badge text-bg-primary ms-1"><%= String(latestAiRun.action).replace(/_/g, " ") %></span>
+                                    <% } %>
+                                </p>
+                                <p class="text-secondary small mb-0"><%= latestAiRun.description || "" %></p>
                             <% } %>
                         </div>
                         <div>

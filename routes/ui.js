@@ -75,6 +75,7 @@ import { getContractClausesByContractId } from "../db/contract_clauses.js";
 import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
+import { getAllGemTenderScanFindsByTenderId } from "../db/gem_tender_scan_finds.js";
 import { getAllGemTenderCategorySearchKeywordsByCategoryId } from "../db/gem_tender_category_search_keywords.js";
 import {
     getAllGemTenderCategories,
@@ -2106,6 +2107,7 @@ export const uiRoutes = new Elysia()
                         aiAnalysisRuns: await getAllGemTenderAiAnalysisRunsByTenderId({
                             tender_id: tender.id,
                         }),
+                        scanFinds: await getAllGemTenderScanFindsByTenderId({ gem_tender_id: tender.id }),
                     }));
                 },
             ),

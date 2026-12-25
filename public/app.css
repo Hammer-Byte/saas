@@ -825,13 +825,17 @@ th.gem-tenders-sortable[aria-sort="descending"] .gem-tenders-sort-indicator::bef
     width: max-content;
     max-width: 22rem;
 }
+/* Original (GeM) documents | HammerByte saved copies: one vertical divider on wide screens. */
+.gem-tender-doc-col--hammerbyte {
+    border-top: 1px solid var(--hb-line);
+}
 @media (min-width: 992px) {
     .gem-tender-priority-col {
         width: 6.5rem;
         flex: 0 0 auto;
     }
-    .gem-tender-bid-document {
+    .gem-tender-doc-col--hammerbyte {
+        border-top: 0;
         border-left: 1px solid var(--hb-line);
-        padding-left: 1.5rem;
     }
 }

@@ -45,7 +45,7 @@ async function runAutoScanIfDue() {
             return;
         }
         await updateGemScanAutoLastStartedById({ last_started_ms: Date.now() });
-        logger.info(`gem auto scan queued run #${queued.runId} (${queued.start} → ${queued.end})`);
+        logger.info(`gem auto scan queued ${queued.runIds.length} run(s) #${queued.runIds.join(", #")} (${queued.start} → ${queued.end})`);
     } catch (error) {
         logger.error(`gem auto scan tick: ${error}`);
     } finally {

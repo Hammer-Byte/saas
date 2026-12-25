@@ -49,8 +49,6 @@ export async function updateGemTenderScanRunItemProgressById({
     skipped_existing_count = 0,
     skipped_ra_count = 0,
     failed_count = 0,
-    in_scope_count = 0,
-    out_of_scope_count = 0,
     details = null,
 }) {
     await executeSQLQuery(
@@ -65,8 +63,6 @@ export async function updateGemTenderScanRunItemProgressById({
                 skipped_existing_count = ${skipped_existing_count},
                 skipped_ra_count = ${skipped_ra_count},
                 failed_count = ${failed_count},
-                in_scope_count = ${in_scope_count},
-                out_of_scope_count = ${out_of_scope_count},
                 details = ${details}
             WHERE id = ${id} AND status = 'running'
         `,
@@ -89,8 +85,6 @@ export async function finishGemTenderScanRunItem({
     skipped_existing_count = 0,
     skipped_ra_count = 0,
     failed_count = 0,
-    in_scope_count = 0,
-    out_of_scope_count = 0,
     error_message = null,
     details = null,
     finished_on = null,
@@ -112,8 +106,6 @@ export async function finishGemTenderScanRunItem({
                 skipped_existing_count = ${skipped_existing_count},
                 skipped_ra_count = ${skipped_ra_count},
                 failed_count = ${failed_count},
-                in_scope_count = ${in_scope_count},
-                out_of_scope_count = ${out_of_scope_count},
                 error_message = ${error_message},
                 details = ${details},
                 finished_on = ${finished_on}

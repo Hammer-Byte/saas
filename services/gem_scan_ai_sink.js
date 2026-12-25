@@ -1,11 +1,8 @@
 import { logger } from "@hammerbyte/utils";
-import { GEM_TENDER_SCAN_STATUSES, GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
-import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
-import { getIstDateTime } from "../libs/date.js";
 import { checkGemTenderAiJobCriteria } from "../libs/gem_ai_analysis.js";
 import { getUserContextById } from "./authentication.js";
 import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
@@ -13,7 +10,7 @@ import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
 /**
  * The instant AI scope check of a GeM scan. Every tender the scan adds is enqueued here and analysed in the
  * background (at most "sent at once" in parallel) while GeM scraping carries on. The result, the assignment and
- * the action all go to the user the scan runs as. Everything is recorded as one AI run in History.
+ * the action all go to the user the scan runs as. Results are recorded on the scan run itself (History shows them per tender).
  *
  * Returns null when AI cannot run (no model configured, user inactive): the scan then simply adds tenders.
  */
@@ -42,26 +39,16 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
     let aiRunPromise = null;
     let idleResolvers = [];
 
+    // The AI results live inside the scan run itself: the batch row and its items point at the scan run.
     const ensureRun = () => {
         aiRunPromise ||= (async () => {
-            const id = await createGemTenderScanRun({
-                scan_type: GEM_TENDER_SCAN_TYPES.AI_ANALYSIS,
-                keyword_count: 0,
-                created_by: currentUser.id,
-            });
-            if (!id) return null;
-            await updateGemTenderScanRunById({ id, status: GEM_TENDER_SCAN_STATUSES.RUNNING });
             await createGemTenderAiBatch({
-                run_id: id,
+                run_id: scanRunId,
                 model: `${resolved.platform.slug}/${resolved.model}`,
-                settings_json: JSON.stringify({
-                    source: "gem_scan",
-                    scan_run_id: scanRunId,
-                    parallel_count: concurrency,
-                }),
+                settings_json: JSON.stringify({ source: "gem_scan", parallel_count: concurrency }),
             });
-            aiRunId = id;
-            return id;
+            aiRunId = scanRunId;
+            return scanRunId;
         })();
         return aiRunPromise;
     };
@@ -137,16 +124,6 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
             const job = waiting.shift();
             active += 1;
             processJob(job)
-                .then(() =>
-                    aiRunId
-                        ? updateGemTenderScanRunById({
-                              id: aiRunId,
-                              status: GEM_TENDER_SCAN_STATUSES.RUNNING,
-                              keyword_count: position,
-                              tender_count: analyzed,
-                          })
-                        : null,
-                )
                 .catch((error) => logger.error(`gem scan AI worker: ${error}`))
                 .finally(() => {
                     active -= 1;
@@ -165,7 +142,7 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
             waiting.push({ tenderRowId: Number(tenderRowId), tenderId, position });
             pump();
         },
-        /** Waits for the queue to empty and closes the AI run. */
+        /** Waits for the queue to empty; returns how the tenders went. */
         async finish() {
             if (active > 0 || waiting.length > 0) {
                 await new Promise((resolve) => {
@@ -173,26 +150,7 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
                     pump();
                 });
             }
-            if (!aiRunId) return;
-            const total = analyzed + failed + skipped;
-            await updateGemTenderScanRunById({
-                id: aiRunId,
-                status: dropped
-                    ? GEM_TENDER_SCAN_STATUSES.STOPPED
-                    : !failed
-                      ? GEM_TENDER_SCAN_STATUSES.COMPLETED
-                      : analyzed
-                        ? GEM_TENDER_SCAN_STATUSES.COMPLETED_WITH_ERRORS
-                        : GEM_TENDER_SCAN_STATUSES.FAILED,
-                keyword_count: total + dropped,
-                tender_count: analyzed,
-                error_message: dropped
-                    ? `Scan stopped: ${dropped} tender(s) were not analysed`
-                    : failed
-                      ? `${failed} of ${total} tender(s) failed`
-                      : null,
-                finished_on: getIstDateTime(),
-            });
+            return { analyzed, failed, skipped, dropped };
         },
     };
 }

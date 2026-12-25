@@ -188,8 +188,6 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 ITEMS.skipped_existing_total,
                 ITEMS.skipped_ra_total,
                 ITEMS.failed_total,
-                ITEMS.in_scope_total,
-                ITEMS.out_of_scope_total,
                 TRIGGERS.source AS trigger_source,
                 TRIGGER_USERS.full_name AS triggered_by_name,
                 TRIGGER_USERS.email AS triggered_by_email,
@@ -209,9 +207,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                     SUM(CASE WHEN outcome = 'failed' THEN 1 ELSE 0 END) AS item_failed,
                     SUM(skipped_existing_count) AS skipped_existing_total,
                     SUM(skipped_ra_count) AS skipped_ra_total,
-                    SUM(failed_count) AS failed_total,
-                    SUM(in_scope_count) AS in_scope_total,
-                    SUM(out_of_scope_count) AS out_of_scope_total
+                    SUM(failed_count) AS failed_total
                 FROM GEM_TENDER_SCAN_RUN_ITEMS
                 GROUP BY run_id
             ) AS ITEMS ON ITEMS.run_id = GEM_TENDER_SCAN_RUNS.id
