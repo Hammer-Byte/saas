@@ -500,4 +500,59 @@ export class GemAllBidsPage extends GemListingPage {
         await input.clear();
         await input.sendKeys(value);
     }
+
+    /**
+     * Sets the Bid End Date From / To filters (#fromEndDate / #toEndDate, jQuery UI format yy-mm-dd).
+     * @param {{ start: string, end: string }} range YYYY-MM-DD
+     * @returns {{ ok: boolean, from?: string, to?: string, reason?: string }}
+     */
+    async setBidEndDateRange({ start, end }) {
+        const result = await this.driver.executeScript(
+            `
+            const [startIso, endIso] = arguments;
+            const parse = (text) => {
+                const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(text || "").trim());
+                return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+            };
+            const from = document.querySelector("#fromEndDate");
+            const to = document.querySelector("#toEndDate");
+            const startDate = parse(startIso);
+            const endDate = parse(endIso);
+            if (!from || !to) return { ok: false, reason: "date_fields_not_found" };
+            if (!startDate || !endDate) return { ok: false, reason: "invalid_date" };
+            for (const [input, date, iso] of [[from, startDate, startIso], [to, endDate, endIso]]) {
+                input.removeAttribute("readonly");
+                if (window.jQuery) {
+                    const $input = window.jQuery(input);
+                    try { $input.datepicker("setDate", date); } catch (e) {}
+                    try { $input.datepicker("hide"); } catch (e) {}
+                    if (String(input.value || "").trim() !== iso) $input.val(iso);
+                    $input.trigger("input").trigger("change");
+                } else {
+                    input.value = iso;
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+            }
+            const ok = from.value.trim() === startIso && to.value.trim() === endIso;
+            return { ok, from: from.value, to: to.value, reason: ok ? undefined : "date_value_rejected" };
+            `,
+            String(start || ""),
+            String(end || ""),
+        );
+        return result || { ok: false, reason: "script_failed" };
+    }
+
+    /** Opens /all-bids, picks Contains/Exact, types the keyword and sets the Bid End Date range. */
+    async prepareKeywordSearch({ keyword, exactSearch = false, start, end }) {
+        await this.open();
+        await this.selectSearchType(!!exactSearch);
+        await this.setKeyword(keyword);
+        const dates = await this.setBidEndDateRange({ start, end });
+        if (!dates?.ok) {
+            throw new Error(
+                `Could not set GeM bid end dates (${dates?.reason || "failed"}, got ${dates?.from || "?"} → ${dates?.to || "?"})`,
+            );
+        }
+        return dates;
+    }
 }

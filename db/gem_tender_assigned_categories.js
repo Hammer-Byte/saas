@@ -160,6 +160,67 @@ export async function replaceGemTenderAssignedCategories({
     }
 }
 
+/**
+ * Adds categories to a tender that already exists (a later keyword search found it again). Never removes or
+ * changes a link it already has; a tender whose only category is the primary tender_category_id gets that
+ * one written as a link first, so it does not disappear from the list. Respects the category maximum.
+ * Returns the number of links added.
+ */
+export async function createGemTenderAssignedCategories({ gem_tender_id, category_ids = [] }) {
+    const tenderId = Number(gem_tender_id);
+    const wanted = [...new Set((category_ids || []).map(Number).filter((id) => id >= 1))];
+    if (!(tenderId >= 1) || !wanted.length) return 0;
+    try {
+        const existingLinks = Array.from(
+            (await executeSQLQuery(
+                (sql) => sql`
+                    SELECT tender_category_id, rank_order
+                    FROM GEM_TENDER_ASSIGNED_CATEGORIES
+                    WHERE gem_tender_id = ${tenderId}
+                `,
+            )) ?? [],
+        );
+        const linked = new Set(existingLinks.map((row) => Number(row.tender_category_id)));
+        let nextRank = existingLinks.reduce((max, row) => Math.max(max, Number(row.rank_order) || 0), 0);
+
+        const toAdd = [];
+        if (!linked.size) {
+            const [tender] = Array.from(
+                (await executeSQLQuery(
+                    (sql) => sql`SELECT tender_category_id FROM GEM_TENDERS WHERE id = ${tenderId}`,
+                )) ?? [],
+            );
+            const primaryId = Number(tender?.tender_category_id);
+            if (primaryId >= 1) {
+                toAdd.push(primaryId);
+                linked.add(primaryId);
+            }
+        }
+        for (const id of wanted) {
+            if (!linked.has(id)) {
+                toAdd.push(id);
+                linked.add(id);
+            }
+        }
+        const room = Math.max(0, GEM_TENDER_MAX_ASSIGNED_CATEGORIES - existingLinks.length);
+        const rows = toAdd.slice(0, existingLinks.length ? room : GEM_TENDER_MAX_ASSIGNED_CATEGORIES);
+        for (const categoryId of rows) {
+            nextRank += 1;
+            await executeSQLQuery(
+                (sql) => sql`
+                    INSERT IGNORE INTO GEM_TENDER_ASSIGNED_CATEGORIES
+                        (gem_tender_id, tender_category_id, rank_order, hit_count, matched_phrases_json)
+                    VALUES (${tenderId}, ${categoryId}, ${nextRank}, 0, NULL)
+                `,
+            );
+        }
+        return rows.length;
+    } catch (error) {
+        logger.error(`createGemTenderAssignedCategories: ${error}`);
+        return 0;
+    }
+}
+
 export async function attachAssignedCategoriesToTenders(tenders) {
     const list = Array.from(tenders || []);
     if (!list.length) return list;

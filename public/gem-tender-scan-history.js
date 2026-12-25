@@ -250,7 +250,7 @@
                                   row.percent != null
                                       ? ` · ${escapeHtml(row.percent)}%${row.total ? ` (${num(row.hits)}/${num(row.total)} matched)` : ""}`
                                       : ""
-                              }`
+                              }${row.keyword ? ` · searched: <em>${escapeHtml(row.keyword)}</em>` : ""}`
                             : "";
                         const detailParts = [match, scope, escapeHtml(row.note || "")].filter(Boolean);
                         return `<tr>
@@ -540,7 +540,7 @@
                 <table class="table table-sm align-middle mb-0 small">
                     <thead class="table-light">
                         <tr>
-                            <th>#</th><th>Type</th><th>Searched</th><th>GeM category</th><th>Result</th>
+                            <th>#</th><th>Type</th><th>Searched</th><th>Categories</th><th>Result</th>
                             <th class="text-end">Records</th><th class="text-end">Pages</th>
                             <th class="text-end">New</th><th class="text-end">In scope</th><th class="text-end">Out of scope</th>
                             <th class="text-end">In DB</th><th class="text-end">RA</th><th class="text-end">Failed</th>

@@ -9,8 +9,7 @@
     const allowedTabs = [];
     if (access.categories) allowedTabs.push("categories");
     if (access.vendors) allowedTabs.push("vendors");
-    const showAiTab = !!(access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings);
-    if (showAiTab) allowedTabs.push("ai");
+    const showAiSettings = !!(access.canSetAiModel && typeof aiModelOptions !== "undefined" && aiModelOptions && typeof aiAnalysisSettings !== "undefined" && aiAnalysisSettings);
     allowedTabs.push("history");
     const firstTab = allowedTabs.includes(requestedTab) ? requestedTab : (allowedTabs[0] || null);
     const paneClass = function (key, allowed) {
@@ -31,7 +30,7 @@
                 { label: 'Scanner' },
             ],
             heading: 'Scanner',
-            subtitle: 'Manage categories and vendors, scan GeM for tenders, run AI analysis, and review the history of both.',
+            subtitle: 'Manage categories and vendors, scan GeM for tenders, and review the scan history. New tenders get an instant AI scope check.',
         }) %>
 
         <div id="gem-scanner-alert" class="alert d-none" role="alert"></div>
@@ -75,22 +74,6 @@
                 </button>
             </li>
             <% } %>
-            <% if (showAiTab) { %>
-            <li class="nav-item" role="presentation">
-                <button
-                    class="<%= tabClass('ai') %>"
-                    id="gem-ai-tab"
-                    data-bs-toggle="tab"
-                    data-bs-target="#gem-ai-pane"
-                    type="button"
-                    role="tab"
-                    aria-controls="gem-ai-pane"
-                    aria-selected="<%= firstTab === 'ai' %>"
-                >
-                    AI analysis
-                </button>
-            </li>
-            <% } %>
             <li class="nav-item" role="presentation">
                 <button
                     class="<%= tabClass('history') %>"
@@ -117,7 +100,7 @@
                             <div>
                                 <h2 class="h5 mb-1">Categories</h2>
                                 <p class="text-secondary small mb-0">
-                                    Open a category to configure kind, active state, quantity range, keywords, and vendors.
+                                    Open a category to configure kind, active state, search keywords, and vendors.
                                     “Scan GeM” runs an Advance Search by bid end date From/To (today + 10 days) to add and update tenders. It also runs by itself at the interval set below.
                                 </p>
                             </div>
@@ -130,15 +113,6 @@
                                 </button>
                             </div>
                         </div>
-                        <form class="border rounded bg-light px-3 py-2 mb-3 d-flex flex-wrap align-items-center gap-3" id="gem-match-form" novalidate>
-                            <div class="input-group input-group-sm" style="width: 19rem;">
-                                <span class="input-group-text">Minimum keyword match</span>
-                                <input type="number" class="form-control" id="gem-match-percent" min="1" max="100" step="1" aria-label="Minimum keyword match percentage" required />
-                                <span class="input-group-text">%</span>
-                            </div>
-                            <button type="submit" class="btn btn-primary btn-sm" id="gem-match-save-btn">Save</button>
-                            <span class="text-secondary small">A tender gets the category whose keywords match the highest %, if it reaches this minimum; otherwise it is marked out of scope. Applies from the next scan.</span>
-                        </form>
                         <% if (access.canStartScan) { %>
                         <form class="border rounded bg-light px-3 py-2 mb-3 d-flex flex-wrap align-items-center gap-3" id="gem-auto-scan-form" novalidate>
                             <div class="form-check form-switch mb-0">
@@ -184,8 +158,7 @@
                                         <th>Name</th>
                                         <th>Kind</th>
                                         <th>Status</th>
-                                        <th>Quantity</th>
-                                        <th>Keywords</th>
+                                        <th>Search keywords</th>
                                         <th>Vendors</th>
                                     </tr>
                                 </thead>
@@ -194,81 +167,44 @@
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <%# Vendors %>
-            <div class="<%= paneClass('vendors', access.vendors) %>" id="gem-vendors-pane" role="tabpanel" aria-labelledby="gem-vendors-tab" tabindex="0">
-                <%- include('common/gem-vendors-panel', {
-                    vendors: typeof scannerVendors !== "undefined" ? scannerVendors : [],
-                    tenderCategories: tenderCategories || [],
-                }) %>
-            </div>
-
-            <%# AI analysis %>
-            <% if (showAiTab) { %>
-            <div class="<%= paneClass('ai', true) %>" id="gem-ai-pane" role="tabpanel" aria-labelledby="gem-ai-tab" tabindex="0">
+                <% if (showAiSettings) { %>
+                <details class="card border-0 shadow-sm mt-4" id="gem-ai-settings-details">
+                    <summary class="card-body p-4 fw-semibold">AI scope check settings <span class="text-secondary small fw-normal ms-1">model, tenders sent at once, prompt and text exclusions</span></summary>
+                    <div class="p-3">
                     <form class="card border-0 shadow-sm mb-4" id="gem-ai-settings-form" novalidate>
                         <div class="card-body p-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                                 <div>
-                                    <h2 class="h5 mb-1">AI tender analysis</h2>
+                                    <h2 class="h5 mb-1">AI scope check</h2>
                                     <p class="text-secondary small mb-0">
-                                        Press Scan to pick that many unassigned, never-analysed tenders and have the model assess each with the prompt below (results in the History tab).
-                                        A tender the model answers for is assigned to you, gets the analysis on its AI analysis tab and the decision applied.
-                                        Tenders with no answer (connection errors etc.) are skipped and left untouched.
+                                        Every tender a scan adds is sent to this model right away with the prompt below. A tender the model answers for is assigned to the user who started the scan,
+                                        gets the analysis on its AI analysis tab and the decision applied. Tenders with no answer (connection errors etc.) are left untouched.
                                         Keys are managed under Configuration → AI → Platforms.
                                     </p>
                                 </div>
-                                <button type="button" class="btn btn-success btn-sm" id="gem-ai-scan-btn">Scan</button>
                             </div>
                             <div id="gem-ai-settings-alert" class="alert d-none" role="alert"></div>
                             <div class="row g-3">
-                                <div class="col-12 col-lg-8">
+                                <div class="col-12">
                                     <div class="row g-2">
-                                        <div class="col-6 col-md-3">
+                                        <div class="col-6 col-md-4">
                                             <label for="gem-ai-platform" class="form-label small mb-1">Platform</label>
                                             <select class="form-select form-select-sm" id="gem-ai-platform"></select>
                                         </div>
-                                        <div class="col-6 col-md-3">
+                                        <div class="col-6 col-md-4">
                                             <label for="gem-ai-model" class="form-label small mb-1">Model</label>
                                             <select class="form-select form-select-sm" id="gem-ai-model"></select>
                                         </div>
-                                        <div class="col-6 col-md-3">
-                                            <label for="gem-ai-batch-size" class="form-label small mb-1">Tenders to scan</label>
-                                            <input type="number" class="form-control form-control-sm" id="gem-ai-batch-size" min="1" max="2000" step="1" required />
-                                        </div>
-                                        <div class="col-6 col-md-3">
+                                        <div class="col-6 col-md-4">
                                             <label for="gem-ai-parallel" class="form-label small mb-1">Sent at once</label>
                                             <input type="number" class="form-control form-control-sm" id="gem-ai-parallel" min="1" max="20" step="1" required />
                                         </div>
-                                        <div class="col-6 col-md-3">
-                                            <label for="gem-ai-date-from" class="form-label small mb-1">Bid ends from</label>
-                                            <input type="date" class="form-control form-control-sm" id="gem-ai-date-from" />
-                                        </div>
-                                        <div class="col-6 col-md-3">
-                                            <label for="gem-ai-date-to" class="form-label small mb-1">Bid ends to</label>
-                                            <input type="date" class="form-control form-control-sm" id="gem-ai-date-to" />
-                                        </div>
-                                        <div class="col-6 col-md-3">
-                                            <label for="gem-ai-run-as" class="form-label small mb-1">Run as</label>
-                                            <select class="form-select form-select-sm" id="gem-ai-run-as"></select>
-                                        </div>
                                         <div class="col-12">
                                             <div class="form-text mt-0">
-                                                “Run as”: the user who gets the tenders, the activity log entries and the applied decisions (default: you).
-                                                “Sent at once”: tenders go to the AI in groups of this size, the next group starts when the group finishes (lower it if you hit rate limits).
-                                                Dates and categories apply to this scan only; platform, model, counts and the prompt are saved.
+                                                “Sent at once”: how many tenders are analysed at the same time while a scan is running (lower it if you hit rate limits).
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="col-12 col-lg-4">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <label for="gem-ai-categories" class="form-label small mb-0">Categories</label>
-                                        <button type="button" class="btn btn-link btn-sm p-0 d-none" id="gem-ai-categories-clear-btn">Clear selection</button>
-                                    </div>
-                                    <select class="form-select form-select-sm" id="gem-ai-categories" multiple size="6"></select>
-                                    <div class="form-text" id="gem-ai-categories-hint"></div>
                                 </div>
                                 <div class="col-12">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
@@ -337,8 +273,18 @@
                             </details>
                         </div>
                     </div>
+                    </div>
+                </details>
+                <% } %>
             </div>
-            <% } %>
+
+            <%# Vendors %>
+            <div class="<%= paneClass('vendors', access.vendors) %>" id="gem-vendors-pane" role="tabpanel" aria-labelledby="gem-vendors-tab" tabindex="0">
+                <%- include('common/gem-vendors-panel', {
+                    vendors: typeof scannerVendors !== "undefined" ? scannerVendors : [],
+                    tenderCategories: tenderCategories || [],
+                }) %>
+            </div>
 
             <%# History %>
             <div class="<%= paneClass('history', true) %>" id="gem-history-pane" role="tabpanel" aria-labelledby="gem-history-tab" tabindex="0">
@@ -351,10 +297,10 @@
                     <div class="alert alert-light border small mt-3 mb-0">
                         <strong>How scanning analysis works</strong>
                         <ol class="mb-0 ps-3">
-                            <li>Bid document and scope-of-work / specification PDFs are converted to text and combined.</li>
-                            <li>Each <em>active</em> category’s keywords are looked up as whole words in that text. Match % = keywords found ÷ the category’s total keywords. Quantity-gated categories only compete when quantity is in range.</li>
-                            <li>The category with the highest match % is assigned, as long as it reaches the minimum match set on the Categories tab (ties: more keywords matched, then the older category). Below the minimum the tender is left uncategorized and marked out of scope.</li>
-                            <li>Tender type is set from those categories: Product, Service, or both. Vendors are not assigned at scan; pick them later on the tender.</li>
+                            <li>For every <em>active</em> category, each of its search keywords is searched on GeM (Bid End Date within the scan's date range) and every result page is read.</li>
+                            <li>Tenders not seen before are added with all the categories whose search keywords found them. Tenders already in the system only get the extra category link.</li>
+                            <li>Each new tender is sent straight to the AI scope check; the result and its action go to the user who started the scan.</li>
+                            <li>Tender type is set from the categories: Product, Service, or both. Vendors are not assigned at scan; pick them later on the tender.</li>
                         </ol>
                     </div>
                 </div>
@@ -428,7 +374,7 @@
     </div>
 </div>
 
-<% if (showAiTab) { %>
+<% if (showAiSettings) { %>
 <div class="modal fade" id="gem-ai-exclusion-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <form class="modal-content" id="gem-ai-exclusion-form" novalidate>
@@ -472,12 +418,6 @@
 
 <script>
     window.__GEM_AI_MODEL__ = <%- JSON.stringify(typeof aiModelOptions !== "undefined" ? aiModelOptions : null).replace(/</g, "\\u003c") %>;
-    window.__GEM_AI_SCAN__ = <%- JSON.stringify({
-        categories: showAiTab ? (tenderCategories || []).map(function (c) { return { id: c.id, name: c.name, active: !!Number(c.active) }; }) : [],
-        defaults: typeof aiScanDefaults !== "undefined" ? aiScanDefaults : null,
-        runAsUsers: typeof runAsUsers !== "undefined" ? runAsUsers : [],
-        currentUserId: typeof currentUserId !== "undefined" ? currentUserId : null,
-    }).replace(/</g, "\\u003c") %>;
     window.__GEM_AI_SETTINGS__ = <%- JSON.stringify(typeof aiAnalysisSettings !== "undefined" ? aiAnalysisSettings : null).replace(/</g, "\\u003c") %>;
     window.__GEM_CATEGORIES_PAGE__ = <%- JSON.stringify({
         tenderCategories: tenderCategories || [],

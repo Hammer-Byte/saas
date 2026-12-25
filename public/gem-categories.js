@@ -150,13 +150,6 @@
 
     // ---------- Categories (HammerByte) ----------
 
-    function quantitySummary(category) {
-        if (!Number(category.quantity_applicable)) return "—";
-        const min = category.quantity_min ?? "";
-        const max = category.quantity_max ?? "";
-        return `${min}–${max}`;
-    }
-
     function renderTenderCategories() {
         const hasRows = state.tenderCategories.length > 0;
         tenderCategoriesEmpty?.classList.toggle("d-none", hasRows);
@@ -199,7 +192,6 @@
                             ${active ? "Active" : "Inactive"}
                         </span>
                     </td>
-                    <td>${escapeHtml(quantitySummary(tenderCategory))}</td>
                     <td>${keywordCount}</td>
                     <td>${vendorCount}</td>
                 </tr>`;
@@ -293,47 +285,6 @@
         renderTenderCategories();
         tenderCategoriesSearch?.focus();
     });
-
-    // ---------- Minimum keyword match % ----------
-
-    const matchForm = document.getElementById("gem-match-form");
-    const matchInput = document.getElementById("gem-match-percent");
-    const matchSaveButton = document.getElementById("gem-match-save-btn");
-
-    async function loadMatchSettings() {
-        if (!matchInput) return;
-        const { ok, data } = await apiRequest("/api/gem-tender-categories/match-settings");
-        if (ok) matchInput.value = data.min_percent;
-    }
-
-    matchForm?.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const percent = Number(matchInput.value);
-        if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
-            showAlert(alertElement, "Minimum match must be a whole number from 1 to 100.");
-            return;
-        }
-        matchSaveButton.disabled = true;
-        try {
-            const { ok, data } = await apiRequest(
-                "/api/gem-tender-categories/match-settings",
-                "PUT",
-                { min_percent: percent },
-            );
-            showAlert(
-                alertElement,
-                ok ? data.message : data.error || "Failed to save.",
-                ok ? "success" : "danger",
-            );
-        } catch (error) {
-            console.error(error);
-            showAlert(alertElement, "Failed to save the minimum match.");
-        } finally {
-            matchSaveButton.disabled = false;
-        }
-    });
-
-    loadMatchSettings();
 
     function renderAll() {
         renderTenderCategories();

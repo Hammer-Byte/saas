@@ -739,6 +739,18 @@ export async function generateDBTables() {
                 ON DELETE CASCADE
                 ON UPDATE CASCADE
         )`,
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_CATEGORY_SEARCH_KEYWORDS (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tender_category_id INT NOT NULL,
+            keyword VARCHAR(255) NOT NULL,
+            created_on DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY unique_gem_category_search_keyword (tender_category_id, keyword),
+            CONSTRAINT fk_gem_category_search_keywords_category
+                FOREIGN KEY (tender_category_id)
+                REFERENCES GEM_TENDER_CATEGORIES(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
+        )`,
         `CREATE TABLE IF NOT EXISTS GEM_CATEGORY_MATCH_SETTINGS (
             id INT PRIMARY KEY,
             min_percent INT NOT NULL DEFAULT 25,

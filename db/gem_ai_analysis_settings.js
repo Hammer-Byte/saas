@@ -4,7 +4,6 @@ import { executeSQLQuery } from "../libs/db.js";
 export const GEM_AI_ANALYSIS_SETTINGS_ID = 1;
 
 export const GEM_AI_ANALYSIS_DEFAULTS = {
-    batch_size: 10,
     parallel_count: 5,
 };
 
@@ -32,7 +31,6 @@ export async function getGemAiAnalysisSetting() {
 
 export async function updateGemAiAnalysisSettingById({
     id = GEM_AI_ANALYSIS_SETTINGS_ID,
-    batch_size,
     parallel_count = 5,
     prompt_template,
     updated_by = null,
@@ -41,7 +39,6 @@ export async function updateGemAiAnalysisSettingById({
         (sql) => sql`
             UPDATE GEM_AI_ANALYSIS_SETTINGS
             SET
-                batch_size = ${batch_size},
                 updated_by = ${updated_by != null && Number(updated_by) >= 1 ? Number(updated_by) : null}
             WHERE id = ${id}
         `,

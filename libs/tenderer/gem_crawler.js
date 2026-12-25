@@ -3,11 +3,6 @@ import { join } from "path";
 import { logger } from "@hammerbyte/utils";
 import { toDbDateTime } from "../date.js";
 import { normalizeIndianPhone } from "../phone.js";
-import {
-    NO_IN_SCOPE_PHRASE_REASON,
-    markTenderOutOfScopeFromScan,
-    pickTopCategoriesByKeywords,
-} from "../gem_in_scope.js";
 import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
     createGemTender,
@@ -22,7 +17,10 @@ import {
     gemTenderTypeFlagsFromCategoryKinds,
     gemTenderTypeIsUnset,
 } from "../../constants.js";
-import { replaceGemTenderAssignedCategories } from "../../db/gem_tender_assigned_categories.js";
+import {
+    createGemTenderAssignedCategories,
+    replaceGemTenderAssignedCategories,
+} from "../../db/gem_tender_assigned_categories.js";
 import { createGemTenderActivity } from "../../db/gem_tender_activities.js";
 import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
@@ -1435,84 +1433,24 @@ function scanDetailsDiffer(existingTender, nextDetails) {
     return false;
 }
 
-/**
- * Fill missing extracted_text from cached bid/SOW MEDIA (no GEM re-download).
- * Runs first-time phrase check only when in_scope_phrases_json is still null.
- * Returns { filled, in_scope_phrase, out_of_scope_reason } or null if nothing to do.
- */
-function resolveCategoryKeywordMatch({
-    extractedText,
-    quantity = null,
-    categoryPhraseCatalog = null,
-}) {
-    // Category is assigned only from a keyword-percentage win, never from a keyword/scan default.
-    const none = { categoryId: null, matches: [], matchedPhrases: [], phrase: null, percent: null };
-    if (!Array.isArray(categoryPhraseCatalog)) return none;
-    const matches = pickTopCategoriesByKeywords({
-        pdfText: extractedText,
-        categories: categoryPhraseCatalog,
-        quantity,
-        // The minimum % is a setting; the scan runner stores it on the catalog array.
-        minPercent: categoryPhraseCatalog.min_percent,
-        // Only the best-matching category is assigned.
-        limit: 1,
-    });
-    if (!matches.length) return none;
-    const [best] = matches;
-    // matches[].matchedPhrases keeps the name the rest of the pipeline stores (they are keywords now).
-    for (const match of matches) match.matchedPhrases = match.matchedKeywords;
-    return {
-        categoryId: best.categoryId,
-        matches,
-        matchedPhrases: best.matchedKeywords,
-        phrase: best.matchedKeywords[0] || null,
-        percent: best.percent,
-        keywordCount: best.keywordCount,
-    };
-}
-
-async function persistAssignedCategoriesFromMatch({ tenderRowId, match }) {
-    const matches = Array.isArray(match?.matches) ? match.matches : [];
+/** Saves the categories a keyword search found a new tender under: primary + every category link. */
+async function persistAssignedCategories({ tenderRowId, categories }) {
     await replaceGemTenderAssignedCategories({
         gem_tender_id: tenderRowId,
-        categories: matches.map((row, index) => ({
-            tender_category_id: row.categoryId,
+        categories: (categories || []).map((category, index) => ({
+            tender_category_id: category.id,
             rank_order: index + 1,
-            hit_count: row.hitCount || 0,
-            matched_phrases: row.matchedPhrases || [],
+            hit_count: 0,
+            matched_phrases: [],
         })),
     });
 }
 
-function typeFlagsFromMatch(match, categoryPhraseCatalog) {
-    const matches = Array.isArray(match?.matches) ? match.matches : [];
-    const kinds = matches.map((row) => {
-        if (row.kind) return row.kind;
-        const catalogRow = Array.isArray(categoryPhraseCatalog)
-            ? categoryPhraseCatalog.find((item) => Number(item.id) === Number(row.categoryId))
-            : null;
-        return catalogRow?.kind || null;
-    });
-    return gemTenderTypeFlagsFromCategoryKinds(kinds);
-}
-
-function assignedCategoryNamesFromMatch(match, categoryPhraseCatalog) {
-    const matches = Array.isArray(match?.matches) ? match.matches : [];
-    return matches
-        .map((row) => {
-            const catalogRow = Array.isArray(categoryPhraseCatalog)
-                ? categoryPhraseCatalog.find((item) => Number(item.id) === Number(row.categoryId))
-                : null;
-            return catalogRow?.name || (row.categoryId ? `Category #${row.categoryId}` : "");
-        })
-        .filter(Boolean);
-}
-
-async function backfillExtractedTextFromCachedMedia({
-    tenderRow,
-    categoryPhraseCatalog = null,
-    scanUserId = null,
-}) {
+/**
+ * Fill missing extracted_text from cached bid/SOW MEDIA (no GEM re-download).
+ * Returns { filled: true } or null if nothing to do.
+ */
+async function backfillExtractedTextFromCachedMedia({ tenderRow }) {
     if (!tenderRow?.id) return null;
     if (String(tenderRow.extracted_text || "").trim()) return null;
 
@@ -1537,70 +1475,12 @@ async function backfillExtractedTextFromCachedMedia({
         return null;
     }
 
-    const phrasesNeverChecked =
-        tenderRow.in_scope_phrases_json == null ||
-        String(tenderRow.in_scope_phrases_json).trim() === "";
-    const scopeChecked = phrasesNeverChecked && !!scanUserId;
-    const match = scopeChecked
-        ? resolveCategoryKeywordMatch({
-              extractedText,
-              quantity: tenderRow.quantity,
-              categoryPhraseCatalog,
-          })
-        : { categoryId: null, matches: [], matchedPhrases: [], phrase: null };
-    const phrase = match.phrase;
-    const matchedPhrases = match.matchedPhrases;
-
     await updateGemTenderExtractedScopeById({
         id: tenderRow.id,
         extracted_text: extractedText,
-        ...(scopeChecked
-            ? {
-                  in_scope_phrase: phrase,
-                  in_scope_phrases_json: matchedPhrases.length
-                      ? JSON.stringify(matchedPhrases)
-                      : "[]",
-                  tender_category_id: match.categoryId,
-              }
-            : {}),
     });
-
-    if (scopeChecked) {
-        await persistAssignedCategoriesFromMatch({
-            tenderRowId: tenderRow.id,
-            match,
-        });
-    }
-
-    if (scopeChecked && match.matches?.length && gemTenderTypeIsUnset(tenderRow)) {
-        await updateGemTenderById({
-            id: tenderRow.id,
-            ...typeFlagsFromMatch(match, categoryPhraseCatalog),
-        });
-    }
-
-    logger.info(
-        `Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}` +
-            (scopeChecked
-                ? phrase
-                    ? ` (in scope: "${phrase}"` +
-                      (match.categoryId ? `, category #${match.categoryId}` : "") +
-                      ")"
-                    : " (no in scope phrase)"
-                : ""),
-    );
-
-    const result = { filled: true, in_scope_phrase: phrase || null };
-    if (scopeChecked && !phrase) {
-        const marked = await markTenderOutOfScopeFromScan({
-            tenderRowId: tenderRow.id,
-            userId: scanUserId,
-        });
-        if (marked) {
-            result.out_of_scope_reason = NO_IN_SCOPE_PHRASE_REASON;
-        }
-    }
-    return result;
+    logger.info(`Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}`);
+    return { filled: true };
 }
 
 export const processTender = async ({
@@ -1614,8 +1494,8 @@ export const processTender = async ({
     userAgent = "",
     existingTender = null,
     report = null,
-    categoryPhraseCatalog = null,
-    vendorsByCategory = null,
+    categories = [],
+    searchKeyword = null,
     scanUserId = null,
 }) => {
     let bidPromoted = false;
@@ -1672,32 +1552,15 @@ export const processTender = async ({
         });
         const extractedText = String(combinedExtractedText || "").trim() || null;
 
-        // category_group_id is set only on insert; tender_category_id only from phrase win (never keyword default).
-        // Neither is overwritten on re-scan.
+        // New tenders only. The categories are the ones whose search keyword found the tender; an existing
+        // tender is never re-categorised here. A failure after the insert never undoes it.
         if (!existingTender) {
-            // New tenders only: bid + SOW text must match at least one active category's phrases.
-            // Empty combined text skips the check. A failure after insert never undoes it.
-            const scopeChecked = !!scanUserId && !!extractedText;
-            const match = scopeChecked
-                ? resolveCategoryKeywordMatch({
-                      extractedText,
-                      quantity: gemTenderDetails.quantity,
-                      categoryPhraseCatalog,
-                  })
-                : {
-                      categoryId: null,
-                      matches: [],
-                      matchedPhrases: [],
-                      phrase: null,
-                  };
-            const matchedPhrases = match.matchedPhrases;
-            const phrase = match.phrase;
-            const assignedCategoryId = match.categoryId;
-            const assignedTypeFlags = typeFlagsFromMatch(match, categoryPhraseCatalog);
-            const assignedCategoryNames = assignedCategoryNamesFromMatch(
-                match,
-                categoryPhraseCatalog,
+            const assignedCategories = (categories || []).filter((category) => Number(category?.id) >= 1);
+            const assignedCategoryId = assignedCategories.length ? Number(assignedCategories[0].id) : null;
+            const assignedTypeFlags = gemTenderTypeFlagsFromCategoryKinds(
+                assignedCategories.map((category) => category.kind),
             );
+            const assignedCategoryNames = assignedCategories.map((category) => category.name).filter(Boolean);
 
             const tenderRowId = await createGemTender({
                 ...gemTenderDetails,
@@ -1706,12 +1569,6 @@ export const processTender = async ({
                 tender_id,
                 document,
                 document_media_id,
-                in_scope_phrase: phrase,
-                in_scope_phrases_json: matchedPhrases.length
-                    ? JSON.stringify(matchedPhrases)
-                    : scopeChecked
-                      ? "[]"
-                      : null,
                 extracted_text: extractedText,
                 is_product: assignedTypeFlags.is_product,
                 is_service: assignedTypeFlags.is_service,
@@ -1722,62 +1579,26 @@ export const processTender = async ({
                 return false;
             }
 
-            await persistAssignedCategoriesFromMatch({
-                tenderRowId,
-                match,
-            });
+            await persistAssignedCategories({ tenderRowId, categories: assignedCategories });
 
             logger.info(`Stored tender details: ${tender_id}`);
 
             if (scanUserId) {
-                const categoryNote = assignedCategoryNames.length
-                    ? `category ${assignedCategoryNames[0]}` +
-                      (matchedPhrases.length
-                          ? ` (${match.percent}% keyword match: ${matchedPhrases.join(", ")})`
-                          : "")
-                    : "no category matched";
+                const how = searchKeyword ? `search "${searchKeyword}"` : "scan";
                 await createGemTenderActivity({
                     gem_tender_id: tenderRowId,
                     user_id: scanUserId,
-                    activity: `Added by GeM scan, ${categoryNote}`,
+                    activity:
+                        `Added by GeM ${how}` +
+                        (assignedCategoryNames.length ? ` (category ${assignedCategoryNames.join(", ")})` : ""),
                 });
             }
 
             if (report) {
+                report.tender_row_id = tenderRowId;
                 report.tender_category_id = assignedCategoryId;
                 report.tender_category_names = assignedCategoryNames;
-                report.match_percent = match.percent ?? null;
-                report.match_keyword_total = match.keywordCount ?? null;
-                report.matched_phrases = matchedPhrases;
-                if (assignedCategoryNames.length) {
-                    report.tender_category_name = assignedCategoryNames[0];
-                }
-            }
-
-            if (scopeChecked) {
-                if (phrase) {
-                    if (report) report.in_scope_phrase = phrase;
-                    logger.info(
-                        `In scope (phrase "${phrase}"` +
-                            (assignedCategoryId ? `, category #${assignedCategoryId}` : "") +
-                            `): ${tender_id}`,
-                    );
-                } else {
-                    const marked = await markTenderOutOfScopeFromScan({
-                        tenderRowId,
-                        userId: scanUserId,
-                    });
-                    if (report) {
-                        if (marked) {
-                            report.out_of_scope_reason = NO_IN_SCOPE_PHRASE_REASON;
-                        } else {
-                            report.warning = "No in scope phrase matched but the tender could not be marked out of scope";
-                        }
-                    }
-                    if (marked) {
-                        logger.info(`Marked out of scope (no in scope phrase found): ${tender_id}`);
-                    }
-                }
+                report.has_extracted_text = !!extractedText;
             }
             return true;
         }
@@ -1880,16 +1701,6 @@ function bumpCategoryCount(result, categoryName) {
     result.category_counts[key] = (result.category_counts[key] || 0) + 1;
 }
 
-function bumpPhraseCounts(result, categoryName, phrases) {
-    const category = String(categoryName || "").trim() || "Uncategorized";
-    for (const phrase of phrases || []) {
-        const text = String(phrase || "").trim();
-        if (!text) continue;
-        const bucket = (result.phrase_counts[category] ||= {});
-        bucket[text] = (bucket[text] || 0) + 1;
-    }
-}
-
 // Live progress: the runner registers a callback per result so History can show the scan as it runs.
 const scanProgressHooks = new WeakMap();
 
@@ -1941,9 +1752,7 @@ function addScanRow(result, kind, entry) {
         tender_id: tenderId,
         kind,
         category: kind === "inserted" ? entry?.category || null : undefined,
-        percent: kind === "inserted" && entry?.percent != null ? entry.percent : undefined,
-        hits: kind === "inserted" && entry?.hits ? entry.hits : undefined,
-        total: kind === "inserted" && entry?.total ? entry.total : undefined,
+        keyword: kind === "inserted" && entry?.keyword ? entry.keyword : undefined,
         note:
             kind === "ra"
                 ? entry?.bid
@@ -2001,8 +1810,6 @@ export const searchTendersByKeyword = async (
         tender_category_id = null,
         search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
         first_result_only = false,
-        categoryPhraseCatalog = null,
-        vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
         onProgress = null,
@@ -2090,8 +1897,6 @@ export const searchTendersByKeyword = async (
             shouldStop,
             knownTenderIds,
             missingTextByTenderId,
-            categoryPhraseCatalog,
-            vendorsByCategory,
             scanUserId,
             category_group_id: resolvedCategoryGroupId,
             // Category comes only from phrase scoring inside processTender — never keyword default.
@@ -2117,8 +1922,6 @@ export const searchTendersByDateRange = async (
     {
         start,
         end,
-        categoryPhraseCatalog = null,
-        vendorsByCategory = null,
         scanUserId = null,
         shouldStop = null,
         onProgress = null,
@@ -2194,8 +1997,6 @@ export const searchTendersByDateRange = async (
                     shouldStop,
                     knownTenderIds,
                     missingTextByTenderId,
-                    categoryPhraseCatalog,
-                    vendorsByCategory,
                     scanUserId,
                     category_group_id: null,
                     tender_category_id: null,
@@ -2246,6 +2047,123 @@ export const searchTendersByDateRange = async (
     return finalizeScanResult(result);
 };
 
+/**
+ * One category search keyword: GeM /all-bids, Contains search for the keyword with the Bid End Date range,
+ * every result page crawled, new tenders added under the given categories. Tenders already in the table
+ * (also ones an earlier keyword of this run just added) only get the extra categories linked.
+ *
+ * knownTenderIds / missingTextByTenderId are shared by all searches of one scan so a tender is added once.
+ * Never throws: failures are reported on the returned result.
+ */
+export const searchTendersByKeywordAndDates = async (
+    driver,
+    {
+        keyword,
+        categories = [],
+        start,
+        end,
+        knownTenderIds,
+        missingTextByTenderId,
+        scanUserId = null,
+        shouldStop = null,
+        onProgress = null,
+        onNewTender = null,
+    },
+) => {
+    const searchKeyword = String(keyword || "").trim();
+    const result = createScanResult(searchKeyword, GEM_SEARCH_MODES.ALL_BIDS);
+    result.item_type = "keyword";
+    result.categories = categories.map((category) => category.name).filter(Boolean);
+    setScanProgressHook(result, onProgress);
+
+    if (!searchKeyword) {
+        result.error = "Search keyword is empty";
+        return finalizeScanResult(result);
+    }
+    const startKey = String(start || "").trim();
+    const endKey = String(end || "").trim();
+    if (!startKey || !endKey) {
+        result.error = "Start and end dates are required";
+        return finalizeScanResult(result);
+    }
+
+    try {
+        await ensureTenderStorage();
+        const page = new GemAllBidsPage(driver, GEM_URL);
+        const openAndSearch = async () => {
+            await page.prepareKeywordSearch({
+                keyword: searchKeyword,
+                exactSearch: false,
+                start: startKey,
+                end: endKey,
+            });
+            logger.info(`[scan] all-bids search "${searchKeyword}" bid end ${startKey} → ${endKey}`);
+        };
+
+        // If GeM stops answering, wait and restart the search from the page it was on instead of ending.
+        for (let restart = 0; ; restart++) {
+            try {
+                await openAndSearch();
+                await crawlSearchResultPages({
+                    driver,
+                    page,
+                    result,
+                    label: searchKeyword,
+                    first_result_only: false,
+                    shouldStop,
+                    knownTenderIds,
+                    missingTextByTenderId,
+                    scanUserId,
+                    category_group_id: null,
+                    tender_category_id: null,
+                    categories,
+                    onNewTender,
+                    startPage: result.resume_from || 1,
+                    reopenSearch: async () => {
+                        await openAndSearch();
+                        await page.clickSearch();
+                        await page.waitForSearchSettled();
+                        await page.bidCardContainer();
+                    },
+                });
+                break;
+            } catch (error) {
+                const stopping = result.stopped || (shouldStop && shouldStop());
+                if (restart >= SCAN_RESTART_LIMIT || stopping) throw error;
+                const message = String(error?.message || error).slice(0, 200);
+                result.restarts = restart + 1;
+                logger.error(
+                    `[scan] "${searchKeyword}": ${message}, restarting from page ${result.resume_from || 1} ` +
+                        `in ${SCAN_RESTART_WAIT_MS / 60000} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
+                );
+                recordScanTender(result, "skipped", {
+                    tender_id: `page ${result.resume_from || 1}`,
+                    reason: `GeM stopped answering (${message}); restart ${restart + 1}/${SCAN_RESTART_LIMIT} in ${SCAN_RESTART_WAIT_MS / 60000} min`,
+                });
+                const waitUntil = Date.now() + SCAN_RESTART_WAIT_MS;
+                while (Date.now() < waitUntil) {
+                    if (shouldStop && shouldStop()) {
+                        result.stopped = true;
+                        break;
+                    }
+                    markScanCurrent(
+                        result,
+                        `GeM stopped answering, restarting from page ${result.resume_from || 1} in ${Math.ceil((waitUntil - Date.now()) / 60000)} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
+                    );
+                    await sleep(driver, Math.min(15000, Math.max(0, waitUntil - Date.now())));
+                }
+                if (result.stopped) break;
+            }
+        }
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`Keyword scan failed for "${searchKeyword}": ${message}`);
+        result.error = message.slice(0, 1000);
+    }
+
+    return finalizeScanResult(result);
+};
+
 const NETWORK_FAILURE = /ECONNRESET|NetworkError|socket|timed? ?out|ETIMEDOUT|ECONNREFUSED|HTTP (403|429|5\d\d)|fetch failed/i;
 
 /**
@@ -2279,11 +2197,11 @@ async function crawlSearchResultPages({
     shouldStop = null,
     knownTenderIds,
     missingTextByTenderId,
-    categoryPhraseCatalog = null,
-    vendorsByCategory = null,
     scanUserId = null,
     category_group_id = null,
     tender_category_id = null,
+    categories = [],
+    onNewTender = null,
     reopenSearch = null,
     startPage = 1,
 }) {
@@ -2448,14 +2366,25 @@ async function crawlSearchResultPages({
                         }
                     }
 
+                    // A later keyword search found it again: link the extra categories (nothing else changes).
+                    if (rowId >= 1 && categories.length) {
+                        const linked = await createGemTenderAssignedCategories({
+                            gem_tender_id: rowId,
+                            category_ids: categories.map((category) => category.id),
+                        });
+                        if (linked) {
+                            refreshNote = [refreshNote, `Category added: ${categories.map((c) => c.name).join(", ")}`]
+                                .filter(Boolean)
+                                .join(" · ");
+                        }
+                    }
+
                     // Backfill extracted text from cached media if still missing
                     const pendingBackfill = missingTextByTenderId.get(tenderId);
                     if (pendingBackfill) {
                         try {
                             const backfill = await backfillExtractedTextFromCachedMedia({
                                 tenderRow: pendingBackfill,
-                                categoryPhraseCatalog,
-                                scanUserId,
                             });
                             missingTextByTenderId.delete(tenderId);
                             if (backfill?.filled) {
@@ -2463,20 +2392,8 @@ async function crawlSearchResultPages({
                                 recordScanTender(result, "existing", {
                                     tender_id: tenderId,
                                     backfilled_text: true,
+                                    ...(refreshNote ? { error: refreshNote } : {}),
                                 });
-                                if (backfill.in_scope_phrase) {
-                                    result.in_scope += 1;
-                                    recordScanTender(result, "in_scope", {
-                                        tender_id: tenderId,
-                                        phrase: backfill.in_scope_phrase,
-                                    });
-                                } else if (backfill.out_of_scope_reason) {
-                                    result.out_of_scope += 1;
-                                    recordScanTender(result, "out_of_scope", {
-                                        tender_id: tenderId,
-                                        reason: backfill.out_of_scope_reason,
-                                    });
-                                }
                                 if (first_result_only) stop = true;
                                 continue;
                             }
@@ -2513,52 +2430,35 @@ async function crawlSearchResultPages({
                         userAgent: sessionHeaders.userAgent,
                         existingTender: null,
                         report,
-                        categoryPhraseCatalog,
-                        vendorsByCategory,
+                        categories,
+                        searchKeyword: label,
                         scanUserId,
                     });
                     await noteDownloadOutcome(driver, result);
                     if (changed) {
-                        knownTenderIds.set(tenderId, null);
+                        knownTenderIds.set(tenderId, report.tender_row_id || null);
                         result.inserted += 1;
                         const assignedNames = Array.isArray(report.tender_category_names)
                             ? report.tender_category_names.filter(Boolean)
                             : [];
                         recordScanTender(result, "inserted", {
                             tender_id: tenderId,
-                            category: assignedNames.join(", ") || report.tender_category_name || null,
-                            percent: report.match_percent ?? null,
-                            hits: Array.isArray(report.matched_phrases) ? report.matched_phrases.length : 0,
-                            total: report.match_keyword_total ?? null,
+                            category: assignedNames.join(", ") || null,
+                            keyword: categories.length ? label : null,
                         });
-                        if (assignedNames.length) {
-                            for (const categoryName of assignedNames) {
-                                bumpCategoryCount(result, categoryName);
-                            }
-                        } else {
-                            bumpCategoryCount(
-                                result,
-                                report.tender_category_name ||
-                                    (report.tender_category_id ? null : "Uncategorized"),
-                            );
+                        for (const categoryName of assignedNames) {
+                            bumpCategoryCount(result, categoryName);
                         }
-                        bumpPhraseCounts(
-                            result,
-                            assignedNames[0] || report.tender_category_name,
-                            report.matched_phrases,
-                        );
-                        if (report.in_scope_phrase) {
-                            result.in_scope += 1;
-                            recordScanTender(result, "in_scope", {
-                                tender_id: tenderId,
-                                phrase: report.in_scope_phrase,
-                            });
-                        } else if (report.out_of_scope_reason) {
-                            result.out_of_scope += 1;
-                            recordScanTender(result, "out_of_scope", {
-                                tender_id: tenderId,
-                                reason: report.out_of_scope_reason,
-                            });
+                        if (onNewTender && report.tender_row_id) {
+                            try {
+                                await onNewTender({
+                                    tenderRowId: report.tender_row_id,
+                                    tenderId,
+                                    hasText: !!report.has_extracted_text,
+                                });
+                            } catch (error) {
+                                logger.error(`onNewTender ${tenderId}: ${error}`);
+                            }
                         }
                     } else {
                         result.failed += 1;

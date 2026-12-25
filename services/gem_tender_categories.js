@@ -11,15 +11,10 @@ import {
     updateGemTenderCategoryById,
 } from "../db/gem_tender_categories.js";
 import {
-    createGemTenderCategoryKeywords,
-    deleteGemTenderCategoryKeywordByName,
-    getAllGemTenderCategoryKeywordsByCategoryId,
-} from "../db/gem_tender_category_keywords.js";
-import {
-    GEM_CATEGORY_MATCH_DEFAULT_PERCENT,
-    getGemCategoryMatchMinPercent,
-    updateGemCategoryMatchSettingById,
-} from "../db/gem_category_match_settings.js";
+    createGemTenderCategorySearchKeywords,
+    deleteGemTenderCategorySearchKeywordByName,
+    getAllGemTenderCategorySearchKeywordsByCategoryId,
+} from "../db/gem_tender_category_search_keywords.js";
 import { attachVendorsToCategories, getAllGemVendors } from "../db/gem_vendors.js";
 import {
     GEM_SCANNER_FEATURES,
@@ -50,13 +45,21 @@ function asName(value) {
         .replace(/\s+/g, " ");
 }
 
-/** Splits typed keywords on commas / spaces / new lines; lower-case, deduplicated, no punctuation. */
-function parseKeywords(value) {
-    const words = String(value || "")
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}]+/u)
+/** Splits typed search keywords on commas / new lines; multi-word phrases are kept, spaces collapsed, deduplicated. */
+function parseSearchKeywords(value) {
+    const phrases = String(value || "")
+        .split(/[,\n;]+/)
+        .map((phrase) => phrase.trim().replace(/\s+/g, " "))
         .filter(Boolean);
-    return [...new Set(words)];
+    const seen = new Set();
+    const result = [];
+    for (const phrase of phrases) {
+        const key = phrase.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(phrase);
+    }
+    return result;
 }
 
 function normalizeKind(kind) {
@@ -64,27 +67,6 @@ function normalizeKind(kind) {
     return value === GEM_TENDER_CATEGORY_KINDS.SERVICE
         ? GEM_TENDER_CATEGORY_KINDS.SERVICE
         : GEM_TENDER_CATEGORY_KINDS.PRODUCT;
-}
-
-function parseQuantityFields(body) {
-    const quantity_applicable = !!body?.quantity_applicable;
-    if (!quantity_applicable) {
-        return { quantity_applicable: false, quantity_min: null, quantity_max: null };
-    }
-    const minRaw = body?.quantity_min;
-    const maxRaw = body?.quantity_max;
-    const quantity_min = minRaw === "" || minRaw == null ? NaN : Number(minRaw);
-    const quantity_max = maxRaw === "" || maxRaw == null ? NaN : Number(maxRaw);
-    if (!Number.isFinite(quantity_min) || quantity_min < 0 || !Number.isInteger(quantity_min)) {
-        return { error: "Quantity min must be a whole number ≥ 0" };
-    }
-    if (!Number.isFinite(quantity_max) || quantity_max < 0 || !Number.isInteger(quantity_max)) {
-        return { error: "Quantity max must be a whole number ≥ 0" };
-    }
-    if (quantity_max < quantity_min) {
-        return { error: "Quantity max must be ≥ min" };
-    }
-    return { quantity_applicable: true, quantity_min, quantity_max };
 }
 
 export async function getGemTenderCategories({ cookie, set, query }) {
@@ -119,14 +101,14 @@ export async function getGemTenderCategoryDetail({ params, cookie, set }) {
         return { error: "Category not found" };
     }
     const [withVendors] = await attachVendorsToCategories([category]);
-    const keywords = await getAllGemTenderCategoryKeywordsByCategoryId({
+    const searchKeywords = await getAllGemTenderCategorySearchKeywordsByCategoryId({
         tender_category_id: category.id,
     });
     const vendors = await getAllGemVendors();
     set.status = 200;
     return {
         category: withVendors || category,
-        keywords,
+        searchKeywords,
         vendors,
         kindLabels: GEM_TENDER_CATEGORY_KIND_LABELS,
     };
@@ -149,19 +131,10 @@ export async function addGemTenderCategory({ body, cookie, set }) {
         return { error: "Category already exists" };
     }
 
-    const quantity = parseQuantityFields(body || {});
-    if (quantity.error) {
-        set.status = 400;
-        return { error: quantity.error };
-    }
-
     const id = await createGemTenderCategory({
         name,
         kind: normalizeKind(body?.kind),
         active: body?.active === undefined ? true : !!body.active,
-        quantity_applicable: quantity.quantity_applicable,
-        quantity_min: quantity.quantity_min,
-        quantity_max: quantity.quantity_max,
     });
     if (!id) {
         set.status = 400;
@@ -198,27 +171,11 @@ export async function updateGemTenderCategory({ params, body, cookie, set }) {
         return { error: "Category already exists" };
     }
 
-    const quantity = parseQuantityFields({
-        quantity_applicable:
-            body?.quantity_applicable === undefined
-                ? existingCategory.quantity_applicable
-                : body.quantity_applicable,
-        quantity_min: body?.quantity_min === undefined ? existingCategory.quantity_min : body.quantity_min,
-        quantity_max: body?.quantity_max === undefined ? existingCategory.quantity_max : body.quantity_max,
-    });
-    if (quantity.error) {
-        set.status = 400;
-        return { error: quantity.error };
-    }
-
     await updateGemTenderCategoryById({
         id: existingCategory.id,
         name,
         kind: body?.kind === undefined ? existingCategory.kind : normalizeKind(body.kind),
         active: body?.active === undefined ? !!Number(existingCategory.active) : !!body.active,
-        quantity_applicable: quantity.quantity_applicable,
-        quantity_min: quantity.quantity_min,
-        quantity_max: quantity.quantity_max,
     });
 
     set.status = 200;
@@ -243,7 +200,7 @@ export async function deleteGemTenderCategory({ params, cookie, set }) {
     set.status = 204;
 }
 
-export async function addGemTenderCategoryKeywords({ params, body, cookie, set }) {
+export async function addGemTenderCategorySearchKeywords({ params, body, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
@@ -252,31 +209,33 @@ export async function addGemTenderCategoryKeywords({ params, body, cookie, set }
         set.status = 404;
         return { error: "Category not found" };
     }
-    const keywords = parseKeywords(body.keywords);
+    const keywords = parseSearchKeywords(body.keywords);
     if (!keywords.length) {
         set.status = 400;
-        return { error: "Enter at least one keyword" };
+        return { error: "Enter at least one search keyword" };
     }
-    if (keywords.some((keyword) => keyword.length > 64)) {
+    if (keywords.some((keyword) => keyword.length > 255)) {
         set.status = 400;
-        return { error: "A keyword can be at most 64 characters" };
+        return { error: "A search keyword can be at most 255 characters" };
     }
-    const ok = await createGemTenderCategoryKeywords({
+    const ok = await createGemTenderCategorySearchKeywords({
         tender_category_id: category.id,
         keywords,
     });
     if (!ok) {
         set.status = 400;
-        return { error: "Failed to add keywords" };
+        return { error: "Failed to add search keywords" };
     }
     set.status = 200;
     return {
-        message: "Keywords added",
-        keywords: await getAllGemTenderCategoryKeywordsByCategoryId({ tender_category_id: category.id }),
+        message: "Search keywords added",
+        searchKeywords: await getAllGemTenderCategorySearchKeywordsByCategoryId({
+            tender_category_id: category.id,
+        }),
     };
 }
 
-export async function deleteGemTenderCategoryKeyword({ params, cookie, set }) {
+export async function deleteGemTenderCategorySearchKeyword({ params, cookie, set }) {
     if (!(await requireScannerAuthority({ cookie, set }))) {
         return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     }
@@ -285,44 +244,15 @@ export async function deleteGemTenderCategoryKeyword({ params, cookie, set }) {
         set.status = 404;
         return { error: "Category not found" };
     }
-    await deleteGemTenderCategoryKeywordByName({
+    await deleteGemTenderCategorySearchKeywordByName({
         tender_category_id: category.id,
-        keyword: String(params.keyword || "").toLowerCase(),
+        keyword: String(params.keyword || ""),
     });
     set.status = 200;
     return {
-        message: "Keyword removed",
-        keywords: await getAllGemTenderCategoryKeywordsByCategoryId({ tender_category_id: category.id }),
-    };
-}
-
-export async function getGemCategoryMatchSettings({ cookie, set }) {
-    if (!(await requireCategoryListAuthority({ cookie, set }))) {
-        return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
-    }
-    set.status = 200;
-    return {
-        min_percent: await getGemCategoryMatchMinPercent(),
-        default_percent: GEM_CATEGORY_MATCH_DEFAULT_PERCENT,
-    };
-}
-
-export async function updateGemCategoryMatchSettings({ body, cookie, set }) {
-    const currentUser = await requireScannerAuthority({ cookie, set });
-    if (!currentUser) {
-        return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
-    }
-    const ok = await updateGemCategoryMatchSettingById({
-        min_percent: body.min_percent,
-        updated_by: currentUser.id,
-    });
-    if (!ok) {
-        set.status = 400;
-        return { error: "Failed to save the minimum match percentage" };
-    }
-    set.status = 200;
-    return {
-        message: `Minimum match set to ${body.min_percent}%. It applies from the next scan.`,
-        min_percent: body.min_percent,
+        message: "Search keyword removed",
+        searchKeywords: await getAllGemTenderCategorySearchKeywordsByCategoryId({
+            tender_category_id: category.id,
+        }),
     };
 }

@@ -5,7 +5,6 @@
     const category = tenderCategory || {};
     const categoryKind = category.kind === 'service' ? 'service' : 'product';
     const isActive = Number(category.active) !== 0;
-    const qtyApplicable = !!Number(category.quantity_applicable);
 %>
 
 <%- include('common/app-navbar') %>
@@ -21,7 +20,7 @@
                 { label: category.name || 'Category' },
             ],
             heading: category.name || 'Category',
-            subtitle: 'Configure kind, active state, quantity, keywords, and vendors.',
+            subtitle: 'Configure kind, active state, search keywords, and vendors.',
             actions: include('common/icon-actions', {
                 edit: false,
                 deleteId: 'gem-category-delete-btn',
@@ -58,20 +57,6 @@
                             <label class="form-check-label" for="gem-category-active">Active (included in scan matching)</label>
                         </div>
                     </div>
-                    <div class="col-12">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="gem-category-qty-applicable" <%= qtyApplicable ? 'checked' : '' %> />
-                            <label class="form-check-label" for="gem-category-qty-applicable">Quantity applicable</label>
-                        </div>
-                    </div>
-                    <div class="col-md-3" id="gem-category-qty-min-wrap">
-                        <label for="gem-category-qty-min" class="form-label">Quantity min</label>
-                        <input type="number" class="form-control" id="gem-category-qty-min" min="0" step="1" value="<%= category.quantity_min != null ? category.quantity_min : '' %>" />
-                    </div>
-                    <div class="col-md-3" id="gem-category-qty-max-wrap">
-                        <label for="gem-category-qty-max" class="form-label">Quantity max</label>
-                        <input type="number" class="form-control" id="gem-category-qty-max" min="0" step="1" value="<%= category.quantity_max != null ? category.quantity_max : '' %>" />
-                    </div>
                 </div>
             </div>
             <div class="card-footer bg-white border-0 px-4 pb-4">
@@ -85,15 +70,15 @@
                     <div class="card-body p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                             <div>
-                                <h2 class="h5 mb-1">Keywords <span class="text-secondary small fw-normal ms-1" id="gem-category-keywords-count"></span></h2>
-                                <p class="text-secondary small mb-0">A tender is matched on the % of these words it contains (whole words, any order). Add several at once separated by commas or spaces.</p>
+                                <h2 class="h5 mb-1">Search keywords <span class="text-secondary small fw-normal ms-1" id="gem-category-keywords-count"></span></h2>
+                                <p class="text-secondary small mb-0">Each scan searches GeM for every phrase below (multi-word allowed, e.g. “website development”) within the scan's date range and adds the tenders found to this category. Separate several with commas or new lines.</p>
                             </div>
                         </div>
                         <div class="input-group mb-3">
-                            <input type="text" class="form-control" id="gem-category-keyword-input" maxlength="2000" placeholder="e.g. processor, ram, keyboard, mouse" autocomplete="off" />
+                            <input type="text" class="form-control" id="gem-category-keyword-input" maxlength="4000" placeholder="e.g. website development, app development, software developer" autocomplete="off" />
                             <button type="button" class="btn btn-outline-primary" id="gem-category-keyword-add-btn">Add</button>
                         </div>
-                        <div id="gem-category-keywords-empty" class="text-secondary small d-none">No keywords yet. Without keywords this category never matches a tender.</div>
+                        <div id="gem-category-keywords-empty" class="text-secondary small d-none">No search keywords yet. A category without search keywords is skipped by scans.</div>
                         <div class="d-flex flex-wrap gap-2 gem-category-scroll-list" id="gem-category-keywords-list"></div>
                     </div>
                 </div>
@@ -123,7 +108,7 @@
 <script>
     window.__GEM_TENDER_CATEGORY_PAGE__ = <%- JSON.stringify({
         category: tenderCategory || null,
-        keywords: categoryKeywords || [],
+        searchKeywords: categorySearchKeywords || [],
         vendors: vendors || [],
         kindLabels: kindLabels || {},
     }).replace(/</g, "\\u003c") %>;

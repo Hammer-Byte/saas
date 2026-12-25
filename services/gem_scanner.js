@@ -1,5 +1,7 @@
 import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { getUserContextById } from "./authentication.js";
+import { createGemScanAiSink } from "./gem_scan_ai_sink.js";
+import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
 import { canUseGemTenders } from "./gem_tenders.js";
 import {
     createGemTenderScanRun,
@@ -68,8 +70,20 @@ export async function enqueueGemDateRangeScan({
         return { ok: false, error: "Scan starter user is required" };
     }
 
+    // The scan searches every active category's search keywords, so there must be at least one.
+    const keywordGroups = await getAllActiveGemSearchKeywordGroups();
+    if (keywordGroups === null) {
+        return { ok: false, error: "Could not load the category search keywords" };
+    }
+    if (!keywordGroups.length) {
+        return {
+            ok: false,
+            error: "No active category has a search keyword. Add search keywords to a category first.",
+        };
+    }
+
     const runId = await createGemTenderScanRun({
-        keyword_count: 1,
+        keyword_count: keywordGroups.length,
         created_by: actorId,
         scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
         date_start: parsed.start,
@@ -88,6 +102,7 @@ export async function enqueueGemDateRangeScan({
         runId,
         dateRange: { start: parsed.start, end: parsed.end },
         createdBy: actorId,
+        createAiSink: createGemScanAiSink,
     });
     if (!job) {
         return { ok: false, error: "Failed to queue GeM scan" };

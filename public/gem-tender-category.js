@@ -4,7 +4,7 @@
 
     const state = {
         category: page.category || null,
-        keywords: page.keywords || [],
+        keywords: page.searchKeywords || [],
         vendors: page.vendors || [],
     };
 
@@ -12,11 +12,6 @@
     const form = document.getElementById("gem-category-form");
     const nameInput = document.getElementById("gem-category-name");
     const activeInput = document.getElementById("gem-category-active");
-    const qtyApplicableInput = document.getElementById("gem-category-qty-applicable");
-    const qtyMinInput = document.getElementById("gem-category-qty-min");
-    const qtyMaxInput = document.getElementById("gem-category-qty-max");
-    const qtyMinWrap = document.getElementById("gem-category-qty-min-wrap");
-    const qtyMaxWrap = document.getElementById("gem-category-qty-max-wrap");
     const saveButton = document.getElementById("gem-category-save-btn");
     const deleteButton = document.getElementById("gem-category-delete-btn");
 
@@ -49,18 +44,10 @@
         return checked?.value === "service" ? "service" : "product";
     }
 
-    function syncQuantityFields() {
-        const on = !!qtyApplicableInput?.checked;
-        qtyMinWrap?.classList.toggle("d-none", !on);
-        qtyMaxWrap?.classList.toggle("d-none", !on);
-        if (qtyMinInput) qtyMinInput.required = on;
-        if (qtyMaxInput) qtyMaxInput.required = on;
-    }
-
     function renderKeywords() {
         keywordsEmpty?.classList.toggle("d-none", state.keywords.length > 0);
         if (keywordsCount) {
-            keywordsCount.textContent = state.keywords.length ? `${state.keywords.length} keywords` : "";
+            keywordsCount.textContent = state.keywords.length ? `${state.keywords.length} search keywords` : "";
         }
         if (!keywordsList) return;
         keywordsList.innerHTML = state.keywords
@@ -118,8 +105,6 @@
             .join("");
     }
 
-    qtyApplicableInput?.addEventListener("change", syncQuantityFields);
-    syncQuantityFields();
     renderKeywords();
     renderVendors();
 
@@ -131,14 +116,10 @@
             showAlert(alertElement, "Category name is required.");
             return;
         }
-        const quantity_applicable = !!qtyApplicableInput?.checked;
         const payload = {
             name,
             kind: selectedKind(),
             active: !!activeInput?.checked,
-            quantity_applicable,
-            quantity_min: quantity_applicable ? Number(qtyMinInput?.value) : null,
-            quantity_max: quantity_applicable ? Number(qtyMaxInput?.value) : null,
         };
         if (saveButton) saveButton.disabled = true;
         try {
@@ -165,7 +146,7 @@
     deleteButton?.addEventListener("click", async () => {
         const confirmed = await showConfirm({
             title: "Delete category",
-            description: `Delete category "${state.category?.name || ""}"? Its keywords are removed too.`,
+            description: `Delete category "${state.category?.name || ""}"? Its search keywords are removed too.`,
             choices: [
                 { label: "Cancel", value: false, variant: "outline-secondary" },
                 { label: "Delete", value: true, variant: "danger" },
@@ -194,27 +175,27 @@
     async function addKeywords() {
         const keywords = String(keywordInput?.value || "").trim();
         if (!keywords) {
-            showAlert(alertElement, "Enter at least one keyword.");
+            showAlert(alertElement, "Enter at least one search keyword.");
             return;
         }
         keywordAddButton.disabled = true;
         try {
             const { ok, data } = await apiRequest(
-                `/api/gem-tender-categories/${categoryId}/keywords`,
+                `/api/gem-tender-categories/${categoryId}/search-keywords`,
                 "POST",
                 { keywords },
             );
             if (!ok) {
-                showAlert(alertElement, data.error || "Failed to add keywords.");
+                showAlert(alertElement, data.error || "Failed to add search keywords.");
                 return;
             }
-            state.keywords = data.keywords || [];
+            state.keywords = data.searchKeywords || [];
             keywordInput.value = "";
             renderKeywords();
-            showAlert(alertElement, "Keywords added.", "success");
+            showAlert(alertElement, "Search keywords added.", "success");
         } catch (error) {
             console.error(error);
-            showAlert(alertElement, "Failed to add keywords.");
+            showAlert(alertElement, "Failed to add search keywords.");
         } finally {
             keywordAddButton.disabled = false;
         }
@@ -235,14 +216,14 @@
         button.disabled = true;
         try {
             const { ok, data } = await apiRequest(
-                `/api/gem-tender-categories/${categoryId}/keywords/${encodeURIComponent(keyword)}`,
+                `/api/gem-tender-categories/${categoryId}/search-keywords/${encodeURIComponent(keyword)}`,
                 "DELETE",
             );
             if (!ok) {
                 showAlert(alertElement, data.error || "Failed to remove keyword.");
                 return;
             }
-            state.keywords = data.keywords || [];
+            state.keywords = data.searchKeywords || [];
             renderKeywords();
         } catch (error) {
             console.error(error);

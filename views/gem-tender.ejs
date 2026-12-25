@@ -896,34 +896,7 @@
                             <div class="accordion-body">
                         <div class="mb-4">
                             <h2 class="h6 mb-2">Matched category keywords</h2>
-                            <% if (typeof keywordMatches !== "undefined" && keywordMatches.length) { %>
-                                <% keywordMatches.forEach(function (match) { %>
-                                    <div class="border rounded p-3 mb-2">
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                                            <span class="fw-semibold"><%= match.name %></span>
-                                            <span class="badge text-bg-primary"><%= match.matched.length %> of <%= match.total %> keywords<%= match.percent != null ? " · " + match.percent + "%" : "" %></span>
-                                        </div>
-                                        <% if (match.matched.length) { %>
-                                            <ul class="list-unstyled mb-0 d-flex flex-wrap gap-2">
-                                                <% match.matched.forEach(function (phrase) { %>
-                                                    <li><span class="badge text-bg-info text-dark"><%= phrase %></span></li>
-                                                <% }) %>
-                                            </ul>
-                                        <% } %>
-                                        <% if (match.unmatched.length) { %>
-                                            <details class="mt-2">
-                                                <summary class="small text-secondary">Not found in this tender (<%= match.unmatched.length %>)</summary>
-                                                <ul class="list-unstyled mb-0 mt-2 d-flex flex-wrap gap-2">
-                                                    <% match.unmatched.forEach(function (phrase) { %>
-                                                        <li><span class="badge text-bg-light text-secondary border"><%= phrase %></span></li>
-                                                    <% }) %>
-                                                </ul>
-                                            </details>
-                                        <% } %>
-                                        <p class="small text-secondary mb-0 mt-2">Each keyword counts once however often it appears. The percentage uses the category's current keyword list.</p>
-                                    </div>
-                                <% }) %>
-                            <% } else if (!phrasesChecked && !tender.in_scope_phrase) { %>
+                            <% if (!phrasesChecked && !tender.in_scope_phrase) { %>
                                 <p class="text-secondary mb-0">Keyword check was not run for this tender (or no result was stored).</p>
                             <% } else if (!matchedScopePhrases.length) { %>
                                 <p class="text-secondary mb-0">None matched.</p>

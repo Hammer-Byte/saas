@@ -13,17 +13,11 @@ export async function createGemTenderCategory({
     name,
     kind = GEM_TENDER_CATEGORY_KINDS.PRODUCT,
     active = true,
-    quantity_applicable = false,
-    quantity_min = null,
-    quantity_max = null,
 }) {
     const row = {
         name,
         kind: normalizeKind(kind),
         active: !!active,
-        quantity_applicable: !!quantity_applicable,
-        quantity_min: quantity_applicable ? quantity_min : null,
-        quantity_max: quantity_applicable ? quantity_max : null,
     };
     return await executeSQLQuery(
         (sql) => sql`
@@ -32,9 +26,6 @@ export async function createGemTenderCategory({
                 "name",
                 "kind",
                 "active",
-                "quantity_applicable",
-                "quantity_min",
-                "quantity_max",
             )}
         `,
     )
@@ -44,26 +35,15 @@ export async function createGemTenderCategory({
         });
 }
 
-export async function updateGemTenderCategoryById({
-    id,
-    name,
-    kind,
-    active,
-    quantity_applicable,
-    quantity_min,
-    quantity_max,
-}) {
-    const applicable = !!quantity_applicable;
+/** Quantity columns are no longer used by scans and are left untouched. */
+export async function updateGemTenderCategoryById({ id, name, kind, active }) {
     await executeSQLQuery(
         (sql) => sql`
             UPDATE GEM_TENDER_CATEGORIES
             SET
                 name = ${name},
                 kind = ${normalizeKind(kind)},
-                active = ${!!active},
-                quantity_applicable = ${applicable},
-                quantity_min = ${applicable ? quantity_min : null},
-                quantity_max = ${applicable ? quantity_max : null}
+                active = ${!!active}
             WHERE id = ${id}
         `,
     ).catch((error) => {
@@ -117,8 +97,8 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
                     GEM_TENDER_CATEGORIES.*,
                     (
                         SELECT COUNT(*)
-                        FROM GEM_TENDER_CATEGORY_KEYWORDS
-                        WHERE GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
+                        FROM GEM_TENDER_CATEGORY_SEARCH_KEYWORDS
+                        WHERE GEM_TENDER_CATEGORY_SEARCH_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
                     ) AS keyword_count
                 FROM GEM_TENDER_CATEGORIES
                 WHERE GEM_TENDER_CATEGORIES.active = TRUE
@@ -130,8 +110,8 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
                 GEM_TENDER_CATEGORIES.*,
                 (
                     SELECT COUNT(*)
-                    FROM GEM_TENDER_CATEGORY_KEYWORDS
-                    WHERE GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
+                    FROM GEM_TENDER_CATEGORY_SEARCH_KEYWORDS
+                    WHERE GEM_TENDER_CATEGORY_SEARCH_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
                 ) AS keyword_count
             FROM GEM_TENDER_CATEGORIES
             ORDER BY GEM_TENDER_CATEGORIES.name ASC
@@ -142,53 +122,4 @@ export async function getAllGemTenderCategories({ active_only = false } = {}) {
             logger.error(`getAllGemTenderCategories: ${error}`);
             return [];
         });
-}
-
-/** Active categories with their keywords for scan scoring. */
-export async function getActiveGemTenderCategoriesWithKeywords() {
-    const rows = await executeSQLQuery(
-        (sql) => sql`
-            SELECT
-                GEM_TENDER_CATEGORIES.id AS category_id,
-                GEM_TENDER_CATEGORIES.name AS category_name,
-                GEM_TENDER_CATEGORIES.kind,
-                GEM_TENDER_CATEGORIES.active,
-                GEM_TENDER_CATEGORIES.quantity_applicable,
-                GEM_TENDER_CATEGORIES.quantity_min,
-                GEM_TENDER_CATEGORIES.quantity_max,
-                GEM_TENDER_CATEGORY_KEYWORDS.keyword
-            FROM GEM_TENDER_CATEGORIES
-            LEFT JOIN GEM_TENDER_CATEGORY_KEYWORDS
-                ON GEM_TENDER_CATEGORY_KEYWORDS.tender_category_id = GEM_TENDER_CATEGORIES.id
-            WHERE GEM_TENDER_CATEGORIES.active = TRUE
-            ORDER BY GEM_TENDER_CATEGORIES.id ASC, GEM_TENDER_CATEGORY_KEYWORDS.keyword ASC
-        `,
-    )
-        .then((result) => Array.from(result ?? []))
-        .catch((error) => {
-            logger.error(`getActiveGemTenderCategoriesWithKeywords: ${error}`);
-            return null;
-        });
-
-    if (rows == null) return null;
-
-    const byId = new Map();
-    for (const row of rows) {
-        const id = Number(row.category_id);
-        if (!(id >= 1)) continue;
-        if (!byId.has(id)) {
-            byId.set(id, {
-                id,
-                name: row.category_name,
-                kind: row.kind,
-                active: !!Number(row.active),
-                quantity_applicable: !!Number(row.quantity_applicable),
-                quantity_min: row.quantity_min == null ? null : Number(row.quantity_min),
-                quantity_max: row.quantity_max == null ? null : Number(row.quantity_max),
-                keywords: [],
-            });
-        }
-        if (row.keyword) byId.get(id).keywords.push(row.keyword);
-    }
-    return [...byId.values()];
 }

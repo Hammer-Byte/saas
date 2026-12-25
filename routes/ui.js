@@ -75,8 +75,7 @@ import { getContractClausesByContractId } from "../db/contract_clauses.js";
 import { getClauseSubclausesByContractId } from "../db/clause_subclauses.js";
 import { getAllContractAttachments } from "../db/contract_attachments.js";
 import { getContractRequiredAttachmentsByContractId } from "../db/contract_required_attachments.js";
-import { getAllGemTenderCategoryKeywordsByCategoryId } from "../db/gem_tender_category_keywords.js";
-import { getGemTenderAssignedCategoriesByTenderId } from "../db/gem_tender_assigned_categories.js";
+import { getAllGemTenderCategorySearchKeywordsByCategoryId } from "../db/gem_tender_category_search_keywords.js";
 import {
     getAllGemTenderCategories,
     getGemTenderCategoryById,
@@ -144,7 +143,6 @@ import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { getAllGemTenderAiAnalysisRunsByTenderId } from "../db/gem_tender_ai_analysis_runs.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { describePhone } from "../libs/phone.js";
-import { defaultGemScanDateRange } from "../libs/gem_scan_dates.js";
 import { checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
 import { getAllGemTenderEmailsByTenderId } from "../db/gem_tender_emails.js";
 import { getSmtpAccountsForTenderEmail } from "../services/gem_tender_emails.js";
@@ -1756,7 +1754,7 @@ export const uiRoutes = new Elysia()
                     appPage(session, {
                         title: `${category.name} — Categories — Scanner — HammerByte`,
                         tenderCategory: withVendors || category,
-                        categoryKeywords: await getAllGemTenderCategoryKeywordsByCategoryId({
+                        categorySearchKeywords: await getAllGemTenderCategorySearchKeywordsByCategoryId({
                             tender_category_id: categoryId,
                         }),
                         vendors: await getAllGemVendors(),
@@ -1807,7 +1805,6 @@ export const uiRoutes = new Elysia()
                         scannerAccess,
                         aiModelOptions,
                         aiAnalysisSettings,
-                        aiScanDefaults: defaultGemScanDateRange(),
                         runAsUsers: scannerAccess.canSetAiModel || scannerAccess.canStartScan
                             ? (await getLoginActiveUsers()).map((user) => ({
                                   id: user.id,
@@ -2071,30 +2068,9 @@ export const uiRoutes = new Elysia()
                         }
                     }
 
-                    // Per assigned category: the matched keywords (all of them), the ones not found, and the %.
-                    const keywordMatches = [];
-                    for (const row of await getGemTenderAssignedCategoriesByTenderId({
-                        gem_tender_id: tender.id,
-                    })) {
-                        const allKeywords = await getAllGemTenderCategoryKeywordsByCategoryId({
-                            tender_category_id: row.tender_category_id,
-                        });
-                        const matchedSet = new Set(row.matched_phrases.map((word) => word.toLowerCase()));
-                        keywordMatches.push({
-                            name: row.name,
-                            matched: row.matched_phrases,
-                            unmatched: allKeywords.filter((word) => !matchedSet.has(word)),
-                            total: allKeywords.length,
-                            percent: allKeywords.length
-                                ? Math.round((row.matched_phrases.length / allKeywords.length) * 1000) / 10
-                                : null,
-                        });
-                    }
-
                     return render("gem-tender", appPage(session, {
                         title: `Tender ${tender.tender_id} — HammerByte`,
                         tender,
-                        keywordMatches,
                         userId: session?.id,
                         users: assigneeUsers,
                         tenderCategories: await getAllGemTenderCategories(),
