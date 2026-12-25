@@ -34,6 +34,7 @@
         details: new Map(), // runId -> { run, items }
         loading: new Set(),
         openDetailKeys: new Set(), // <details> blocks the user opened (survive re-renders)
+        categoryTabByRun: new Map(), // runId -> index of the category tab shown
     };
 
     const tbody = document.getElementById("gem-history-tbody");
@@ -453,6 +454,144 @@
         </div>`;
     }
 
+    // ---------- scan result: one tab per category ----------
+
+    const ROW_STATUS = {
+        inserted: ["New", "text-bg-success"],
+        existing: ["Skipped — already in system", "text-bg-secondary"],
+        ra: ["Skipped — reverse auction", "text-bg-secondary"],
+        skipped: ["Skipped", "text-bg-secondary"],
+        failed: ["Failed", "text-bg-danger"],
+    };
+
+    function categoryTabNames(items) {
+        const names = [];
+        const add = (name) => {
+            const value = String(name || "").trim();
+            if (value && !names.includes(value)) names.push(value);
+        };
+        for (const item of items) {
+            for (const name of item.details?.categories || []) add(name);
+            for (const row of item.details?.rows || []) for (const name of row.categories || []) add(name);
+        }
+        return names;
+    }
+
+    function aiCellHtml(row, aiByRowId, aiRun, runActive) {
+        if (row.kind !== "inserted") return '<span class="text-secondary">—</span>';
+        const ai = row.row_id ? aiByRowId.get(String(row.row_id)) : null;
+        if (!ai) {
+            if (!aiRun) return '<span class="text-secondary">—</span>';
+            return runActive || isActive(aiRun.run)
+                ? '<span class="text-secondary"><span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Waiting for AI</span>'
+                : '<span class="text-secondary">Not analysed</span>';
+        }
+        if (ai.outcome === "failed") {
+            return `<span class="badge text-bg-danger">AI failed</span> <span class="small text-secondary">${escapeHtml(ai.error_message || "")}</span>`;
+        }
+        if (ai.outcome !== "analyzed") {
+            return `<span class="badge text-bg-secondary">AI skipped</span> <span class="small text-secondary">${escapeHtml(ai.error_message || ai.description || "")}</span>`;
+        }
+        const action = ai.decision
+            ? `<span class="badge text-bg-primary">${escapeHtml(String(ai.decision).replace(/_/g, " "))}</span>${
+                  num(ai.decision_applied) ? "" : ' <span class="badge text-bg-secondary">not applied</span>'
+              }`
+            : "";
+        const lines = String(ai.description || "").split("\n");
+        if (lines.length > 1 && /^Action:/.test(lines[lines.length - 1])) lines.pop();
+        return `<div><span class="fw-semibold text-capitalize">${escapeHtml(String(ai.status || "analysed").replace(/_/g, " "))}</span> ${action}</div>
+            <div class="small text-secondary">${escapeHtml(lines.join(" ").slice(0, 400))}</div>`;
+    }
+
+    function categoryTabsHtml(run, items, aiRun) {
+        const names = categoryTabNames(items);
+        if (!names.length) return "";
+        const runActive = isActive(run);
+        const aiByRowId = new Map(
+            (aiRun?.ai?.items || []).filter((item) => item.gem_tender_row_id).map((item) => [String(item.gem_tender_row_id), item]),
+        );
+        let selected = state.categoryTabByRun.get(run.id) ?? 0;
+        if (selected >= names.length) selected = 0;
+
+        const tabs = names
+            .map((name, index) => {
+                const count = items.reduce(
+                    (total, item) =>
+                        total +
+                        (item.details?.rows || []).filter(
+                            (row) => row.kind === "inserted" && (row.categories || []).includes(name),
+                        ).length,
+                    0,
+                );
+                return `<li class="nav-item"><button type="button" class="nav-link${index === selected ? " active" : ""}" data-cat-tab="${index}">
+                    ${escapeHtml(name)}${count ? ` <span class="badge text-bg-success ms-1">${count}</span>` : ""}</button></li>`;
+            })
+            .join("");
+
+        const name = names[selected];
+        const sections = [];
+        for (const item of items) {
+            const searched = (item.details?.categories || []).includes(name);
+            const rows = (item.details?.rows || []).filter((row) => (row.categories || []).includes(name));
+            if (!searched && !rows.length) continue;
+            const pages = new Map();
+            for (const row of rows) {
+                const page = num(row.page);
+                if (!pages.has(page)) pages.set(page, []);
+                pages.get(page).push(row);
+            }
+            if (!pages.size) {
+                sections.push(`<div class="small text-secondary mb-2">Searched “${escapeHtml(item.label)}” — ${
+                    item.status === "running" || item.status === "pending" ? "in progress" : "no tenders found"
+                }.</div>`);
+                continue;
+            }
+            const lastPage = Math.max(...pages.keys());
+            for (const [page, pageRows] of [...pages.entries()].sort((a, b) => a[0] - b[0])) {
+                const key = `${run.id}:${item.id}:c${selected}:p${page}`;
+                const tally = {};
+                for (const row of pageRows) tally[row.kind] = (tally[row.kind] || 0) + 1;
+                const summary = Object.entries(tally)
+                    .map(([kind, count]) => `${count} ${kind === "inserted" ? "new" : "skipped"}`)
+                    .join(", ");
+                const open = state.openDetailKeys.has(key) || (runActive && item.status === "running" && page === lastPage);
+                const body = pageRows
+                    .map((row) => {
+                        const [label, cls] = ROW_STATUS[row.kind] || [row.kind, "text-bg-secondary"];
+                        const ref = row.row_id
+                            ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
+                            : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
+                        return `<tr>
+                            <td class="text-nowrap">${ref}</td>
+                            <td><span class="badge ${cls}">${escapeHtml(label)}</span>${
+                                row.note ? `<div class="small text-secondary">${escapeHtml(row.note)}</div>` : ""
+                            }</td>
+                            <td>${aiCellHtml(row, aiByRowId, aiRun, runActive)}</td>
+                        </tr>`;
+                    })
+                    .join("");
+                sections.push(`
+                <div class="card border-0 shadow-sm mb-2">
+                    <details data-key="${key}" ${open ? "open" : ""}>
+                        <summary class="card-header bg-white small">
+                            <span class="fw-semibold">“${escapeHtml(item.label)}” · Page ${page}</span>
+                            <span class="text-secondary"> — ${pageRows.length} bid${pageRows.length === 1 ? "" : "s"}: ${escapeHtml(summary)}</span>
+                        </summary>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0 small">
+                                <thead class="table-light"><tr><th>Tender</th><th>Status</th><th class="w-50">AI analysis</th></tr></thead>
+                                <tbody>${body}</tbody>
+                            </table>
+                        </div>
+                    </details>
+                </div>`);
+            }
+        }
+        return `
+        <ul class="nav nav-tabs flex-nowrap overflow-auto mb-3">${tabs}</ul>
+        ${sections.join("") || '<p class="text-secondary small">Nothing found for this category yet.</p>'}`;
+    }
+
     function detailsHtml(runId) {
         const payload = state.details.get(runId);
         if (!payload) {
@@ -558,6 +697,22 @@
             table = only.error_message
                 ? `<div class="alert alert-danger small mb-0">${escapeHtml(only.error_message)}</div>`
                 : "";
+        }
+
+        // A category scan: one tab per category, pages under it, AI result per new tender.
+        const tabsView = items.some((item) => (item.details?.categories || []).length)
+            ? categoryTabsHtml(run, items, payload.aiRun)
+            : "";
+        if (tabsView) {
+            return `
+            <div class="p-3">
+                <div class="row g-2 mb-3">${stats}</div>
+                ${tabsView}
+                <details class="mt-3" data-key="${run.id}:searches">
+                    <summary class="small text-primary">Searches (${items.length})</summary>
+                    <div class="mt-2">${table}</div>
+                </details>
+            </div>`;
         }
 
         // "Add tenders" with the AI box ticked: the AI results follow the search results, same table as AI runs.
@@ -818,6 +973,14 @@
     modalFooter.addEventListener("click", (event) => {
         const stopBtn = event.target.closest(".gem-run-stop-btn");
         if (stopBtn) stopRun(Number(stopBtn.dataset.id));
+    });
+
+    modalBody.addEventListener("click", (event) => {
+        const tab = event.target.closest("[data-cat-tab]");
+        const runId = openRunId();
+        if (!tab || !runId) return;
+        state.categoryTabByRun.set(runId, Number(tab.dataset.catTab));
+        render();
     });
 
     // <details> does not bubble "toggle"; capture it to remember what the user opened.

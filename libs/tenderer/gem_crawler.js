@@ -1751,6 +1751,8 @@ function addScanRow(result, kind, entry) {
         page: result.pages_scanned || 0,
         tender_id: tenderId,
         kind,
+        // Categories whose search keyword this result belongs to (History shows one tab per category).
+        categories: Array.isArray(result.categories) && result.categories.length ? result.categories : undefined,
         category: kind === "inserted" ? entry?.category || null : undefined,
         keyword: kind === "inserted" && entry?.keyword ? entry.keyword : undefined,
         note:

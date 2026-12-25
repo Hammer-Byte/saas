@@ -137,6 +137,8 @@ function scanItemDetailsPayload(result) {
         skipped_count: result.skipped_other || 0,
         // One row per bid with its results page (History shows them as a table per page).
         rows: result.rows || [],
+        // Categories whose search keyword was searched (History tabs, also when nothing was found).
+        categories: result.categories || [],
         // Live view only: what the scan is doing right now.
         current: result.current || null,
     };

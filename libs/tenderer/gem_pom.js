@@ -460,6 +460,47 @@ export class GemAllBidsPage extends GemListingPage {
 
     mode = GEM_SEARCH_MODES.ALL_BIDS;
 
+    /**
+     * /all-bids already shows the full unfiltered list when it opens, so "cards are visible" does not mean the
+     * search has answered. Arm a flag before clicking Search and wait for the all-bids-data response.
+     */
+    async clickSearch() {
+        const armed = await this.driver.executeScript(`
+            if (!window.jQuery) return false;
+            const input = document.querySelector("#searchBid");
+            window.__gemSearch = { armed: true, done: false, keyword: input ? String(input.value || "") : "" };
+            if (!window.__gemSearchHook) {
+                window.__gemSearchHook = true;
+                window.jQuery(document).ajaxComplete(function (event, xhr, settings) {
+                    const state = window.__gemSearch;
+                    if (!state || !state.armed || String(settings.url || "").indexOf("all-bids-data") === -1) return;
+                    // Only the answer to the keyword typed above counts (the page's own first load finishes later at times).
+                    let payload = "";
+                    try { payload = decodeURIComponent(String(settings.data || "").replace(/\\+/g, " ")); } catch (e) {}
+                    const wanted = '"searchBid":' + JSON.stringify(state.keyword);
+                    if (payload.indexOf(wanted) !== -1) state.done = true;
+                });
+            }
+            return true;
+        `);
+        this.searchArmed = !!armed;
+        await super.clickSearch();
+    }
+
+    async waitForSearchSettled(timeoutMs = 30000) {
+        if (this.searchArmed) {
+            await this.driver.wait(
+                () => this.driver.executeScript("return !!(window.__gemSearch && window.__gemSearch.done)"),
+                timeoutMs,
+                "GeM did not answer the search",
+            );
+            await this.driver.executeScript("if (window.__gemSearch) window.__gemSearch.armed = false;");
+            this.searchArmed = false;
+            await this.driver.sleep(500);
+        }
+        await super.waitForSearchSettled(timeoutMs);
+    }
+
     async open() {
         await this.driver.get(this.url());
         await this.driver.wait(until.elementLocated(this.by("searchTypeDropdown")), 20000);

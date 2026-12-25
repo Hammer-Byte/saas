@@ -131,9 +131,9 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
             }
         }
     }
-    // "Add tenders" with the AI box ticked: its AI results are shown under the search results.
+    // The AI results of the tenders this run added ("Add tenders" with the AI box, or a scan's instant AI scope check).
     let aiRun = null;
-    if (run.scan_type === GEM_TENDER_SCAN_TYPES.ADHOC) {
+    {
         const batch = await getGemTenderAiBatchBySourceRunId({ source_run_id: run.id });
         const batchRun = batch ? await getGemTenderScanRunById({ id: batch.run_id }) : null;
         if (batchRun) aiRun = { run: batchRun, ai: await buildAiRunPayload(batchRun) };
