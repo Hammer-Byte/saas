@@ -17,8 +17,23 @@ function normalizePhraseText(value) {
         .trim();
 }
 
+/** The set of words in a tender text (already normalised), for the word lookups below. */
+function wordSetOf(text) {
+    const haystack = normalizePhraseText(text);
+    return haystack ? new Set(haystack.split(" ")) : null;
+}
+
 /**
- * Prepare saved phrases once per scan: [{ phrase, needle }].
+ * A phrase matches when EVERY one of its words appears somewhere in the text (whole words, any order,
+ * not necessarily next to each other): "intel i5" matches a bid that has "intel" in one place and "i5"
+ * in another. Commas and spaces both just separate the words.
+ */
+function phraseMatches(wordSet, item) {
+    return item.words.every((word) => wordSet.has(word));
+}
+
+/**
+ * Prepare saved phrases once per scan: [{ phrase, needle, words }].
  * Accepts DB rows or plain strings; blank entries are dropped.
  */
 export function prepareInScopePhrases(phrases = []) {
@@ -28,28 +43,24 @@ export function prepareInScopePhrases(phrases = []) {
             .trim()
             .replace(/\s+/g, " ");
         const needle = normalizePhraseText(phrase);
-        if (needle) prepared.push({ phrase, needle });
+        if (needle) prepared.push({ phrase, needle, words: [...new Set(needle.split(" "))] });
     }
     return prepared;
 }
 
 /**
- * Every saved in scope phrase found in the PDF text (catalog order). The whole phrase must appear
- * (all its words, next to each other) as whole words, case-insensitive:
- * "website development" matches "Website\nDevelopment" but not "redevelopment of website".
+ * Every saved in scope phrase found in the PDF text (catalog order). A phrase is found when all its
+ * words appear in the text as whole words (case-insensitive, any order, anywhere):
+ * "website development" matches "Development of a Website" but not "redevelopment of websites".
  */
 export function findAllInScopePhrases(pdfText, phrases) {
     const prepared = Array.isArray(phrases) && phrases.length && phrases[0]?.needle
         ? phrases
         : prepareInScopePhrases(phrases);
     if (!prepared.length) return [];
-    const haystack = normalizePhraseText(pdfText);
-    if (!haystack) return [];
-    // Padding with spaces makes the check whole-word: " development " never matches "redevelopment".
-    const padded = ` ${haystack} `;
-    return prepared
-        .filter((item) => padded.includes(` ${item.needle} `))
-        .map((item) => item.phrase);
+    const wordSet = wordSetOf(pdfText);
+    if (!wordSet) return [];
+    return prepared.filter((item) => phraseMatches(wordSet, item)).map((item) => item.phrase);
 }
 
 /**
@@ -113,9 +124,8 @@ export function pickTopCategoriesByPhrases({
     quantity = null,
     limit = 10,
 }) {
-    const haystack = normalizePhraseText(pdfText);
-    if (!haystack) return [];
-    const padded = ` ${haystack} `;
+    const wordSet = wordSetOf(pdfText);
+    if (!wordSet) return [];
     const cap = Number(limit) >= 1 ? Math.round(Number(limit)) : 10;
     const ranked = [];
 
@@ -127,7 +137,7 @@ export function pickTopCategoriesByPhrases({
         const prepared = prepareInScopePhrases(category.phrases || []);
         if (!prepared.length) continue;
 
-        const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
+        const matched = prepared.filter((item) => phraseMatches(wordSet, item));
         if (!matched.length) continue;
         if (matched.length / prepared.length <= 0.5) continue;
 
@@ -156,9 +166,8 @@ export function pickTopCategoriesByPhrases({
  * @returns {{ vendorId: number, matchedPhrases: string[], hitCount: number } | null}
  */
 export function pickWinningVendorByPhrases({ pdfText, vendors = [] }) {
-    const haystack = normalizePhraseText(pdfText);
-    if (!haystack) return null;
-    const padded = ` ${haystack} `;
+    const wordSet = wordSetOf(pdfText);
+    if (!wordSet) return null;
 
     let best = null;
     for (const vendor of vendors || []) {
@@ -168,7 +177,7 @@ export function pickWinningVendorByPhrases({ pdfText, vendors = [] }) {
         const prepared = prepareInScopePhrases(vendor.phrases || []);
         if (!prepared.length) continue;
 
-        const matched = prepared.filter((item) => padded.includes(` ${item.needle} `));
+        const matched = prepared.filter((item) => phraseMatches(wordSet, item));
         if (!matched.length) continue;
 
         const hitCount = matched.length;

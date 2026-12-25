@@ -59,6 +59,7 @@ export async function updateGemTenderScanRunById({
     tender_count = undefined,
     error_message = undefined,
     finished_on = undefined,
+    keyword_count = undefined,
 }) {
     const existingRun = await getGemTenderScanRunById({ id });
     if (!existingRun) {
@@ -67,6 +68,8 @@ export async function updateGemTenderScanRunById({
 
     const next = {
         status: status !== undefined ? status : existingRun.status,
+        keyword_count:
+            keyword_count !== undefined ? keyword_count : existingRun.keyword_count,
         tender_count:
             tender_count !== undefined ? tender_count : existingRun.tender_count,
         error_message:
@@ -80,6 +83,7 @@ export async function updateGemTenderScanRunById({
             UPDATE GEM_TENDER_SCAN_RUNS
             SET
                 status = ${next.status},
+                keyword_count = ${next.keyword_count},
                 tender_count = ${next.tender_count},
                 error_message = ${next.error_message},
                 finished_on = ${next.finished_on}

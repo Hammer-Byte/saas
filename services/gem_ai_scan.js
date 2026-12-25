@@ -24,7 +24,10 @@ import {
     scannerAuthError,
 } from "./gem_scanner_access.js";
 
-let scanRunning = false;
+// AI scans run one after another (the next waits as "Queued"); GeM scans have their own queue,
+// so a GeM scan and an AI scan can run at the same time.
+let aiQueueTail = Promise.resolve();
+let aiQueueDepth = 0;
 
 async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
     let analyzed = 0;
@@ -126,7 +129,55 @@ async function runAiScan({ runId, tenders, settings, currentUser, criteria }) {
         });
     } finally {
         clearGemScanStop(runId);
-        scanRunning = false;
+    }
+}
+
+/** A queued AI scan picks its tenders only when its turn comes, so an earlier run's work is never repeated. */
+async function runQueuedAiScan({ runId, count, range, requestedCategoryIds, currentUser }) {
+    try {
+        if (isGemScanStopRequested(runId)) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: GEM_TENDER_SCAN_STATUSES.STOPPED,
+                error_message: "Stopped by user before it started",
+                finished_on: getIstDateTime(),
+            });
+            clearGemScanStop(runId);
+            return;
+        }
+        const settings = await getGemAiAnalysisSetting();
+        const tenders = await getGemTendersForAiScan({
+            count,
+            date_from: range.start,
+            date_to: range.end,
+            tender_category_ids: requestedCategoryIds,
+        });
+        if (!tenders.length) {
+            await updateGemTenderScanRunById({
+                id: runId,
+                status: GEM_TENDER_SCAN_STATUSES.COMPLETED,
+                keyword_count: 0,
+                error_message: "No tenders matched when this run started (an earlier run may have analysed them)",
+                finished_on: getIstDateTime(),
+            });
+            return;
+        }
+        await updateGemTenderScanRunById({ id: runId, keyword_count: tenders.length });
+        await runAiScan({
+            runId,
+            tenders,
+            settings,
+            currentUser,
+            criteria: `${range.start} → ${range.end}`,
+        });
+    } catch (error) {
+        logger.error(`gem ai scan #${runId} could not start: ${error}`);
+        await updateGemTenderScanRunById({
+            id: runId,
+            status: GEM_TENDER_SCAN_STATUSES.FAILED,
+            error_message: String(error?.message || error),
+            finished_on: getIstDateTime(),
+        });
     }
 }
 
@@ -191,12 +242,6 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             processing: false,
         };
     }
-    if (scanRunning) {
-        set.status = 409;
-        return { error: "An AI analysis scan is already running", processing: false };
-    }
-    scanRunning = true;
-
     try {
         const settings = await getGemAiAnalysisSetting();
         const tenders = await getGemTendersForAiScan({
@@ -211,7 +256,6 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             tender_category_ids: requestedCategoryIds,
         });
         if (!tenders.length) {
-            scanRunning = false;
             set.status = 404;
             return {
                 error: "No tenders match: they must be unassigned, never AI-analyzed, active, with text, ending in that date range" +
@@ -228,7 +272,6 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             date_end: range.end,
         });
         if (!runId) {
-            scanRunning = false;
             set.status = 500;
             return { error: "Failed to create the scan run", processing: false };
         }
@@ -246,27 +289,36 @@ export async function startGemAiAnalysisScan({ body, cookie, set }) {
             }),
         });
 
-        // Runs in the background; progress and results show in Scanner → History.
-        runAiScan({
-            runId,
-            tenders,
-            settings,
-            currentUser: runAsUser,
-            criteria: `${range.start} → ${range.end}`,
-        });
+        // Runs in the background, one AI scan at a time; progress and results show in Scanner → History.
+        const waitingBehind = aiQueueDepth > 0;
+        aiQueueDepth += 1;
+        aiQueueTail = aiQueueTail
+            .then(() =>
+                runQueuedAiScan({
+                    runId,
+                    count: body.count,
+                    range,
+                    requestedCategoryIds,
+                    currentUser: runAsUser,
+                }),
+            )
+            .catch((error) => logger.error(`gem ai scan queue error: ${error}`))
+            .finally(() => {
+                aiQueueDepth -= 1;
+            });
 
         set.status = 202;
         return {
-            message:
-                `AI analysis scan started for ${tenders.length} tender(s)` +
-                (tenders.length >= body.count ? ` (of ${matching} that match)` : ` (all that match; you asked for ${body.count})`) +
-                ". Follow it in History.",
+            message: waitingBehind
+                ? `Another AI analysis scan is running, so this one is queued (${tenders.length} tender(s) match now; they are picked when it starts). Follow it in History.`
+                : `AI analysis scan started for ${tenders.length} tender(s)` +
+                  (tenders.length >= body.count ? ` (of ${matching} that match)` : ` (all that match; you asked for ${body.count})`) +
+                  ". Follow it in History.",
             processing: true,
             picked: tenders.length,
             run: await getGemTenderScanRunById({ id: runId }),
         };
     } catch (error) {
-        scanRunning = false;
         logger.error(`startGemAiAnalysisScan: ${error}`);
         set.status = 500;
         return { error: "Failed to start the AI analysis scan", processing: false };
