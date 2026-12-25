@@ -13,6 +13,8 @@ import { notifyGemScanFinished } from "./gem_scan_notify.js";
 import {
     closeUnfinishedGemTenderScanRunItems,
     createGemTenderScanRunItem,
+    getGemTenderScanRunItemsByRunId,
+    startGemTenderScanRunItemById,
     updateGemTenderScanRunItemProgressById,
     finishGemTenderScanRunItem,
 } from "../db/gem_tender_scan_run_items.js";
@@ -414,7 +416,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
  * tenders found get all those categories. Each new tender goes straight to the AI scope check (aiSink),
  * which runs in the background as the scan user while the scraping carries on.
  */
-async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, createAiSink = null, categoryIds = null }) {
+async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, createAiSink = null, categoryIds = null, keyword = null }) {
     const start = String(dateRange?.start || "").trim();
     const end = String(dateRange?.end || "").trim();
     const trackRun = runId >= 1;
@@ -447,7 +449,11 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         scanUserId = Number(run?.created_by) >= 1 ? Number(run.created_by) : null;
     }
 
-    const groups = await getAllActiveGemSearchKeywordGroups({ category_ids: categoryIds });
+    let groups = await getAllActiveGemSearchKeywordGroups({ category_ids: categoryIds });
+    // One scan = one keyword.
+    if (groups && keyword) {
+        groups = groups.filter((group) => group.keyword.toLowerCase() === String(keyword).trim().toLowerCase());
+    }
     if (groups === null || !groups.length) {
         await finishRun({
             status: GEM_TENDER_SCAN_STATUSES.FAILED,
@@ -455,7 +461,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
             error_message:
                 groups === null
                     ? "Could not load the category search keywords, nothing was scanned"
-                    : "No active category has a search keyword, nothing was scanned",
+                    : "This keyword is no longer an active category search keyword, nothing was scanned",
         });
         return;
     }
@@ -515,22 +521,40 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         }
         driver = await openHeadlessFirefox({ label: "gem-scan" });
 
+        // The search row was created when the scan was queued (pending); only add one if it is missing.
+        const savedItems = trackRun ? await getGemTenderScanRunItemsByRunId({ run_id: runId }) : [];
+        const itemIds = [];
+        for (let position = 0; position < groups.length; position++) {
+            const savedItem = savedItems.find((item) => Number(item.position) === position);
+            itemIds.push(
+                savedItem
+                    ? savedItem.id
+                    : trackRun
+                      ? await createGemTenderScanRunItem({
+                            run_id: runId,
+                            position,
+                            item_type: "keyword",
+                            label: groups[position].keyword,
+                            search_mode: GEM_SEARCH_MODES.ALL_BIDS,
+                            status: "pending",
+                            matched_category_text:
+                                groups[position].categories.map((category) => category.name).join(", ") || null,
+                            details: JSON.stringify({
+                                categories: groups[position].categories.map((category) => category.name),
+                            }),
+                        })
+                      : null,
+            );
+        }
+
         for (let position = 0; position < groups.length; position++) {
             if (stopRequested()) {
                 stopped = true;
                 break;
             }
             const group = groups[position];
-            const itemId = trackRun
-                ? await createGemTenderScanRunItem({
-                      run_id: runId,
-                      position,
-                      item_type: "keyword",
-                      label: group.keyword,
-                      search_mode: GEM_SEARCH_MODES.ALL_BIDS,
-                      started_on: getIstDateTime(),
-                  })
-                : null;
+            const itemId = itemIds[position] || null;
+            if (itemId) await startGemTenderScanRunItemById({ id: itemId, started_on: getIstDateTime() });
 
             let result;
             try {
@@ -677,6 +701,7 @@ export function enqueueGemScanJob({
     onInserted = null,
     createAiSink = null,
     categoryIds = null,
+    keyword = null,
 }) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
     queueTail = queueTail
@@ -688,6 +713,7 @@ export function enqueueGemScanJob({
                     createdBy,
                     createAiSink,
                     categoryIds,
+                    keyword,
                 });
             }
             return runGemScan({ runId: Number(runId), keywords, createdBy, onInserted });

@@ -19,6 +19,8 @@ import {
     parseGemScanDateRange,
 } from "../libs/gem_scan_dates.js";
 import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
+import { createGemTenderScanRunItem } from "../db/gem_tender_scan_run_items.js";
+import { GEM_SEARCH_MODES } from "../libs/tenderer/gem_pom.js";
 import {
     GEM_SCANNER_FEATURES,
     requireGemScannerAuthority,
@@ -86,40 +88,19 @@ export async function enqueueGemDateRangeScan({
         };
     }
 
-    // One run per category (its own keywords, its own Stop button); they run one after another.
-    const categoryRuns = new Map();
-    for (const group of keywordGroups) {
-        for (const category of group.categories) {
-            if (!categoryRuns.has(category.id)) {
-                categoryRuns.set(category.id, { id: category.id, name: category.name, keywordCount: 0 });
-            }
-            categoryRuns.get(category.id).keywordCount += 1;
-        }
-    }
-
+    // One run per keyword (a keyword shared by several categories is one run for all of them), so each
+    // keyword can be stopped or retried on its own. They run one after another.
     const runs = [];
-    for (const category of categoryRuns.values()) {
-        const runId = await createGemTenderScanRun({
-            keyword_count: category.keywordCount,
-            created_by: actorId,
-            scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
-            date_start: parsed.start,
-            date_end: parsed.end,
-        });
-        if (!runId) continue;
-        await createGemTenderScanRunTrigger({
-            run_id: runId,
-            triggered_by: Number(triggeredBy) >= 1 ? Number(triggeredBy) : null,
-            source: triggerSource,
-        });
-        const job = enqueueGemScanJob({
-            runId,
-            dateRange: { start: parsed.start, end: parsed.end },
+    for (const group of keywordGroups) {
+        const queued = await queueGemKeywordScan({
+            group,
+            start: parsed.start,
+            end: parsed.end,
             createdBy: actorId,
-            createAiSink: createGemScanAiSink,
-            categoryIds: [category.id],
+            triggeredBy,
+            triggerSource,
         });
-        if (job) runs.push({ runId, jobId: job.id, categoryName: category.name });
+        if (queued) runs.push(queued);
     }
     if (!runs.length) {
         return { ok: false, error: "Failed to queue the GeM scan" };
@@ -130,11 +111,59 @@ export async function enqueueGemDateRangeScan({
         runId: runs[0].runId,
         jobId: runs[0].jobId,
         runIds: runs.map((run) => run.runId),
-        categoryNames: runs.map((run) => run.categoryName),
+        keywords: runs.map((run) => run.keyword),
         start: parsed.start,
         end: parsed.end,
         run: await getGemTenderScanRunById({ id: runs[0].runId }),
     };
+}
+
+/**
+ * Queue one scan for one keyword: a run, its (pending) search row and the job. Used by Scan GeM, the
+ * automatic scan and Retry.
+ * @param {{ group: { keyword: string, categories: { id: number, name: string }[] }, start: string, end: string }} args
+ */
+export async function queueGemKeywordScan({
+    group,
+    start,
+    end,
+    createdBy,
+    triggeredBy = null,
+    triggerSource = "manual",
+}) {
+    const runId = await createGemTenderScanRun({
+        keyword_count: 1,
+        created_by: createdBy,
+        scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
+        date_start: start,
+        date_end: end,
+    });
+    if (!runId) return null;
+    await createGemTenderScanRunTrigger({
+        run_id: runId,
+        triggered_by: Number(triggeredBy) >= 1 ? Number(triggeredBy) : null,
+        source: triggerSource,
+    });
+    // Listed right away, so History shows the keyword while the scan is still queued.
+    await createGemTenderScanRunItem({
+        run_id: runId,
+        position: 0,
+        item_type: "keyword",
+        label: group.keyword,
+        search_mode: GEM_SEARCH_MODES.ALL_BIDS,
+        status: "pending",
+        matched_category_text: group.categories.map((category) => category.name).join(", ") || null,
+        details: JSON.stringify({ categories: group.categories.map((category) => category.name) }),
+    });
+    const job = enqueueGemScanJob({
+        runId,
+        dateRange: { start, end },
+        createdBy,
+        createAiSink: createGemScanAiSink,
+        keyword: group.keyword,
+        categoryIds: group.categories.map((category) => category.id),
+    });
+    return job ? { runId, jobId: job.id, keyword: group.keyword } : null;
 }
 
 /**
@@ -190,8 +219,8 @@ export async function startGemScannerScan({ body, cookie, set }) {
     return {
         message:
             queued.runIds.length === 1
-                ? `Scan queued for ${queued.categoryNames[0]} (${queued.start} → ${queued.end})`
-                : `${queued.runIds.length} scans queued, one per category: ${queued.categoryNames.join(", ")} (${queued.start} → ${queued.end})`,
+                ? `Scan queued for “${queued.keywords[0]}” (${queued.start} → ${queued.end})`
+                : `${queued.runIds.length} scans queued, one per keyword (${queued.start} → ${queued.end})`,
         processing: true,
         start: queued.start,
         end: queued.end,

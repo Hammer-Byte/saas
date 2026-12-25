@@ -184,6 +184,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 USERS.full_name AS created_by_name,
                 USERS.email AS created_by_email,
                 ITEMS.item_total,
+                ITEMS.keyword,
                 ITEMS.item_failed,
                 ITEMS.skipped_existing_total,
                 ITEMS.skipped_ra_total,
@@ -204,6 +205,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 SELECT
                     run_id,
                     COUNT(*) AS item_total,
+                    MIN(label) AS keyword,
                     SUM(CASE WHEN outcome = 'failed' THEN 1 ELSE 0 END) AS item_failed,
                     SUM(skipped_existing_count) AS skipped_existing_total,
                     SUM(skipped_ra_count) AS skipped_ra_total,

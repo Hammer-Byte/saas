@@ -12,6 +12,8 @@ import {
     updateGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
 import { getIstDate, parseQueryDate } from "../libs/date.js";
+import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
+import { queueGemKeywordScan } from "./gem_scanner.js";
 import { requestGemScanStop } from "../libs/gem_scan_runner.js";
 import {
     GEM_SCANNER_FEATURES,
@@ -180,5 +182,63 @@ export async function stopGemTenderScanRun({ params, cookie, set }) {
     return {
         message: "Stopping the scan. Tenders already added are kept.",
         run: await getGemTenderScanRunById({ id: run.id }),
+    };
+}
+
+/** Start a finished, failed or stopped keyword scan again (a new run with the same keyword and dates). */
+export async function retryGemTenderScanRun({ params, cookie, set }) {
+    const currentUser = await requireGemScannerAuthority({ cookie, set, all: [GEM_SCANNER_FEATURES.START_SCAN] });
+    if (!currentUser) return scannerAuthError(set);
+
+    const run = await getGemTenderScanRunById({ id: params.id });
+    if (!run) {
+        set.status = 404;
+        return { error: "Scan run not found" };
+    }
+    if (run.scan_type !== GEM_TENDER_SCAN_TYPES.DATE_RANGE || !run.date_start || !run.date_end) {
+        set.status = 400;
+        return { error: "Only a GeM keyword scan can be retried" };
+    }
+    if (
+        [GEM_TENDER_SCAN_STATUSES.QUEUED, GEM_TENDER_SCAN_STATUSES.RUNNING, GEM_TENDER_SCAN_STATUSES.STOPPING].includes(
+            run.status,
+        )
+    ) {
+        set.status = 409;
+        return { error: "This scan is still active" };
+    }
+
+    const [savedItem] = await getGemTenderScanRunItemsByRunId({ run_id: run.id });
+    if (!savedItem?.label) {
+        set.status = 400;
+        return { error: "This scan has no keyword to retry" };
+    }
+    const groups = await getAllActiveGemSearchKeywordGroups({});
+    const group = (groups || []).find(
+        (candidate) => candidate.keyword.toLowerCase() === String(savedItem.label).trim().toLowerCase(),
+    );
+    if (!group) {
+        set.status = 400;
+        return { error: `“${savedItem.label}” is no longer an active category search keyword` };
+    }
+    // Same categories as the original scan when they are still linked to the keyword.
+    const savedCategoryNames = parseItemDetails(savedItem).categories || [];
+    const sameCategories = group.categories.filter((category) => savedCategoryNames.includes(category.name));
+    const queued = await queueGemKeywordScan({
+        group: { keyword: group.keyword, categories: sameCategories.length ? sameCategories : group.categories },
+        start: String(run.date_start).slice(0, 10),
+        end: String(run.date_end).slice(0, 10),
+        createdBy: Number(run.created_by) >= 1 ? Number(run.created_by) : currentUser.id,
+        triggeredBy: currentUser.id,
+        triggerSource: "retry",
+    });
+    if (!queued) {
+        set.status = 500;
+        return { error: "Failed to queue the retry" };
+    }
+    set.status = 202;
+    return {
+        message: `Retry queued for “${queued.keyword}”`,
+        run: await getGemTenderScanRunById({ id: queued.runId }),
     };
 }

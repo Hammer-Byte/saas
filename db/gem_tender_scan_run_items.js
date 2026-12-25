@@ -8,6 +8,9 @@ export async function createGemTenderScanRunItem({
     label,
     search_mode = null,
     started_on = null,
+    status = "running",
+    matched_category_text = null,
+    details = null,
 }) {
     return await executeSQLQuery(
         (sql) => sql`
@@ -18,8 +21,10 @@ export async function createGemTenderScanRunItem({
                     item_type: String(item_type || "keyword"),
                     label: String(label || "").slice(0, 255),
                     search_mode,
-                    status: "running",
+                    status: status === "pending" ? "pending" : "running",
                     started_on,
+                    matched_category_text: matched_category_text ? String(matched_category_text).slice(0, 512) : null,
+                    details,
                 },
                 "run_id",
                 "position",
@@ -28,6 +33,8 @@ export async function createGemTenderScanRunItem({
                 "search_mode",
                 "status",
                 "started_on",
+                "matched_category_text",
+                "details",
             )}
         `,
     )
@@ -36,6 +43,19 @@ export async function createGemTenderScanRunItem({
             logger.error(`createGemTenderScanRunItem: ${error}`);
             return null;
         });
+}
+
+/** A queued search starts: pending -> running. */
+export async function startGemTenderScanRunItemById({ id, started_on }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_RUN_ITEMS
+            SET status = 'running', started_on = ${started_on}
+            WHERE id = ${id} AND status = 'pending'
+        `,
+    ).catch((error) => {
+        logger.error(`startGemTenderScanRunItemById: ${error}`);
+    });
 }
 
 /** Live counts and details while a search is still running. Never touches a finished item. */

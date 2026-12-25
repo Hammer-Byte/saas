@@ -34,8 +34,6 @@
         details: new Map(), // runId -> { run, items }
         loading: new Set(),
         openDetailKeys: new Set(), // <details> blocks the user opened (survive re-renders)
-        categoryTabByRun: new Map(),
-        rowLimitByRun: new Map(), // runId -> how many tender rows are shown
     };
 
     const tbody = document.getElementById("gem-history-tbody");
@@ -45,9 +43,6 @@
     if (!tbody || !tableWrap || !emptyState) return;
 
     let lastSignature = "";
-
-    const PAGE_FIRST = 500;
-    const PAGE_MORE = 1000;
 
     async function apiRequest(url, method = "GET") {
         const response = await fetch(url, { method, credentials: "same-origin" });
@@ -84,6 +79,12 @@
         return state.runs;
     };
 
+    const RETRYABLE = new Set(["failed", "stopped", "completed_with_errors"]);
+    function retryButton(run) {
+        if (!canStopScan || isAiRun(run) || run.scan_type !== "date_range" || !RETRYABLE.has(run.status)) return "";
+        return `<button type="button" class="btn btn-sm btn-outline-primary gem-run-retry-btn" data-id="${run.id}">Retry</button>`;
+    }
+
     function stopButton(run) {
         if (!(isAiRun(run) ? canStopAi : canStopScan) || !isActive(run)) return "";
         if (run.status === "stopping") {
@@ -108,7 +109,9 @@
         return `
         <tr class="gem-run-row" data-id="${run.id}">
             <td>${run.id}</td>
-            <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}</td>
+            <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}${
+                run.keyword && !isAiRun(run) ? `<div class="small text-secondary">${escapeHtml(run.keyword)}</div>` : ""
+            }</td>
             <td class="text-nowrap small">${
                 run.scan_type === "date_range" && (run.date_start || run.date_end)
                     ? `${escapeHtml(String(run.date_start || "—").slice(0, 10))} → ${escapeHtml(String(run.date_end || "—").slice(0, 10))}`
@@ -127,7 +130,7 @@
                 isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
             }</td>
             <td class="text-end text-nowrap">
-                ${stopButton(run)}
+                ${stopButton(run)}${retryButton(run)}
                 <button type="button" class="btn btn-sm btn-outline-primary gem-run-details-btn" data-id="${run.id}">Details</button>
             </td>
         </tr>`;
@@ -433,7 +436,7 @@
         </div>`;
     }
 
-    // ---------- scan result: one tab per category ----------
+    // ---------- scan result: the tenders of a keyword scan ----------
 
     const ROW_STATUS = {
         inserted: ["New", "text-bg-success"],
@@ -442,19 +445,6 @@
         skipped: ["Skipped", "text-bg-secondary"],
         failed: ["Failed", "text-bg-danger"],
     };
-
-    function categoryTabNames(items) {
-        const names = [];
-        const add = (name) => {
-            const value = String(name || "").trim();
-            if (value && !names.includes(value)) names.push(value);
-        };
-        for (const item of items) {
-            for (const name of item.details?.categories || []) add(name);
-            for (const row of item.details?.rows || []) for (const name of row.categories || []) add(name);
-        }
-        return names;
-    }
 
     function aiCellHtml(row, aiByRowId, aiRun, runActive) {
         if (row.kind !== "inserted") return '<span class="text-secondary">—</span>';
@@ -482,58 +472,26 @@
             <div class="small text-secondary">${escapeHtml(lines.join(" ").slice(0, 400))}</div>`;
     }
 
-    function categoryTabsHtml(run, items, aiRun) {
-        const names = categoryTabNames(items);
-        if (!names.length) return "";
+    // The tenders a keyword scan went through, latest first: # | Page | Tender | Status | AI analysis.
+    function scanTableHtml(run, items, aiRun) {
         const runActive = isActive(run);
         const aiByRowId = new Map(
             (aiRun?.ai?.items || []).filter((item) => item.gem_tender_row_id).map((item) => [String(item.gem_tender_row_id), item]),
         );
-        let selected = state.categoryTabByRun.get(run.id) ?? 0;
-        if (selected >= names.length) selected = 0;
-
-        const tabs = names
-            .map((name, index) => {
-                const count = items.reduce(
-                    (total, item) =>
-                        total +
-                        (item.details?.rows || []).filter(
-                            (row) => row.kind === "inserted" && (row.categories || []).includes(name),
-                        ).length,
-                    0,
-                );
-                return `<li class="nav-item"><button type="button" class="nav-link${index === selected ? " active" : ""}" data-cat-tab="${index}">
-                    ${escapeHtml(name)}${count ? ` <span class="badge text-bg-success ms-1">${count}</span>` : ""}</button></li>`;
-            })
-            .join("");
-
-        const name = names[selected];
-        const notes = [];
+        const showKeyword = items.length > 1; // runs from before one-scan-per-keyword
         const flat = [];
-        for (const item of items) {
-            const searched = (item.details?.categories || []).includes(name);
-            const rows = (item.details?.rows || []).filter((row) => (row.categories || []).includes(name));
-            if (!searched && !rows.length) continue;
-            if (!rows.length) {
-                notes.push(`<div class="small text-secondary">Searched “${escapeHtml(item.label)}” — ${
-                    item.status === "running" || item.status === "pending" ? "in progress" : "no tenders found"
-                }.</div>`);
-                continue;
-            }
-            for (const row of rows) flat.push({ item, row });
-        }
-        // Latest first: items run in order and rows are stored in crawl order, so reverse the whole list.
+        for (const item of items) for (const row of item.details?.rows || []) flat.push({ item, row });
+        // Rows are stored in crawl order, so reversing puts the latest on top.
         flat.reverse();
-        const limit = state.rowLimitByRun.get(run.id) || PAGE_FIRST;
-        const shown = flat.slice(0, limit);
-        const body = shown
-            .map(({ item, row }) => {
+        const body = flat
+            .map(({ item, row }, index) => {
                 const [label, cls] = ROW_STATUS[row.kind] || [row.kind, "text-bg-secondary"];
                 const ref = row.row_id
                     ? `<a href="/app/gem-tenders/${encodeURIComponent(row.row_id)}" target="_blank" rel="noopener"><code>${escapeHtml(row.tender_id)}</code></a>`
                     : `<code>${escapeHtml(row.tender_id || "—")}</code>`;
                 return `<tr>
-                    <td class="text-nowrap">${escapeHtml(item.label)}</td>
+                    <td class="text-secondary">${flat.length - index}</td>
+                    ${showKeyword ? `<td class="text-nowrap">${escapeHtml(item.label)}</td>` : ""}
                     <td class="text-nowrap">${num(row.page) || "—"}</td>
                     <td class="text-nowrap">${ref}</td>
                     <td><span class="badge ${cls}">${escapeHtml(label)}</span>${
@@ -543,29 +501,23 @@
                 </tr>`;
             })
             .join("");
-        const remaining = flat.length - shown.length;
-        const table = flat.length
-            ? `<div class="card border-0 shadow-sm">
-                <div class="table-responsive">
-                    <table class="table table-sm table-hover align-middle mb-0 small">
-                        <thead class="table-light"><tr><th>Keyword</th><th>Page</th><th>Tender</th><th>Status</th><th class="w-50">AI analysis</th></tr></thead>
-                        <tbody>${body}</tbody>
-                    </table>
-                </div>
-                <div class="card-footer bg-white small text-secondary d-flex align-items-center justify-content-between">
-                    <span>Showing ${shown.length} of ${flat.length}, latest first</span>
-                    ${remaining > 0 ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-load-more="${run.id}">Load ${Math.min(PAGE_MORE, remaining)} more</button>` : ""}
-                </div>
-            </div>`
-            : '<p class="text-secondary small">Nothing found for this category yet.</p>';
-        return `
-        ${
-            names.length > 1
-                ? `<ul class="nav nav-tabs flex-nowrap overflow-auto mb-3">${tabs}</ul>`
-                : `<h3 class="h6 mb-3">Category: ${escapeHtml(names[0])}</h3>`
+        if (!flat.length) {
+            const searching = runActive
+                ? items.some((item) => item.status === "pending")
+                    ? "Coming up next."
+                    : "Searching GeM…"
+                : "No tenders found.";
+            return `<p class="text-secondary small mb-0">${searching}</p>`;
         }
-        ${notes.join("")}
-        ${table}`;
+        return `
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light"><tr><th>#</th>${showKeyword ? "<th>Keyword</th>" : ""}<th>Page</th><th>Tender</th><th>Status</th><th class="w-50">AI analysis</th></tr></thead>
+                    <tbody>${body}</tbody>
+                </table>
+            </div>
+        </div>`;
     }
 
     function detailsHtml(runId) {
@@ -669,17 +621,23 @@
                 : "";
         }
 
-        // A category scan: one tab per category, pages under it, AI result per new tender.
-        const tabsView = items.some((item) => (item.details?.categories || []).length)
-            ? categoryTabsHtml(run, items, payload.aiRun)
-            : "";
-        if (tabsView) {
+        // A GeM keyword scan: the tenders it went through, with the AI result per new tender.
+        if (run.scan_type === "date_range") {
+            const totalsLine = [
+                `Processed <strong>${processedText}</strong>`,
+                `New <strong class="text-success">${sum("inserted_count")}</strong>`,
+                `Already in DB <strong>${sum("skipped_existing_count")}</strong>`,
+                `RA skipped <strong>${sum("skipped_ra_count")}</strong>`,
+                `Failed <strong class="${failed ? "text-danger" : ""}">${failed}</strong>`,
+            ].join(" · ");
+            const searchError = items.length === 1 && items[0].error_message
+                ? `<div class="alert alert-danger small">${escapeHtml(items[0].error_message)}</div>`
+                : "";
             return `
             <div class="p-3">
-                <div class="row g-2 mb-3">${stats}</div>
-                ${tabsView}
-                <h3 class="h6 mt-4 mb-2">Searches (${items.length})</h3>
-                ${table}
+                <div class="small text-secondary mb-3">${totalsLine}</div>
+                ${searchError}
+                ${scanTableHtml(run, items, payload.aiRun)}
             </div>`;
         }
 
@@ -728,9 +686,11 @@
             ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
             ["Duration", formatDuration(run.duration_seconds)],
-            ...(isAiRun(run) || num(run.keyword_count) > 1
-                ? [[isAiRun(run) ? "Tenders picked" : "Searches", num(run.keyword_count)]]
-                : []),
+            ...(isAiRun(run)
+                ? [["Tenders picked", num(run.keyword_count)]]
+                : run.keyword
+                  ? [["Keyword", run.keyword]]
+                  : []),
         ]
             .map(
                 ([label, value]) => `
@@ -763,7 +723,7 @@
         if (!run) return;
         const title = `Scan #${run.id}`;
         const body = `<div class="mb-3">${runMetaHtml(run)}</div>${detailsHtml(runId)}`;
-        const footer = stopButton(run);
+        const footer = stopButton(run) + retryButton(run);
         const signature = title + statusBadge(run) + body + footer;
         if (signature === modalSignature) return;
         modalSignature = signature;
@@ -903,7 +863,23 @@
         await refresh();
     }
 
+    async function retryRun(runId) {
+        try {
+            const { ok, data } = await apiRequest(`/api/gem-tender-scan-runs/${runId}/retry`, "POST");
+            showAlert(alertElement, ok ? data.message || "Retry queued." : data.error || "Failed to retry the scan.", ok ? "success" : "danger");
+        } catch (error) {
+            console.error(error);
+            showAlert(alertElement, "Failed to retry the scan.");
+        }
+        await refresh();
+    }
+
     tbody.addEventListener("click", (event) => {
+        const retryBtn = event.target.closest(".gem-run-retry-btn");
+        if (retryBtn) {
+            retryRun(Number(retryBtn.dataset.id));
+            return;
+        }
         const stopBtn = event.target.closest(".gem-run-stop-btn");
         if (stopBtn) {
             stopRun(Number(stopBtn.dataset.id));
@@ -941,21 +917,8 @@
     modalFooter.addEventListener("click", (event) => {
         const stopBtn = event.target.closest(".gem-run-stop-btn");
         if (stopBtn) stopRun(Number(stopBtn.dataset.id));
-    });
-
-    modalBody.addEventListener("click", (event) => {
-        const more = event.target.closest("[data-load-more]");
-        if (more) {
-            const id = Number(more.dataset.loadMore);
-            state.rowLimitByRun.set(id, (state.rowLimitByRun.get(id) || PAGE_FIRST) + PAGE_MORE);
-            render();
-            return;
-        }
-        const tab = event.target.closest("[data-cat-tab]");
-        const runId = openRunId();
-        if (!tab || !runId) return;
-        state.categoryTabByRun.set(runId, Number(tab.dataset.catTab));
-        render();
+        const retryBtn = event.target.closest(".gem-run-retry-btn");
+        if (retryBtn) retryRun(Number(retryBtn.dataset.id));
     });
 
     // <details> does not bubble "toggle"; capture it to remember what the user opened.

@@ -39,9 +39,6 @@ const GEM_URL = "https://bidplus.gem.gov.in";
 const TENDERS_DIRECTORY = "downloaded_tenders";
 const GEM_BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
 const GEM_RA_NUMBER = /^GEM\/\d{4}\/R\/\d+$/i;
-// When GeM stops answering mid-search, wait and resume from the page it was on (up to this many times, default 300).
-const SCAN_RESTART_LIMIT = 300;
-const SCAN_RESTART_WAIT_MS = 2 * 60 * 1000;
 
 /**
  * Per-property ordered regex lists. Scan tries each pattern in order and stops
@@ -1743,7 +1740,7 @@ function addScanRow(result, kind, entry) {
         page: result.pages_scanned || 0,
         tender_id: tenderId,
         kind,
-        // Categories whose search keyword this result belongs to (History shows one tab per category).
+        // Categories whose search keyword this result belongs to.
         categories: Array.isArray(result.categories) && result.categories.length ? result.categories : undefined,
         category: kind === "inserted" ? entry?.category || null : undefined,
         keyword: kind === "inserted" && entry?.keyword ? entry.keyword : undefined,
@@ -1950,72 +1947,30 @@ export const searchTendersByKeywordAndDates = async (
     try {
         await ensureTenderStorage();
         const page = new GemAllBidsPage(driver, GEM_URL);
-        const openAndSearch = async () => {
-            await page.prepareKeywordSearch({
-                keyword: searchKeyword,
-                exactSearch: false,
-                start: startKey,
-                end: endKey,
-            });
-            logger.info(`[scan] all-bids search "${searchKeyword}" bid end ${startKey} → ${endKey}`);
-        };
-
-        // If GeM stops answering, wait and restart the search from the page it was on instead of ending.
-        for (let restart = 0; ; restart++) {
-            try {
-                await openAndSearch();
-                await crawlSearchResultPages({
-                    driver,
-                    page,
-                    result,
-                    label: searchKeyword,
-                    first_result_only: false,
-                    shouldStop,
-                    knownTenderIds,
-                    missingTextByTenderId,
-                    scanUserId,
-                    category_group_id: null,
-                    tender_category_id: null,
-                    categories,
-                    onNewTender,
-                    onFound,
-                    startPage: result.resume_from || 1,
-                    reopenSearch: async () => {
-                        await openAndSearch();
-                        await page.clickSearch();
-                        await page.waitForSearchSettled();
-                        await page.bidCardContainer();
-                    },
-                });
-                break;
-            } catch (error) {
-                const stopping = result.stopped || (shouldStop && shouldStop());
-                if (restart >= SCAN_RESTART_LIMIT || stopping) throw error;
-                const message = String(error?.message || error).slice(0, 200);
-                result.restarts = restart + 1;
-                logger.error(
-                    `[scan] "${searchKeyword}": ${message}, restarting from page ${result.resume_from || 1} ` +
-                        `in ${SCAN_RESTART_WAIT_MS / 60000} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
-                );
-                recordScanTender(result, "skipped", {
-                    tender_id: `page ${result.resume_from || 1}`,
-                    reason: `GeM stopped answering (${message}); restart ${restart + 1}/${SCAN_RESTART_LIMIT} in ${SCAN_RESTART_WAIT_MS / 60000} min`,
-                });
-                const waitUntil = Date.now() + SCAN_RESTART_WAIT_MS;
-                while (Date.now() < waitUntil) {
-                    if (shouldStop && shouldStop()) {
-                        result.stopped = true;
-                        break;
-                    }
-                    markScanCurrent(
-                        result,
-                        `GeM stopped answering, restarting from page ${result.resume_from || 1} in ${Math.ceil((waitUntil - Date.now()) / 60000)} min (restart ${restart + 1}/${SCAN_RESTART_LIMIT})`,
-                    );
-                    await sleep(driver, Math.min(15000, Math.max(0, waitUntil - Date.now())));
-                }
-                if (result.stopped) break;
-            }
-        }
+        await page.prepareKeywordSearch({
+            keyword: searchKeyword,
+            exactSearch: false,
+            start: startKey,
+            end: endKey,
+        });
+        logger.info(`[scan] all-bids search "${searchKeyword}" bid end ${startKey} → ${endKey}`);
+        // A failure ends the scan; History offers Retry (tenders already added are skipped on a second go).
+        await crawlSearchResultPages({
+            driver,
+            page,
+            result,
+            label: searchKeyword,
+            first_result_only: false,
+            shouldStop,
+            knownTenderIds,
+            missingTextByTenderId,
+            scanUserId,
+            category_group_id: null,
+            tender_category_id: null,
+            categories,
+            onNewTender,
+            onFound,
+        });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         logger.error(`Keyword scan failed for "${searchKeyword}": ${message}`);
@@ -2064,8 +2019,6 @@ async function crawlSearchResultPages({
     categories = [],
     onNewTender = null,
     onFound = null,
-    reopenSearch = null,
-    startPage = 1,
 }) {
     markScanCurrent(result, "Searching GeM");
     await page.clickSearch();
@@ -2086,18 +2039,6 @@ async function crawlSearchResultPages({
     );
     const maxPages = expectedPages + 2;
 
-    // Restart after an outage: skip forward to the page the scan was on (no cards are processed on the way).
-    if (startPage > 1) {
-        logger.info(`[scan] ${label}: resuming at page ${startPage}`);
-        for (let step = 1; step < startPage; step++) {
-            markScanCurrent(result, `Resuming: moving to page ${startPage} (${step}/${startPage - 1})`);
-            const marker = await page.pageMarker();
-            await page.clickNextPage();
-            await page.waitForPageChange(marker);
-            await page.bidCardContainer();
-        }
-    }
-
     let stop = false;
     const stopRequested = () => {
         if (!result.stopped && shouldStop && shouldStop()) {
@@ -2108,8 +2049,7 @@ async function crawlSearchResultPages({
         return result.stopped;
     };
 
-    for (let pageNumber = startPage; pageNumber <= maxPages && !stop; pageNumber++) {
-        result.resume_from = pageNumber;
+    for (let pageNumber = 1; pageNumber <= maxPages && !stop; pageNumber++) {
         if (stopRequested()) break;
         logger.info(`Downloading page ${pageNumber} of ~${expectedPages} for ${label}...`);
         result.pages_scanned = pageNumber;
@@ -2378,7 +2318,6 @@ async function crawlSearchResultPages({
             logger.info(`[scan] last page reached (${current.to} of ${current.total} records)`);
             break;
         }
-        result.resume_from = pageNumber + 1;
         const summaryNow = current;
         const moreExpected = summaryNow
             ? summaryNow.to < summaryNow.total
@@ -2391,18 +2330,6 @@ async function crawlSearchResultPages({
         try {
             opened = await goToNextPage(driver, page, pageNumber, {
                 moreExpected,
-                reopen: reopenSearch
-                    ? async (targetPage) => {
-                          markScanCurrent(result, `Refreshing GeM, entering the dates again and jumping to page ${targetPage}`);
-                          await reopenSearch();
-                          for (let step = 1; step < targetPage; step++) {
-                              const marker = await page.pageMarker();
-                              await page.clickNextPage();
-                              await page.waitForPageChange(marker);
-                              await page.bidCardContainer();
-                          }
-                      }
-                    : null,
                 onWait: (waitMs, attempt) =>
                     markScanCurrent(
                         result,

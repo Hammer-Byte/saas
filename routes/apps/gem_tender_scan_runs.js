@@ -2,6 +2,7 @@ import { t } from "elysia";
 import {
     getGemTenderScanRun,
     getGemTenderScanRuns,
+    retryGemTenderScanRun,
     stopGemTenderScanRun,
 } from "../../services/gem_tender_scan_runs.js";
 
@@ -19,5 +20,9 @@ export default function (app) {
         .post("/:id/stop", stopGemTenderScanRun, {
             params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
             detail: { tags: TAGS, summary: "Stop a queued or running GEM scan" },
+        })
+        .post("/:id/retry", retryGemTenderScanRun, {
+            params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
+            detail: { tags: TAGS, summary: "Run a failed or stopped GEM keyword scan again" },
         });
 }
