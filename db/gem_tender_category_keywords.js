@@ -52,15 +52,3 @@ export async function deleteGemTenderCategoryKeywordByName({ tender_category_id,
             return false;
         });
 }
-
-/** Old phrase links as { tender_category_id, phrase } rows, for the one-off migration script. */
-export async function getAllGemCategoryPhraseLinksForMigration() {
-    return await executeSQLQuery(
-        (sql) => sql`
-            SELECT GEM_TENDER_CATEGORY_PHRASES.tender_category_id, GEM_IN_SCOPE_PHRASES.phrase
-            FROM GEM_TENDER_CATEGORY_PHRASES
-            INNER JOIN GEM_IN_SCOPE_PHRASES
-                ON GEM_IN_SCOPE_PHRASES.id = GEM_TENDER_CATEGORY_PHRASES.phrase_id
-        `,
-    ).then((result) => Array.from(result ?? []));
-}

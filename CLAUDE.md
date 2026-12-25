@@ -4,6 +4,10 @@
 - **Bun + Elysia** (ESM-only). Use `Bun.env` not `process.env`. Never CommonJS.
 - No unit tests or any other test files. This project does not write tests.
 
+## No migration / one-off scripts
+- Never add migration, backfill or one-off `.js` / `.sh` scripts (no `scripts/` folder) and never add data-migration code to `db/`, `services/` or `libs/`.
+- Any data migration or cleanup is given to the user as SQL in the chat reply; the user runs it manually.
+
 ## Architecture layers
 Routes → Services → DB → Libs. SQL only in `db/`. No `executeSQLQuery` in `services/`.
 
