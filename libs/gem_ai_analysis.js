@@ -1,5 +1,5 @@
 import { getActiveGemAiTextExclusions } from "../db/gem_ai_text_exclusions.js";
-import { AI_MODULES, runAiModulePrompt } from "./ai_platforms.js";
+import { AI_MODULES, resolveAiModule, runAiModulePrompt } from "./ai_platforms.js";
 import { parseAiContacts } from "./gem_ai_contacts.js";
 import { effectiveGemAiPromptTemplate, resolveGemAiPrompt, validateGemAiPromptTemplate } from "./gem_ai_prompt.js";
 
@@ -17,6 +17,30 @@ export const GEM_AI_ACTIONS = [
     "out_of_scope",
     "requires_review",
 ];
+
+/** Provider errors that mean "the prompt does not fit the model's context window". */
+const PROMPT_TOO_LONG_PATTERN =
+    /prompt is too long|context[_ ]length|maximum context|too many tokens|exceeds the (?:context|maximum)|input is too long|request too large/i;
+
+async function promptTooLongAnalysis(message) {
+    const sizes = message.match(/(\d[\d,]*)\s*tokens\s*>\s*(\d[\d,]*)/i);
+    const detail = sizes ? ` (${sizes[1]} tokens, the model accepts ${sizes[2]})` : "";
+    const resolved = await resolveAiModule(AI_MODULES.GEM_TENDER_ANALYSIS).catch(() => null);
+    const description = `The tender documents are too long for the AI model${detail}, so it could not be analysed. Please review it manually.`;
+    return {
+        status: "Too long for AI analysis",
+        description,
+        action: "requires_review",
+        contacts: [],
+        raw_json: JSON.stringify({ status: "Too long for AI analysis", description, action: "requires_review", error: message }),
+        model: resolved ? `${resolved.platform.slug}/${resolved.model}` : "not sent",
+        platform_slug: resolved?.platform?.slug ?? null,
+        prompt: "(not stored: the prompt was too long for the AI model)",
+        rawResponse: message,
+        input_tokens: null,
+        output_tokens: null,
+    };
+}
 
 function parseJsonObject(text) {
     const raw = String(text || "").trim();
@@ -47,13 +71,21 @@ export async function analyzeGemTenderWithAi({ extractedText, promptTemplate }) 
         exclusions: await getActiveGemAiTextExclusions(),
     });
 
-    const result = await runAiModulePrompt({
-        module: AI_MODULES.GEM_TENDER_ANALYSIS,
-        system: "",
-        user: prompt,
-        maxTokens: MAX_OUTPUT_TOKENS,
-        json: true,
-    });
+    let result;
+    try {
+        result = await runAiModulePrompt({
+            module: AI_MODULES.GEM_TENDER_ANALYSIS,
+            system: "",
+            user: prompt,
+            maxTokens: MAX_OUTPUT_TOKENS,
+            json: true,
+        });
+    } catch (error) {
+        // A tender too big for the model cannot be analysed: send it to a person instead of failing the run.
+        const message = String(error?.message || error);
+        if (!PROMPT_TOO_LONG_PATTERN.test(message)) throw error;
+        return await promptTooLongAnalysis(message);
+    }
     if (!result) throw new Error("No usable AI platform/model is configured");
     const rawResponse = String(result.text || "");
     const parsed = parseJsonObject(rawResponse);
