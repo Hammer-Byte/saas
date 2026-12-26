@@ -463,13 +463,17 @@
         }
         const action = ai.decision
             ? `<span class="badge text-bg-primary">${escapeHtml(String(ai.decision).replace(/_/g, " "))}</span>${
-                  num(ai.decision_applied) ? "" : ' <span class="badge text-bg-secondary">not applied</span>'
+                  num(ai.decision_applied)
+                      ? ' <span class="badge text-bg-success">applied</span>'
+                      : ' <span class="badge text-bg-warning">not applied</span>'
               }`
             : "";
         const lines = String(ai.description || "").split("\n");
-        if (lines.length > 1 && /^Action:/.test(lines[lines.length - 1])) lines.pop();
+        let actionLine = "";
+        if (lines.length > 1 && /^Action:/.test(lines[lines.length - 1])) actionLine = lines.pop().replace(/^Action:\s*/, "");
         return `<div><span class="fw-semibold text-capitalize">${escapeHtml(String(ai.status || "analysed").replace(/_/g, " "))}</span> ${action}</div>
-            <div class="small text-secondary">${escapeHtml(lines.join(" ").slice(0, 400))}</div>`;
+            <div class="small text-secondary">${escapeHtml(lines.join(" ").slice(0, 400))}</div>
+            ${ai.decision && !num(ai.decision_applied) && actionLine ? `<div class="small text-warning-emphasis">Not applied: ${escapeHtml(actionLine)}</div>` : ""}`;
     }
 
     // The tenders a keyword scan went through, latest first: # | Page | Tender | Status | AI analysis.
@@ -630,12 +634,31 @@
                 `RA skipped <strong>${sum("skipped_ra_count")}</strong>`,
                 `Failed <strong class="${failed ? "text-danger" : ""}">${failed}</strong>`,
             ].join(" · ");
+            const decisionLabels = [
+                ["out_of_scope", "Out of scope"],
+                ["ineligible", "Not eligible"],
+                ["eligible", "Eligible"],
+                ["probably_eligible", "Probably eligible"],
+                ["requires_review", "Requires review"],
+                ["in_scope", "In scope"],
+            ];
+            const decisionCounts = {};
+            for (const ai of payload.aiRun?.ai?.items || []) {
+                if (ai.decision) decisionCounts[ai.decision] = (decisionCounts[ai.decision] || 0) + 1;
+            }
+            const aiLine = payload.aiRun
+                ? decisionLabels
+                      .filter(([key]) => decisionCounts[key] || key !== "in_scope")
+                      .map(([key, label]) => `${label} <strong>${decisionCounts[key] || 0}</strong>`)
+                      .join(" · ")
+                : "";
             const searchError = items.length === 1 && items[0].error_message
                 ? `<div class="alert alert-danger small">${escapeHtml(items[0].error_message)}</div>`
                 : "";
             return `
             <div class="p-3">
-                <div class="small text-secondary mb-3">${totalsLine}</div>
+                <div class="small text-secondary ${aiLine ? "mb-1" : "mb-3"}">${totalsLine}</div>
+                ${aiLine ? `<div class="small text-secondary mb-3"><span class="fw-semibold">AI:</span> ${aiLine}</div>` : ""}
                 ${searchError}
                 ${scanTableHtml(run, items, payload.aiRun)}
             </div>`;

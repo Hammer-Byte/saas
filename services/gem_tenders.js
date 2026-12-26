@@ -1187,7 +1187,7 @@ export async function applyGemTenderAiAction({ gemTender, choice, comment, curre
     // Same choice and same lock state: nothing to change. (A scanner-flagged tender that was just unlocked
     // has the same choice but a different lock state, so it is re-applied and locked again.)
     if (previousChoice === choice && isTenderLocked(gemTender) === !!choicePatch.locked) {
-        return { applied: false, message: `Already marked ${eligibilityLabel(choice).toLowerCase()}` };
+        return { applied: false, already: true, message: `Already marked ${eligibilityLabel(choice).toLowerCase()}` };
     }
     const previousStage = knownStageOrNull(gemTender.stage);
     if (previousStage === GEM_TENDER_STAGES.FILED) {

@@ -325,7 +325,8 @@ export async function analyzeAndRecordGemTender({
                 currentUser,
             });
             actionNote = `Action: ${action.message}`;
-            actionApplied = !!action.applied;
+            // "Already marked the same" counts as done: the tender already is what the AI decided.
+            actionApplied = !!(action.applied || action.already);
         } catch (error) {
             actionNote = `Action: could not be applied (${error?.message || error})`;
         }
