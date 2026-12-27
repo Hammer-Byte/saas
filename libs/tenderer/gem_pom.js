@@ -487,7 +487,8 @@ export class GemAllBidsPage extends GemListingPage {
         await super.clickSearch();
     }
 
-    async waitForSearchSettled(timeoutMs = 30000) {
+    // GeM answers slowly while several browsers search at once, so a keyword search gets 2 minutes.
+    async waitForSearchSettled(timeoutMs = 120000) {
         if (this.searchArmed) {
             await this.driver.wait(
                 () => this.driver.executeScript("return !!(window.__gemSearch && window.__gemSearch.done)"),

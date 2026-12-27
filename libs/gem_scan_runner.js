@@ -45,11 +45,17 @@ let parallelLimit = GEM_SCAN_PARALLEL_DEFAULT;
 let runningJobs = 0;
 const waitingJobs = [];
 
+// Browsers are started a few seconds apart: three opening GeM's 40,000-bid list together makes every one crawl.
+const SCAN_START_GAP_MS = 10000;
+let nextScanStartAt = 0;
+
 function pumpScanJobs() {
     while (runningJobs < parallelLimit && waitingJobs.length) {
         const job = waitingJobs.shift();
         runningJobs += 1;
-        Promise.resolve()
+        const startAt = Math.max(Date.now(), nextScanStartAt);
+        nextScanStartAt = startAt + SCAN_START_GAP_MS;
+        new Promise((resolve) => setTimeout(resolve, startAt - Date.now()))
             .then(job)
             .catch((error) => {
                 const message = error instanceof Error ? error.message : String(error);
