@@ -13,7 +13,9 @@ import {
 } from "../db/gem_tender_scan_runs.js";
 import { getIstDate, parseQueryDate } from "../libs/date.js";
 import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
-import { queueGemKeywordScan } from "./gem_scanner.js";
+import { startGemKeywordScanJob } from "./gem_scanner.js";
+import { resetGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
+import { resetGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
 import { requestGemScanStop } from "../libs/gem_scan_runner.js";
 import {
     GEM_SCANNER_FEATURES,
@@ -185,7 +187,7 @@ export async function stopGemTenderScanRun({ params, cookie, set }) {
     };
 }
 
-/** Start a finished, failed or stopped keyword scan again (a new run with the same keyword and dates). */
+/** Start a failed or stopped keyword scan again: the same run goes back to the queue. */
 export async function retryGemTenderScanRun({ params, cookie, set }) {
     const currentUser = await requireGemScannerAuthority({ cookie, set, all: [GEM_SCANNER_FEATURES.START_SCAN] });
     if (!currentUser) return scannerAuthError(set);
@@ -224,21 +226,26 @@ export async function retryGemTenderScanRun({ params, cookie, set }) {
     // Same categories as the original scan when they are still linked to the keyword.
     const savedCategoryNames = parseItemDetails(savedItem).categories || [];
     const sameCategories = group.categories.filter((category) => savedCategoryNames.includes(category.name));
-    const queued = await queueGemKeywordScan({
-        group: { keyword: group.keyword, categories: sameCategories.length ? sameCategories : group.categories },
+    const retryGroup = {
+        keyword: group.keyword,
+        categories: sameCategories.length ? sameCategories : group.categories,
+    };
+    // The same run starts over: its results are cleared and it goes back to the queue.
+    await resetGemTenderScanRunById({ id: run.id });
+    await resetGemTenderScanRunItemsByRunId({
+        run_id: run.id,
+        details: JSON.stringify({ categories: retryGroup.categories.map((category) => category.name) }),
+    });
+    startGemKeywordScanJob({
+        runId: run.id,
+        group: retryGroup,
         start: String(run.date_start).slice(0, 10),
         end: String(run.date_end).slice(0, 10),
         createdBy: Number(run.created_by) >= 1 ? Number(run.created_by) : currentUser.id,
-        triggeredBy: currentUser.id,
-        triggerSource: "retry",
     });
-    if (!queued) {
-        set.status = 500;
-        return { error: "Failed to queue the retry" };
-    }
     set.status = 202;
     return {
-        message: `Retry queued for “${queued.keyword}”`,
-        run: await getGemTenderScanRunById({ id: queued.runId }),
+        message: `Scan #${run.id} queued again for “${group.keyword}”`,
+        run: await getGemTenderScanRunById({ id: run.id }),
     };
 }

@@ -1,6 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
-import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_tender_ai_batches.js";
+import { createGemTenderAiBatch, createGemTenderAiBatchItem, getGemTenderAiBatchByRunId } from "../db/gem_tender_ai_batches.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import { checkGemTenderAiJobCriteria } from "../libs/gem_ai_analysis.js";
@@ -42,11 +42,14 @@ export async function createGemScanAiSink({ scanRunId, userId, shouldStop = () =
     // The AI results live inside the scan run itself: the batch row and its items point at the scan run.
     const ensureRun = () => {
         aiRunPromise ||= (async () => {
-            await createGemTenderAiBatch({
-                run_id: scanRunId,
-                model: `${resolved.platform.slug}/${resolved.model}`,
-                settings_json: JSON.stringify({ source: "gem_scan", parallel_count: concurrency }),
-            });
+            // A retried scan is the same run: its batch is already there.
+            if (!(await getGemTenderAiBatchByRunId({ run_id: scanRunId }))) {
+                await createGemTenderAiBatch({
+                    run_id: scanRunId,
+                    model: `${resolved.platform.slug}/${resolved.model}`,
+                    settings_json: JSON.stringify({ source: "gem_scan", parallel_count: concurrency }),
+                });
+            }
             aiRunId = scanRunId;
             return scanRunId;
         })();

@@ -38,6 +38,8 @@ const DELAY_SHORT = 1000;
 const GEM_URL = "https://bidplus.gem.gov.in";
 const TENDERS_DIRECTORY = "downloaded_tenders";
 const GEM_BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
+// Tender numbers being downloaded and saved right now (by any scan of this process).
+const tendersInFlight = new Set();
 const GEM_RA_NUMBER = /^GEM\/\d{4}\/R\/\d+$/i;
 
 /**
@@ -2221,6 +2223,16 @@ async function crawlSearchResultPages({
                     continue;
                 }
 
+                // Scans run in parallel: a tender another scan is adding right now is theirs.
+                if (tendersInFlight.has(tenderId)) {
+                    result.skipped_existing += 1;
+                    recordScanTender(result, "existing", {
+                        tender_id: tenderId,
+                        error: "Being added by another scan",
+                    });
+                    continue;
+                }
+                tendersInFlight.add(tenderId);
                 try {
                     markScanCurrent(result, "Downloading and saving", tenderId);
                     logger.info(`[scan] ${tenderId}: downloading bid document`);
@@ -2289,6 +2301,8 @@ async function crawlSearchResultPages({
                         tender_id: tenderId,
                         error: String(error?.message || error).slice(0, 300),
                     });
+                } finally {
+                    tendersInFlight.delete(tenderId);
                 }
 
                 if (first_result_only) stop = true;

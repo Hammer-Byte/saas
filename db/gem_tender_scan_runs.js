@@ -8,6 +8,7 @@ export async function createGemTenderScanRun({
     scan_type = "date_range",
     date_start = null,
     date_end = null,
+    queued = false,
 }) {
     return await executeSQLQuery(
         (sql) => sql`
@@ -20,7 +21,8 @@ export async function createGemTenderScanRun({
                     date_end: date_end || null,
                     // Written from the app (IST), never the DB default: the pool's connections do not
                     // all share one time zone, which made started_on and NOW() disagree by hours.
-                    started_on: getIstDateTime(),
+                    // A queued scan has not started: the runner sets started_on when it really begins.
+                    started_on: queued ? null : getIstDateTime(),
                 },
                 "keyword_count",
                 "created_by",
@@ -60,6 +62,7 @@ export async function updateGemTenderScanRunById({
     error_message = undefined,
     finished_on = undefined,
     keyword_count = undefined,
+    started_on = undefined,
 }) {
     const existingRun = await getGemTenderScanRunById({ id });
     if (!existingRun) {
@@ -78,6 +81,7 @@ export async function updateGemTenderScanRunById({
             finished_on !== undefined ? finished_on : existingRun.finished_on,
     };
 
+    // started_on: kept as is, set when given; a scan stopped while queued starts and ends at the same moment.
     await executeSQLQuery(
         (sql) => sql`
             UPDATE GEM_TENDER_SCAN_RUNS
@@ -86,11 +90,25 @@ export async function updateGemTenderScanRunById({
                 keyword_count = ${next.keyword_count},
                 tender_count = ${next.tender_count},
                 error_message = ${next.error_message},
-                finished_on = ${next.finished_on}
+                finished_on = ${next.finished_on},
+                started_on = COALESCE(${started_on ?? null}, started_on, ${finished_on ?? null})
             WHERE id = ${id}
         `,
     ).catch((error) => {
         logger.error(`updateGemTenderScanRunById: ${error}`);
+    });
+}
+
+/** Retry: the same run goes back to the queue, as if it was just created. */
+export async function resetGemTenderScanRunById({ id }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_RUNS
+            SET status = 'queued', tender_count = 0, error_message = NULL, started_on = NULL, finished_on = NULL
+            WHERE id = ${id}
+        `,
+    ).catch((error) => {
+        logger.error(`resetGemTenderScanRunById: ${error}`);
     });
 }
 
@@ -213,12 +231,15 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 FROM GEM_TENDER_SCAN_RUN_ITEMS
                 GROUP BY run_id
             ) AS ITEMS ON ITEMS.run_id = GEM_TENDER_SCAN_RUNS.id
-            WHERE (
-                DATE(GEM_TENDER_SCAN_RUNS.started_on) >= ${from}
-                AND DATE(GEM_TENDER_SCAN_RUNS.started_on) <= ${to}
+            WHERE GEM_TENDER_SCAN_RUNS.scan_type <> 'ai_analysis'
+            AND (
+                (
+                    DATE(GEM_TENDER_SCAN_RUNS.started_on) >= ${from}
+                    AND DATE(GEM_TENDER_SCAN_RUNS.started_on) <= ${to}
+                )
+                OR GEM_TENDER_SCAN_RUNS.status IN ('queued', 'running', 'stopping')
+                OR GEM_TENDER_SCAN_RUNS.id IN ${sql(ids)}
             )
-            OR GEM_TENDER_SCAN_RUNS.status IN ('queued', 'running', 'stopping')
-            OR GEM_TENDER_SCAN_RUNS.id IN ${sql(ids)}
             ORDER BY GEM_TENDER_SCAN_RUNS.id DESC
         `,
     )

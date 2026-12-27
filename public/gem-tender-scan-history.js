@@ -53,6 +53,8 @@
     const num = (value) => Number(value || 0);
     const date = (value) => escapeHtml(getReadableDate(DATE_FORMAT, value) || "—");
     const isActive = (run) => ACTIVE_STATUSES.has(run.status);
+    // Queued and not started yet: the time only starts counting when the scan really begins.
+    const waiting = (run) => run.status === "queued" || !run.started_on;
 
     function statusBadge(run) {
         const spinner = run.status === "running" || run.status === "stopping"
@@ -71,13 +73,7 @@
         if (run.trigger_source === "auto") return "Automatic scan (timer)";
         return run.triggered_by_name || run.triggered_by_email || "";
     };
-    const typeFilter = document.getElementById("gem-history-type");
-    const visibleRuns = () => {
-        const wanted = typeFilter?.value || "";
-        if (wanted === "ai") return state.runs.filter(isAiRun);
-        if (wanted === "scan") return state.runs.filter((run) => !isAiRun(run));
-        return state.runs;
-    };
+    const visibleRuns = () => state.runs;
 
     const RETRYABLE = new Set(["failed", "stopped", "completed_with_errors"]);
     function retryButton(run) {
@@ -126,8 +122,12 @@
             <td class="text-end fw-semibold">${num(run.tender_count)}${
                 isAiRun(run) ? ' <span class="text-secondary small fw-normal">analyzed</span>' : ""
             }</td>
-            <td class="text-nowrap">${escapeHtml(formatDuration(run.duration_seconds))}${
-                isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
+            <td class="text-nowrap">${
+                waiting(run)
+                    ? '<span class="text-secondary">Waiting in queue</span>'
+                    : `${escapeHtml(formatDuration(run.duration_seconds))}${
+                          isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
+                      }`
             }</td>
             <td class="text-end text-nowrap">
                 ${stopButton(run)}${retryButton(run)}
@@ -706,9 +706,16 @@
                   ],
             ["Started by", starter],
             ...(triggerOf(run) ? [["Triggered by", triggerOf(run)]] : []),
-            ["Started", getReadableDate(DATE_FORMAT, run.started_on) || "—"],
-            ["Finished", isActive(run) ? "Still running" : getReadableDate(DATE_FORMAT, run.finished_on) || "—"],
-            ["Duration", formatDuration(run.duration_seconds)],
+            ["Started", waiting(run) ? "Waiting in queue" : getReadableDate(DATE_FORMAT, run.started_on) || "—"],
+            [
+                "Finished",
+                waiting(run) && isActive(run)
+                    ? "—"
+                    : isActive(run)
+                      ? "Still running"
+                      : getReadableDate(DATE_FORMAT, run.finished_on) || "—",
+            ],
+            ["Duration", waiting(run) ? "—" : formatDuration(run.duration_seconds)],
             ...(isAiRun(run)
                 ? [["Tenders picked", num(run.keyword_count)]]
                 : run.keyword
@@ -756,8 +763,6 @@
     }
 
     // ---------- render / data ----------
-
-    typeFilter?.addEventListener("change", () => render());
 
     function render() {
         const runs = visibleRuns();

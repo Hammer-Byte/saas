@@ -18,7 +18,8 @@ import {
     defaultGemScanDateRange,
     parseGemScanDateRange,
 } from "../libs/gem_scan_dates.js";
-import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
+import { enqueueGemScanJob, refreshGemScanParallelLimit } from "../libs/gem_scan_runner.js";
+import { getGemScanParallelBrowsers, updateGemScanSettingById } from "../db/gem_scan_settings.js";
 import { createGemTenderScanRunItem } from "../db/gem_tender_scan_run_items.js";
 import { GEM_SEARCH_MODES } from "../libs/tenderer/gem_pom.js";
 import {
@@ -118,6 +119,18 @@ export async function enqueueGemDateRangeScan({
     };
 }
 
+/** Hands the scan of one keyword to the runner (also used again by Retry, on the same run). */
+export function startGemKeywordScanJob({ runId, group, start, end, createdBy }) {
+    return enqueueGemScanJob({
+        runId,
+        dateRange: { start, end },
+        createdBy,
+        createAiSink: createGemScanAiSink,
+        keyword: group.keyword,
+        categoryIds: group.categories.map((category) => category.id),
+    });
+}
+
 /**
  * Queue one scan for one keyword: a run, its (pending) search row and the job. Used by Scan GeM, the
  * automatic scan and Retry.
@@ -137,6 +150,7 @@ export async function queueGemKeywordScan({
         scan_type: GEM_TENDER_SCAN_TYPES.DATE_RANGE,
         date_start: start,
         date_end: end,
+        queued: true,
     });
     if (!runId) return null;
     await createGemTenderScanRunTrigger({
@@ -155,14 +169,7 @@ export async function queueGemKeywordScan({
         matched_category_text: group.categories.map((category) => category.name).join(", ") || null,
         details: JSON.stringify({ categories: group.categories.map((category) => category.name) }),
     });
-    const job = enqueueGemScanJob({
-        runId,
-        dateRange: { start, end },
-        createdBy,
-        createAiSink: createGemScanAiSink,
-        keyword: group.keyword,
-        categoryIds: group.categories.map((category) => category.id),
-    });
+    const job = startGemKeywordScanJob({ runId, group, start, end, createdBy });
     return job ? { runId, jobId: job.id, keyword: group.keyword } : null;
 }
 
@@ -232,10 +239,11 @@ export async function startGemScannerScan({ body, cookie, set }) {
 
 export const MAX_AUTO_SCAN_INTERVAL_HOURS = 24 * 14;
 
-export function toPublicGemScanAutoSettings(setting) {
+export function toPublicGemScanAutoSettings(setting, parallelBrowsers = null) {
     const intervalHours = Number(setting.interval_hours) || 24;
     const last = Number(setting.last_started_ms);
     return {
+        parallel_browsers: parallelBrowsers,
         enabled: !!Number(setting.enabled),
         interval_hours: intervalHours,
         last_started_ms: last > 0 ? last : null,
@@ -249,7 +257,7 @@ export async function getGemScanAutoSettings({ cookie, set }) {
     const currentUser = await requireScannerAuthority({ cookie, set });
     if (!currentUser) return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     set.status = 200;
-    return { settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()) };
+    return { settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting(), await getGemScanParallelBrowsers()) };
 }
 
 export async function updateGemScanAutoSettings({ body, cookie, set }) {
@@ -270,11 +278,15 @@ export async function updateGemScanAutoSettings({ body, cookie, set }) {
         interval_hours: body.interval_hours,
         updated_by: runAs.userId,
     });
+    if (body.parallel_browsers >= 1) {
+        await updateGemScanSettingById({ parallel_browsers: body.parallel_browsers, updated_by: currentUser.id });
+        await refreshGemScanParallelLimit();
+    }
     set.status = 200;
     return {
         message: body.enabled
             ? `Automatic scan saved: every ${body.interval_hours} hour(s)`
             : "Automatic scan switched off",
-        settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()),
+        settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting(), await getGemScanParallelBrowsers()),
     };
 }

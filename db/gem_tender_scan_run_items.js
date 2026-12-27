@@ -45,6 +45,22 @@ export async function createGemTenderScanRunItem({
         });
 }
 
+/** Retry: every search of the run goes back to "coming up next" with empty results. */
+export async function resetGemTenderScanRunItemsByRunId({ run_id, details = null }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_RUN_ITEMS
+            SET status = 'pending', outcome = NULL, total_records = 0, expected_pages = 0, pages_scanned = 0,
+                ended_early = 0, cards_found = 0, inserted_count = 0, skipped_existing_count = 0,
+                skipped_ra_count = 0, failed_count = 0, error_message = NULL, details = ${details},
+                started_on = NULL, finished_on = NULL
+            WHERE run_id = ${run_id}
+        `,
+    ).catch((error) => {
+        logger.error(`resetGemTenderScanRunItemsByRunId: ${error}`);
+    });
+}
+
 /** A queued search starts: pending -> running. */
 export async function startGemTenderScanRunItemById({ id, started_on }) {
     await executeSQLQuery(

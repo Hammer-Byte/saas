@@ -144,7 +144,7 @@ import { getGemAiAnalysisSetting } from "../db/gem_ai_analysis_settings.js";
 import { getAllGemTenderAiAnalysisRunsByTenderId } from "../db/gem_tender_ai_analysis_runs.js";
 import { toPublicGemAiAnalysisSettings } from "../services/gem_ai_analysis.js";
 import { describePhone } from "../libs/phone.js";
-import { checkGemTenderAiCriteria } from "../libs/gem_ai_analysis.js";
+import { checkGemTenderAiCriteria, isGemTenderAiAnalysisDone } from "../libs/gem_ai_analysis.js";
 import { getAllGemTenderEmailsByTenderId } from "../db/gem_tender_emails.js";
 import { getSmtpAccountsForTenderEmail } from "../services/gem_tender_emails.js";
 import { canUseJobs } from "../services/jobs.js";
@@ -2069,6 +2069,10 @@ export const uiRoutes = new Elysia()
                         }
                     }
 
+                    const aiAnalysisRuns = await getAllGemTenderAiAnalysisRunsByTenderId({
+                        tender_id: tender.id,
+                    });
+
                     return render("gem-tender", appPage(session, {
                         title: `Tender ${tender.tender_id} — HammerByte`,
                         tender,
@@ -2104,9 +2108,8 @@ export const uiRoutes = new Elysia()
                         buyerPhoneInfo: describePhone(tender.buyer_phone),
                         tenderContacts: await loadGemTenderContacts({ gem_tender_id: tender.id }),
                         aiCriteria: checkGemTenderAiCriteria(tender),
-                        aiAnalysisRuns: await getAllGemTenderAiAnalysisRunsByTenderId({
-                            tender_id: tender.id,
-                        }),
+                        aiAnalysisRuns,
+                        aiAnalysisDone: isGemTenderAiAnalysisDone(aiAnalysisRuns),
                         scanFinds: await getAllGemTenderScanFindsByTenderId({ gem_tender_id: tender.id }),
                     }));
                 },

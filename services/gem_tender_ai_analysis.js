@@ -6,7 +6,10 @@ import { createGemTenderAiBatch, createGemTenderAiBatchItem } from "../db/gem_te
 import { createGemTenderScanRun, updateGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
 import { getIstDateTime } from "../libs/date.js";
 import { upsertGemTenderAiAnalysis } from "../db/gem_tender_ai_analyses.js";
-import { createGemTenderAiAnalysisRun } from "../db/gem_tender_ai_analysis_runs.js";
+import {
+    createGemTenderAiAnalysisRun,
+    getAllGemTenderAiAnalysisRunsByTenderId,
+} from "../db/gem_tender_ai_analysis_runs.js";
 import { getAllGemTenderIds, getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import {
@@ -14,6 +17,7 @@ import {
     analyzeGemTenderWithAi,
     checkGemTenderAiCriteria,
     checkGemTenderAiJobCriteria,
+    isGemTenderAiAnalysisDone,
 } from "../libs/gem_ai_analysis.js";
 import {
     effectiveGemAiPromptTemplate,
@@ -59,6 +63,12 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
         return { error: `AI analysis can't be run: ${previewCriteria.reason}` };
     }
 
+    // Scans analyse every new tender right away; the button is only for a tender that has no AI result yet.
+    if (isGemTenderAiAnalysisDone(await getAllGemTenderAiAnalysisRunsByTenderId({ tender_id: existingTender.id }))) {
+        set.status = 409;
+        return { error: "AI analysis is already done for this tender" };
+    }
+
     const settings = await getGemAiAnalysisSetting();
     const promptTemplate = effectiveGemAiPromptTemplate(settings.prompt_template);
     const { bid, scope } = resolveGemAiPrompt({
@@ -69,7 +79,7 @@ export async function getGemTenderAiAnalysisPreview({ params, cookie, set }) {
     return { prompt_template: promptTemplate, bid_text: bid, scope_documents_text: scope };
 }
 
-/** Runs the AI analysis for one tender right now, replacing any earlier result. */
+/** Runs the AI analysis for one tender that has no AI result yet (a failed scan analysis, or an older tender). */
 export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });
     if (!currentUser?.id) {
@@ -95,6 +105,12 @@ export async function addGemTenderAiAnalysis({ params, body, cookie, set }) {
     if (!criteria.matches) {
         set.status = 400;
         return { error: `AI analysis can't be run: ${criteria.reason}` };
+    }
+
+    // Scans analyse every new tender right away; the button is only for a tender that has no AI result yet.
+    if (isGemTenderAiAnalysisDone(await getAllGemTenderAiAnalysisRunsByTenderId({ tender_id: existingTender.id }))) {
+        set.status = 409;
+        return { error: "AI analysis is already done for this tender" };
     }
 
     const promptError = body?.prompt_template ? validateGemAiPromptTemplate(body.prompt_template) : null;

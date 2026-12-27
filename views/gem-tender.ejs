@@ -742,10 +742,13 @@
                         </h2>
                         <div id="gem-tender-automation-ai" class="accordion-collapse collapse show">
                             <div class="accordion-body">
+                        <% if (!aiAnalysisDone) { %>
                         <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
                             <div>
                                 <% if (aiCriteria && !aiCriteria.matches) { %>
                                     <p class="form-text mb-0">AI analysis can't be run: <%= aiCriteria.reason %>. It must be assigned and not locked.</p>
+                                <% } else { %>
+                                    <p class="form-text mb-0">The AI analysis did not run or did not finish for this tender. You can run it now.</p>
                                 <% } %>
                             </div>
                             <button
@@ -757,9 +760,10 @@
                                     disabled title="AI analysis can't be run: <%= aiCriteria.reason %>"
                                 <% } %>
                             >
-                                <%= (aiAnalysisRuns || []).length ? 'Re-run AI analysis' : 'Run AI analysis' %>
+                                Run AI analysis
                             </button>
                         </div>
+                        <% } %>
                         <div class="alert d-none" id="gem-tender-ai-alert" role="alert"></div>
                         <% if (!(aiAnalysisRuns || []).length) { %>
                             <div class="hb-empty">No AI analysis has been run yet.</div>

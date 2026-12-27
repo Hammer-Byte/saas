@@ -1253,6 +1253,12 @@ export async function generateDBTables() {
             updated_by INT NULL
         )`,
         `INSERT IGNORE INTO GEM_SCAN_AUTO_SETTINGS (id) VALUES (1)`,
+        `CREATE TABLE IF NOT EXISTS GEM_SCAN_SETTINGS (
+            id INT PRIMARY KEY,
+            parallel_browsers INT NOT NULL DEFAULT 3,
+            updated_by INT NULL
+        )`,
+        `INSERT IGNORE INTO GEM_SCAN_SETTINGS (id) VALUES (1)`,
         `CREATE TABLE IF NOT EXISTS GEM_AI_TEXT_EXCLUSIONS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(128) NOT NULL,

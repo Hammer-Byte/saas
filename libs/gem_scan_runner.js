@@ -18,6 +18,7 @@ import {
     updateGemTenderScanRunItemProgressById,
     finishGemTenderScanRunItem,
 } from "../db/gem_tender_scan_run_items.js";
+import { getGemScanParallelBrowsers, GEM_SCAN_PARALLEL_DEFAULT } from "../db/gem_scan_settings.js";
 import { getIstDateTime } from "./date.js";
 import { openHeadlessFirefox, quitDriver } from "./gem_browser.js";
 import { cleanupCachedSourceMediaForClosedTenders } from "./gem_tender_source_files.js";
@@ -39,7 +40,47 @@ async function assignPrioritiesAfterScan() {
     }
 }
 
-let queueTail = Promise.resolve();
+// Scans run in parallel, each in its own browser: at most "parallel browsers" (Scanner settings) at once.
+let parallelLimit = GEM_SCAN_PARALLEL_DEFAULT;
+let runningJobs = 0;
+const waitingJobs = [];
+
+function pumpScanJobs() {
+    while (runningJobs < parallelLimit && waitingJobs.length) {
+        const job = waitingJobs.shift();
+        runningJobs += 1;
+        Promise.resolve()
+            .then(job)
+            .catch((error) => {
+                const message = error instanceof Error ? error.message : String(error);
+                logger.error(`gem scan queue error: ${message}`);
+            })
+            .finally(() => {
+                runningJobs -= 1;
+                pumpScanJobs();
+            });
+    }
+}
+
+/** Reads the saved number of parallel browsers (and starts waiting scans if it went up). */
+export async function refreshGemScanParallelLimit() {
+    parallelLimit = await getGemScanParallelBrowsers();
+    pumpScanJobs();
+}
+
+// The tender ids already in the table, shared by the scans running together so one tender is added once.
+let sharedKnownTenderIds = null;
+let sharedKnownUsers = 0;
+
+function acquireKnownTenderIds() {
+    if (!sharedKnownTenderIds || sharedKnownUsers === 0) sharedKnownTenderIds = getAllGemTenderIds();
+    sharedKnownUsers += 1;
+    return sharedKnownTenderIds;
+}
+
+function releaseKnownTenderIds() {
+    sharedKnownUsers = Math.max(0, sharedKnownUsers - 1);
+}
 
 // Runs the user asked to stop. The crawler polls this between pages / cards / tenders.
 const stopRequests = new Set();
@@ -237,10 +278,12 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
         await updateGemTenderScanRunById({
             id: runId,
             status: GEM_TENDER_SCAN_STATUSES.RUNNING,
+            started_on: getIstDateTime(),
         });
     }
 
     let driver = null;
+    let knownHeld = false;
     const totals = {
         items: keywordList.length,
         inserted: 0,
@@ -261,7 +304,8 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
         await cleanupCachedSourceMediaForClosedTenders();
 
         // Tender numbers already in the database are not searched on GeM at all.
-        const knownTenderIds = await getAllGemTenderIds();
+        knownHeld = true;
+        const knownTenderIds = await acquireKnownTenderIds();
 
         for (let position = 0; position < keywordList.length; position++) {
             if (stopRequested()) {
@@ -385,6 +429,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
             });
         }
     } finally {
+        if (knownHeld) releaseKnownTenderIds();
         await quitDriver(driver, "gem-scan");
         if (trackRun) {
             stopRequests.delete(runId);
@@ -470,11 +515,13 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         await updateGemTenderScanRunById({
             id: runId,
             status: GEM_TENDER_SCAN_STATUSES.RUNNING,
+            started_on: getIstDateTime(),
             keyword_count: groups.length,
         });
     }
 
     let driver = null;
+    let knownHeld = false;
     let aiSink = null;
     let aiFinished = false;
     const finishAiSink = async () => {
@@ -513,7 +560,8 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         }
 
         // Shared by every search of this scan, so a tender found by two keywords is added once.
-        const knownTenderIds = await getAllGemTenderIds();
+        knownHeld = true;
+        const knownTenderIds = await acquireKnownTenderIds();
         const missingTextByTenderId = new Map();
         for (const row of await getGemTendersMissingExtractedText()) {
             const key = String(row?.tender_id || "").trim();
@@ -676,6 +724,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
             });
         }
     } finally {
+        if (knownHeld) releaseKnownTenderIds();
         await finishAiSink();
         await quitDriver(driver, "gem-scan");
         if (trackRun) {
@@ -689,7 +738,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
 }
 
 /**
- * Queue a GeM scan on a single in-process chain (one browser at a time).
+ * Queue a GeM scan; up to "parallel browsers" scans run at once, each in its own browser.
  * Pass `dateRange: { start, end }` for the category keyword scan (manual / automatic), or `keywords` for adhoc lines.
  * createAiSink: factory of the instant AI scope check (see services/gem_scan_ai_sink.js).
  */
@@ -704,24 +753,20 @@ export function enqueueGemScanJob({
     keyword = null,
 }) {
     const id = Number(runId) >= 1 ? Number(runId) : Date.now();
-    queueTail = queueTail
-        .then(() => {
-            if (dateRange?.start && dateRange?.end) {
-                return runGemKeywordDateScan({
-                    runId: Number(runId),
-                    dateRange,
-                    createdBy,
-                    createAiSink,
-                    categoryIds,
-                    keyword,
-                });
-            }
-            return runGemScan({ runId: Number(runId), keywords, createdBy, onInserted });
-        })
-        .catch((error) => {
-            const message = error instanceof Error ? error.message : String(error);
-            logger.error(`gem scan queue error: ${message}`);
-        });
+    waitingJobs.push(() => {
+        if (dateRange?.start && dateRange?.end) {
+            return runGemKeywordDateScan({
+                runId: Number(runId),
+                dateRange,
+                createdBy,
+                createAiSink,
+                categoryIds,
+                keyword,
+            });
+        }
+        return runGemScan({ runId: Number(runId), keywords, createdBy, onInserted });
+    });
+    pumpScanJobs();
     return { id };
 }
 
@@ -735,7 +780,8 @@ export async function initGemScanRunner() {
     for (const runId of interruptedRunIds) {
         await notifyGemScanFinished({ runId });
     }
-    logger.info("GeM scan runner ready");
+    await refreshGemScanParallelLimit();
+    logger.info(`GeM scan runner ready (${parallelLimit} parallel browser(s))`);
     // Score after boot so a large extracted_text pass cannot block the HTTP server.
     assignPrioritiesAfterScan();
 }

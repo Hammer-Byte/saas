@@ -146,3 +146,11 @@ export function checkGemTenderAiJobCriteria(tender, ownerUserId = null) {
     }
     return { matches: true, reason: "" };
 }
+
+/**
+ * True when the tender already has a real AI result. A reply that could not be analysed (prompt too long)
+ * does not count, so the tender page still offers the button for it.
+ */
+export function isGemTenderAiAnalysisDone(analysisRuns) {
+    return (analysisRuns || []).some((run) => run?.status && run.status !== "Too long for AI analysis");
+}
