@@ -487,14 +487,32 @@ export class GemAllBidsPage extends GemListingPage {
         await super.clickSearch();
     }
 
-    // GeM answers slowly while several browsers search at once, so a keyword search gets 2 minutes.
-    async waitForSearchSettled(timeoutMs = 120000) {
+    async waitForSearchSettled(timeoutMs = 30000) {
         if (this.searchArmed) {
-            await this.driver.wait(
-                () => this.driver.executeScript("return !!(window.__gemSearch && window.__gemSearch.done)"),
-                timeoutMs,
-                "GeM did not answer the search",
-            );
+            try {
+                await this.driver.wait(
+                    () => this.driver.executeScript("return !!(window.__gemSearch && window.__gemSearch.done)"),
+                    timeoutMs,
+                    "GeM did not answer the search",
+                );
+            } catch (error) {
+                // Say what the page looked like, so a timeout on the server can be understood from the log.
+                const state = await this.driver
+                    .executeScript(
+                        `const input = document.querySelector("#searchBid");
+                         return JSON.stringify({
+                             url: location.href.slice(0, 120),
+                             title: document.title.slice(0, 80),
+                             typed: input ? input.value : null,
+                             armed: window.__gemSearch || null,
+                             jquery: !!window.jQuery,
+                             busy: !!(window.jQuery && window.jQuery.active),
+                             text: (document.body ? document.body.innerText : "").replace(/\\s+/g, " ").slice(0, 160),
+                         });`,
+                    )
+                    .catch((stateError) => `page not readable: ${stateError?.message || stateError}`);
+                throw new Error(`${error.message} | page: ${state}`);
+            }
             await this.driver.executeScript("if (window.__gemSearch) window.__gemSearch.armed = false;");
             this.searchArmed = false;
             await this.driver.sleep(500);
