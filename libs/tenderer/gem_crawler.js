@@ -2070,6 +2070,13 @@ async function crawlSearchResultPages({
         logger.info(`Downloading page ${pageNumber} of ~${expectedPages} for ${label}...`);
         result.pages_scanned = pageNumber;
 
+        // A late answer to the page's own first load can replace the keyword results with the full list: never read those.
+        const shownSummary = await page.readRecordsSummary();
+        if (result.total_records && shownSummary && shownSummary.total !== result.total_records) {
+            throw new Error(
+                `GeM showed a different list than the search (${shownSummary.total} records instead of ${result.total_records})`,
+            );
+        }
         const cards = await page.bidCards();
         result.cards_found += cards.length;
         markScanCurrent(result, `Reading page ${pageNumber} (${cards.length} bids)`);

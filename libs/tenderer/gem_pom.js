@@ -518,6 +518,7 @@ export class GemAllBidsPage extends GemListingPage {
                     .catch((stateError) => `page not readable: ${stateError?.message || stateError}`);
                 throw new Error(`${error.message} | page: ${state}`);
             }
+            await this.waitForAjaxIdle(15000);
             await this.driver.executeScript("if (window.__gemSearch) window.__gemSearch.armed = false;");
             this.searchArmed = false;
             await this.driver.sleep(500);
@@ -525,10 +526,43 @@ export class GemAllBidsPage extends GemListingPage {
         await super.waitForSearchSettled(timeoutMs);
     }
 
+    /** Waits (up to timeoutMs, never throws) until the page has no request in flight, held for 1s. */
+    async waitForAjaxIdle(timeoutMs = 30000) {
+        const deadline = Date.now() + timeoutMs;
+        let idleSince = 0;
+        while (Date.now() < deadline) {
+            const busy = await this.driver
+                .executeScript("return !!(window.jQuery && window.jQuery.active > 0);")
+                .catch(() => false);
+            if (busy) idleSince = 0;
+            else if (!idleSince) idleSince = Date.now();
+            else if (Date.now() - idleSince >= 1000) return true;
+            await this.driver.sleep(250);
+        }
+        return false;
+    }
+
     async open() {
-        await this.driver.get(this.url());
-        await this.driver.wait(until.elementLocated(this.by("searchTypeDropdown")), 20000);
-        await this.driver.wait(until.elementLocated(this.by("searchInput")), 20000);
+        // GeM at times serves a half-loaded or blocked page: load it again once before giving up.
+        for (let attempt = 1; ; attempt++) {
+            try {
+                await this.driver.get(this.url());
+                await this.driver.wait(until.elementLocated(this.by("searchTypeDropdown")), 20000);
+                await this.driver.wait(until.elementLocated(this.by("searchInput")), 20000);
+                break;
+            } catch (error) {
+                if (attempt >= 2) {
+                    const state = await this.driver
+                        .executeScript(
+                            `return JSON.stringify({ url: location.href.slice(0, 120), title: document.title.slice(0, 80), text: (document.body ? document.body.innerText : "").replace(/\\s+/g, " ").slice(0, 160) });`,
+                        )
+                        .catch(() => "page not readable");
+                    throw new Error(`${error.message} | page: ${state}`);
+                }
+            }
+        }
+        // Let the page finish loading its own full list, or that answer can arrive after the search and replace it.
+        await this.waitForAjaxIdle(30000);
         await this.driver.sleep(1000);
     }
 
