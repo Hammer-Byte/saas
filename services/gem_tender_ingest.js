@@ -8,6 +8,7 @@ import { checkGemTenderAiJobCriteria, isGemTenderAiAnalysisDone } from "../libs/
 import { addGemTenderFromFiles, parseGemCardDateTime } from "../libs/tenderer/gem_tender_processor.js";
 import { createGemTenderScanFinds } from "../db/gem_tender_scan_finds.js";
 import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
+import { getUserContextById } from "./authentication.js";
 import { getGemAgentRun, recordGemAgentRunAi, recordGemAgentRunTender } from "./gem_agent.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority, scannerAuthError } from "./gem_scanner_access.js";
 
@@ -68,6 +69,8 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
             return { error: "This scan is not running for you" };
         }
     }
+    // The scan's "Run as" user owns what it adds (assignee, AI action); a plain call is owned by the caller.
+    const owner = (scan && (await getUserContextById({ id: scan.run.created_by }))) || currentUser;
     const page = body.page || 0;
     const tenderId = body.tender_id.trim().toUpperCase();
     const failWith = async (status, error) => {
@@ -116,12 +119,12 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
         cardDates,
         categories,
         document: body.document_url || null,
-        scanUserId: currentUser.id,
+        scanUserId: owner.id,
     });
     if (added.outcome === "busy") return failWith(409, "This tender is being added right now");
     if (added.outcome === "failed") return failWith(422, added.error || "The tender could not be added");
 
-    const ai = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser });
+    const ai = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser: owner });
     if (scan) {
         await recordGemAgentRunTender({
             run_id: scan.run.id,
