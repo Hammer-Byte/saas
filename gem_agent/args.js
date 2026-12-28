@@ -7,7 +7,7 @@ Usage:
   bun agent.js --token <token>
 
 Options:
-  --token   your authentication token (or set GEM_AGENT_TOKEN)   [required]
+  --token   your authentication token (or set GEM_AGENT_TOKEN); asked for when missing or expired
   --host    server address, default ${DEFAULT_HOST}
   --show    show the Firefox window instead of running it hidden
 `;
@@ -32,7 +32,8 @@ export function readArgs(argv) {
         values[match[1]] = value;
     }
     const token = String(values.token || Bun.env.GEM_AGENT_TOKEN || "").trim();
-    if (!token) fail("--token is required");
+    // Without a token the agent asks for one (when it runs in a terminal).
+    if (!token && !process.stdin.isTTY) fail("--token is required");
     const host = String(values.host || DEFAULT_HOST).trim().replace(/\/+$/, "");
     if (!/^https?:\/\/.+/i.test(host)) fail("--host must start with http:// or https://");
     return { token, host, show: !!values.show };

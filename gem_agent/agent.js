@@ -8,6 +8,7 @@ import { AuthError, createApi, RunLostError } from "./api.js";
 import { color, log, shortError } from "./console.js";
 import { runScan } from "./run.js";
 import { openSentLog, SENT_FILE } from "./sent_log.js";
+import { askForToken, saveToken } from "./token.js";
 
 const IDLE_WAIT_MS = 300000; // nothing scheduled: ask again in 5 minutes
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,7 +19,7 @@ async function openBrowser(show) {
     return await new Builder().forBrowser(Browser.FIREFOX).setFirefoxOptions(options).build();
 }
 
-const { token, host, show } = readArgs(process.argv.slice(2));
+let { token, host, show } = readArgs(process.argv.slice(2));
 const api = createApi({ host, token });
 const sentLog = openSentLog();
 log(`Sent tenders are remembered in ${SENT_FILE}`);
@@ -64,7 +65,10 @@ async function work(run) {
         const status = await api.finish(run.id, { stopped: outcome === "stopped" });
         log(`Scan #${run.id} ${status === "completed" ? color.green(status) : color.yellow(status)}`);
     } catch (error) {
-        if (error instanceof AuthError) throw error;
+        if (error instanceof AuthError) {
+            await closeBrowser(); // the scan stays on the server and waits for an agent
+            throw error;
+        }
         log(color.red(`Scan #${run.id} failed: ${shortError(error)}`));
         await closeBrowser(); // the next scan starts with a fresh browser
         if (!(error instanceof RunLostError)) await api.finish(run.id, { error: shortError(error) }).catch(() => {});
@@ -73,21 +77,35 @@ async function work(run) {
     }
 }
 
+/** The token was refused (expired, or missing): ask for a new one. Ends the agent when nobody can be asked. */
+async function renewToken(reason) {
+    const newToken = askForToken(reason);
+    if (!newToken) throw new Error(reason);
+    api.setToken(newToken);
+    saveToken(newToken);
+}
+
 console.log(color.bold("\nGeM agent") + color.dim(`  ${host}  (Ctrl+C to stop)\n`));
 try {
+    if (!token) await renewToken("No token given.");
     while (true) {
-        const run = await api.claim().catch((error) => {
-            if (error instanceof AuthError) throw error;
-            log(color.yellow(`Could not reach the server: ${shortError(error)}`));
-            return null;
-        });
-        if (!run) {
-            await closeBrowser(); // nothing to do: do not keep Firefox in memory while waiting
-            log("No scheduled scan. Checking again in 5 minutes…");
-            await sleep(IDLE_WAIT_MS);
-            continue;
+        try {
+            const run = await api.claim().catch((error) => {
+                if (error instanceof AuthError) throw error;
+                log(color.yellow(`Could not reach the server: ${shortError(error)}`));
+                return null;
+            });
+            if (!run) {
+                await closeBrowser(); // nothing to do: do not keep Firefox in memory while waiting
+                log("No scheduled scan. Checking again in 5 minutes…");
+                await sleep(IDLE_WAIT_MS);
+                continue;
+            }
+            await work(run);
+        } catch (error) {
+            if (!(error instanceof AuthError)) throw error;
+            await renewToken(shortError(error));
         }
-        await work(run);
     }
 } catch (error) {
     console.log(color.red(`\n${shortError(error)}`));

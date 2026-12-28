@@ -19,6 +19,9 @@ bun install                                  # once
 bun agent.js --token <your token>
 ```
 
+If the token is expired or rejected, the agent asks for a new one in its terminal window (paste it and press Enter) and carries on;
+the scan it was working on is picked up again. When the agent was started from `~/.config/gem-agent/env`, the new token is saved there too.
+
 Options: `--token` (or the `GEM_AGENT_TOKEN` environment variable), `--host` (default `https://hammerbyte.co.in`),
 `--show` (show the browser window). With nothing scheduled the agent waits and checks again every 5 minutes.
 

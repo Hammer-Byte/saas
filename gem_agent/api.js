@@ -5,7 +5,7 @@ export class AuthError extends Error {}
 export class RunLostError extends Error {}
 
 export function createApi({ host, token }) {
-    const headers = { Cookie: `authentication_token=${token}` };
+    let headers = { Cookie: `authentication_token=${token}` };
 
     async function call(path, { json, form } = {}) {
         const response = await fetch(`${host}/api/${path}`, {
@@ -24,6 +24,10 @@ export function createApi({ host, token }) {
     }
 
     return {
+        /** Uses a new token from now on. */
+        setToken(newToken) {
+            headers = { Cookie: `authentication_token=${newToken}` };
+        },
         /** The next scheduled scan, or null. */
         async claim() {
             const { status, body } = await call("gem-agent/claim", { json: {} });
