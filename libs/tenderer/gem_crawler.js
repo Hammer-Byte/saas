@@ -1949,12 +1949,14 @@ export const searchTendersByKeywordAndDates = async (
     try {
         await ensureTenderStorage();
         const page = new GemAllBidsPage(driver, GEM_URL);
-        await page.prepareKeywordSearch({
-            keyword: searchKeyword,
-            exactSearch: false,
-            start: startKey,
-            end: endKey,
-        });
+        const prepareSearch = () =>
+            page.prepareKeywordSearch({
+                keyword: searchKeyword,
+                exactSearch: false,
+                start: startKey,
+                end: endKey,
+            });
+        await prepareSearch();
         logger.info(`[scan] all-bids search "${searchKeyword}" bid end ${startKey} → ${endKey}`);
         // A failure ends the scan; History offers Retry (tenders already added are skipped on a second go).
         await crawlSearchResultPages({
@@ -1972,6 +1974,7 @@ export const searchTendersByKeywordAndDates = async (
             categories,
             onNewTender,
             onFound,
+            reopenSearch: prepareSearch,
         });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -2021,10 +2024,21 @@ async function crawlSearchResultPages({
     categories = [],
     onNewTender = null,
     onFound = null,
+    reopenSearch = null,
 }) {
     markScanCurrent(result, "Searching GeM");
-    await page.clickSearch();
-    await page.waitForSearchSettled();
+    // GeM sometimes leaves the search request hanging: refresh the page and search once more, else fail.
+    try {
+        await page.clickSearch();
+        await page.waitForSearchSettled();
+    } catch (error) {
+        if (!reopenSearch || (shouldStop && shouldStop())) throw error;
+        logger.error(`[scan] ${label}: search did not answer (${error.message}); refreshing and searching again`);
+        markScanCurrent(result, "Search did not answer — refreshing and trying once more");
+        await reopenSearch();
+        await page.clickSearch();
+        await page.waitForSearchSettled();
+    }
     await page.bidCardContainer();
 
     if (await page.isNoDataFoundVisible()) {

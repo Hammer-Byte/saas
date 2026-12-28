@@ -468,11 +468,16 @@ export class GemAllBidsPage extends GemListingPage {
         const armed = await this.driver.executeScript(`
             if (!window.jQuery) return false;
             const input = document.querySelector("#searchBid");
-            window.__gemSearch = { armed: true, done: false, keyword: input ? String(input.value || "") : "" };
+            window.__gemSearch = { armed: true, done: false, sent: 0, last: null, keyword: input ? String(input.value || "") : "" };
             if (!window.__gemSearchHook) {
                 window.__gemSearchHook = true;
+                window.jQuery(document).ajaxSend(function (event, xhr, settings) {
+                    const state = window.__gemSearch;
+                    if (state && state.armed && String(settings.url || "").indexOf("all-bids-data") !== -1) state.sent++;
+                });
                 window.jQuery(document).ajaxComplete(function (event, xhr, settings) {
                     const state = window.__gemSearch;
+                    if (state && state.armed && String(settings.url || "").indexOf("all-bids-data") !== -1) state.last = xhr.status;
                     if (!state || !state.armed || String(settings.url || "").indexOf("all-bids-data") === -1) return;
                     // Only the answer to the keyword typed above counts (the page's own first load finishes later at times).
                     let payload = "";

@@ -28,7 +28,19 @@ export async function quitDriver(driver, label = "gem-scan") {
     if (!driver) {
         return;
     }
-    await driver.quit().catch((error) => {
-        logger.error(`${label} driver quit failed: ${error}`);
+    // Never wait long on a stuck browser: give quit 10s, then move on (geckodriver exits with the session).
+    let timer;
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => {
+            logger.error(`${label} driver quit timed out`);
+            resolve();
+        }, 10000);
     });
+    await Promise.race([
+        driver.quit().catch((error) => {
+            logger.error(`${label} driver quit failed: ${error}`);
+        }),
+        timeout,
+    ]);
+    clearTimeout(timer);
 }

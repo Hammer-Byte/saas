@@ -91,10 +91,32 @@ function releaseKnownTenderIds() {
 // Runs the user asked to stop. The crawler polls this between pages / cards / tenders.
 const stopRequests = new Set();
 
-/** Ask a queued or running scan to stop. Safe to call more than once. */
+// One browser per running scan, so a stop can close it at once and parallel scans never share a session.
+const scanBrowsers = new Map();
+
+async function openScanBrowser(runId, trackRun) {
+    const driver = await openHeadlessFirefox({ label: trackRun ? `gem-scan-${runId}` : "gem-scan" });
+    if (!trackRun) return driver;
+    scanBrowsers.set(Number(runId), driver);
+    if (stopRequests.has(Number(runId))) await closeScanBrowser(runId, driver);
+    return driver;
+}
+
+async function closeScanBrowser(runId, driver) {
+    if (scanBrowsers.get(Number(runId)) === driver) scanBrowsers.delete(Number(runId));
+    await quitDriver(driver, `gem-scan-${runId}`);
+}
+
+/** Ask a queued or running scan to stop. Safe to call more than once. Its browser is closed right away. */
 export function requestGemScanStop(runId) {
     const id = Number(runId);
-    if (id >= 1) stopRequests.add(id);
+    if (!(id >= 1)) return;
+    stopRequests.add(id);
+    const driver = scanBrowsers.get(id);
+    if (driver) {
+        scanBrowsers.delete(id);
+        quitDriver(driver, `gem-scan-${id}`);
+    }
 }
 
 /** True once a stop was requested for the run (used by the AI analysis scan too). */
@@ -335,7 +357,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
                 if (initialItemType(entry) === "tender_number" && knownTenderIds.has(entry.keyword.toUpperCase())) {
                     result = alreadyInSystemResult(entry);
                 } else {
-                    driver ||= await openHeadlessFirefox({ label: "gem-scan" });
+                    driver ||= await openScanBrowser(runId, trackRun);
                     result = await searchTendersByKeyword(driver, {
                     ...entry,
                     scanUserId,
@@ -436,7 +458,7 @@ async function runGemScan({ runId, keywords, createdBy = null, onInserted = null
         }
     } finally {
         if (knownHeld) releaseKnownTenderIds();
-        await quitDriver(driver, "gem-scan");
+        await closeScanBrowser(runId, driver);
         if (trackRun) {
             stopRequests.delete(runId);
             // A search whose result could not be saved must not stay "running" forever.
@@ -573,7 +595,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
             const key = String(row?.tender_id || "").trim();
             if (key) missingTextByTenderId.set(key, row);
         }
-        driver = await openHeadlessFirefox({ label: "gem-scan" });
+        driver = await openScanBrowser(runId, trackRun);
 
         // The search row was created when the scan was queued (pending); only add one if it is missing.
         const savedItems = trackRun ? await getGemTenderScanRunItemsByRunId({ run_id: runId }) : [];
@@ -688,7 +710,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
         }
 
         // The run stays open until every new tender has its AI scope-check result (recorded on this run).
-        await quitDriver(driver, "gem-scan");
+        await closeScanBrowser(runId, driver);
         driver = null;
         const aiStats = await finishAiSink();
         let status = GEM_TENDER_SCAN_STATUSES.COMPLETED;
@@ -732,7 +754,7 @@ async function runGemKeywordDateScan({ runId, dateRange, createdBy = null, creat
     } finally {
         if (knownHeld) releaseKnownTenderIds();
         await finishAiSink();
-        await quitDriver(driver, "gem-scan");
+        await closeScanBrowser(runId, driver);
         if (trackRun) {
             await closeUnfinishedGemTenderScanRunItems({ run_id: runId, finished_on: getIstDateTime() });
         }
