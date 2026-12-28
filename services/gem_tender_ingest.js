@@ -5,8 +5,10 @@ import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
 import { getGemTenderById } from "../db/gem_tenders.js";
 import { AI_MODULES, resolveAiModule } from "../libs/ai_platforms.js";
 import { checkGemTenderAiJobCriteria, isGemTenderAiAnalysisDone } from "../libs/gem_ai_analysis.js";
-import { addGemTenderFromFiles, parseGemCardDateTime } from "../libs/tenderer/gem_crawler.js";
+import { addGemTenderFromFiles, parseGemCardDateTime } from "../libs/tenderer/gem_tender_processor.js";
+import { createGemTenderScanFinds } from "../db/gem_tender_scan_finds.js";
 import { analyzeAndRecordGemTender } from "./gem_tender_ai_analysis.js";
+import { getGemAgentRun, recordGemAgentRunAi, recordGemAgentRunTender } from "./gem_agent.js";
 import { GEM_SCANNER_FEATURES, requireGemScannerAuthority, scannerAuthError } from "./gem_scanner_access.js";
 
 const GEM_BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
@@ -37,6 +39,7 @@ async function runIngestAiAnalysis({ tenderRowId, currentUser }) {
         if (recorded.skipped) return { skipped: recorded.reason };
         return {
             status: recorded.analysis.status,
+            description: recorded.analysis.description,
             action: recorded.analysis.action,
             applied: !!recorded.actionApplied,
             note: recorded.actionNote,
@@ -56,16 +59,28 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
     });
     if (!currentUser) return scannerAuthError(set);
 
-    const tenderId = body.tender_id.trim().toUpperCase();
-    if (!GEM_BID_NUMBER.test(tenderId)) {
-        set.status = 400;
-        return { error: "tender_id must look like GEM/2026/B/1234567" };
+    // Sent by the agent: the result is also recorded on that scan (its History row, AI result, finds).
+    let scan = null;
+    if (body.run_id) {
+        scan = await getGemAgentRun({ id: body.run_id, currentUser });
+        if (scan.status) {
+            set.status = scan.status;
+            return { error: "This scan is not running for you" };
+        }
     }
+    const page = body.page || 0;
+    const tenderId = body.tender_id.trim().toUpperCase();
+    const failWith = async (status, error) => {
+        set.status = status;
+        if (scan) await recordGemAgentRunTender({ run_id: scan.run.id, page, tender_id: tenderId, kind: "failed", note: error });
+        return { error };
+    };
+
+    if (!GEM_BID_NUMBER.test(tenderId)) return failWith(400, "tender_id must look like GEM/2026/B/1234567");
 
     const bidBuffer = await readUploadedFile(body.bid_document);
     if (!bidBuffer.length || bidBuffer.subarray(0, 5).toString("latin1") !== "%PDF-") {
-        set.status = 400;
-        return { error: "bid_document must be a PDF file" };
+        return failWith(400, "bid_document must be a PDF file");
     }
 
     const cardDates = { start: null, end: null };
@@ -75,27 +90,22 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
     ]) {
         if (!body[field]) continue;
         cardDates[key] = parseGemCardDateTime(body[field]);
-        if (!cardDates[key]) {
-            set.status = 400;
-            return { error: `${field} must look like 27-12-2026 03:30 PM` };
-        }
+        if (!cardDates[key]) return failWith(400, `${field} must look like 27-12-2026 03:30 PM`);
     }
 
+    // Categories: the ones sent, else those the scan was scheduled for.
+    const categoryIds = body.category_ids
+        ? String(body.category_ids).split(",").map((id) => id.trim()).filter(Boolean)
+        : String(scan?.agentRun.category_ids || "").split(",").filter(Boolean);
     const categories = [];
-    for (const rawId of String(body.category_ids || "").split(",")) {
-        const text = rawId.trim();
-        if (!text) continue;
+    for (const text of categoryIds) {
         const category = /^\d+$/.test(text) ? await getGemTenderCategoryById({ id: Number(text) }) : null;
-        if (!category) {
-            set.status = 400;
-            return { error: `Unknown category id "${text}"` };
-        }
+        if (!category) return failWith(400, `Unknown category id "${text}"`);
         categories.push({ id: Number(category.id), name: category.name, kind: category.kind });
     }
 
-    const sowFiles = [body.sow_documents].flat().filter(Boolean);
     const specFiles = [];
-    for (const file of sowFiles) {
+    for (const file of [body.sow_documents].flat().filter(Boolean)) {
         specFiles.push({ name: String(file.name || "").split(/[\\/]/).pop(), buffer: await readUploadedFile(file) });
     }
 
@@ -108,16 +118,27 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
         document: body.document_url || null,
         scanUserId: currentUser.id,
     });
-    if (added.outcome === "busy") {
-        set.status = 409;
-        return { error: "This tender is being added right now" };
-    }
-    if (added.outcome === "failed") {
-        set.status = 422;
-        return { error: added.error || "The tender could not be added" };
-    }
+    if (added.outcome === "busy") return failWith(409, "This tender is being added right now");
+    if (added.outcome === "failed") return failWith(422, added.error || "The tender could not be added");
 
     const ai = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser });
+    if (scan) {
+        await recordGemAgentRunTender({
+            run_id: scan.run.id,
+            page,
+            tender_id: tenderId,
+            kind: added.outcome === "added" ? "inserted" : "existing",
+            note: added.outcome === "added" ? null : added.datesUpdated ? "Dates updated from the card" : null,
+        });
+        await createGemTenderScanFinds({
+            gem_tender_id: added.tenderRowId,
+            scan_run_id: scan.run.id,
+            keyword: scan.item?.label,
+            category_ids: categories.map((category) => category.id),
+            is_new: added.outcome === "added",
+        });
+        await recordGemAgentRunAi({ run_id: scan.run.id, gem_tender_row_id: added.tenderRowId, tender_id: tenderId, ai });
+    }
     return {
         ok: true,
         outcome: added.outcome,

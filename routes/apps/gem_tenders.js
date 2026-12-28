@@ -30,6 +30,8 @@ export default function (app) {
                 end_date_time: t.Optional(t.String({ maxLength: 40 })),
                 category_ids: t.Optional(t.String({ maxLength: 200 })),
                 document_url: t.Optional(t.String({ maxLength: 1000 })),
+                run_id: t.Optional(t.Numeric({ minimum: 1 })),
+                page: t.Optional(t.Numeric({ minimum: 0 })),
             }),
             detail: {
                 tags: ["GEM Tenders"],
@@ -131,7 +133,6 @@ export default function (app) {
         .post("/adhoc-scan", startGemAdhocTenderScan, {
             body: t.Object({
                 query: t.Optional(t.String({ minLength: 1, maxLength: 20000 })),
-                run_ai_analysis: t.Optional(t.Boolean()),
                 queries: t.Optional(
                     t.Array(t.String({ minLength: 1, maxLength: 255 }), {
                         minItems: 1,
@@ -141,7 +142,7 @@ export default function (app) {
             }),
             detail: {
                 tags: ["GEM Tenders"],
-                summary: "Free-text All Bids search for one or more queries and store matching tenders",
+                summary: "Schedule a GeM scan (agent run) for each bid number or search text",
             },
         })
         .post("/:id/file", fileGemTender, {

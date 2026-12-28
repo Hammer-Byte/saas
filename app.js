@@ -1,6 +1,6 @@
 import { filer, logger } from "@hammerbyte/utils";
 import { generateDBTables } from "./libs/db.js";
-import { initGemScanRunner } from "./libs/gem_scan_runner.js";
+import { startGemAgentWatcher } from "./libs/gem_agent_watch.js";
 import transporter from "./libs/transporter.js";
 import { allowTraffic } from "./server.js";
 import { startGemAutoScanWatcher } from "./libs/gem_auto_scan.js";
@@ -23,8 +23,8 @@ try {
     logger.success("Required Directories Ready");
     await generateDBTables();
     logger.success("Database Ready (Tables Verified)");
-    await initGemScanRunner();
-    logger.success("GeM Scan Runner Ready");
+    startGemAgentWatcher();
+    logger.success("GeM Agent Watcher Ready");
     startGemAutoScanWatcher();
     logger.success("GEM Auto Scan Watcher Ready");
     startGemTenderEligibilityReminderWatcher();

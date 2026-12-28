@@ -1253,12 +1253,20 @@ export async function generateDBTables() {
             updated_by INT NULL
         )`,
         `INSERT IGNORE INTO GEM_SCAN_AUTO_SETTINGS (id) VALUES (1)`,
-        `CREATE TABLE IF NOT EXISTS GEM_SCAN_SETTINGS (
-            id INT PRIMARY KEY,
-            parallel_browsers INT NOT NULL DEFAULT 3,
-            updated_by INT NULL
+        `CREATE TABLE IF NOT EXISTS GEM_TENDER_SCAN_AGENT_RUNS (
+            run_id INT PRIMARY KEY,
+            agent_user_id INT NULL,
+            category_ids VARCHAR(255) NULL,
+            total INT NOT NULL DEFAULT 0,
+            processed INT NOT NULL DEFAULT 0,
+            claimed_on DATETIME NULL,
+            last_seen_on DATETIME NULL,
+            CONSTRAINT fk_gem_tender_scan_agent_runs_run
+                FOREIGN KEY (run_id)
+                REFERENCES GEM_TENDER_SCAN_RUNS(id)
+                ON DELETE CASCADE
+                ON UPDATE CASCADE
         )`,
-        `INSERT IGNORE INTO GEM_SCAN_SETTINGS (id) VALUES (1)`,
         `CREATE TABLE IF NOT EXISTS GEM_AI_TEXT_EXCLUSIONS (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(128) NOT NULL,

@@ -368,49 +368,6 @@ export async function updateGemTenderDatesById({ id, start_date_time = null, end
     }
 }
 
-/** Tenders missing extracted PDF text (for scan-time backfill from cached MEDIA). */
-export async function getGemTendersMissingExtractedText() {
-    return await executeSQLQuery(
-        (sql) => sql`
-            SELECT
-                id,
-                tender_id,
-                document_media_id,
-                specification_links,
-                tender_category_id,
-                is_product,
-                is_service,
-                extracted_text
-            FROM GEM_TENDERS
-            WHERE extracted_text IS NULL
-               OR TRIM(extracted_text) = ''
-        `,
-    )
-        .then((rows) => rows || [])
-        .catch((error) => {
-            logger.error(`getGemTendersMissingExtractedText: ${error}`);
-            return [];
-        });
-}
-
-export async function updateGemTenderExtractedTextById({ id, extracted_text = null }) {
-    const tenderId = Number(id);
-    if (!(tenderId >= 1)) {
-        throw new Error("updateGemTenderExtractedTextById: invalid id");
-    }
-    const extractedTextValue =
-        extracted_text == null || !String(extracted_text).trim() ? null : String(extracted_text);
-    await executeSQLQuery(
-        (sql) => sql`
-            UPDATE GEM_TENDERS
-            SET extracted_text = ${extractedTextValue}
-            WHERE id = ${tenderId}
-        `,
-    ).catch((error) => {
-        logger.error(`updateGemTenderExtractedTextById: ${error}`);
-    });
-}
-
 export async function getAllGemTenders({ from, to }) {
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
     if (!datePattern.test(String(from || "")) || !datePattern.test(String(to || ""))) {

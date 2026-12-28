@@ -1,6 +1,5 @@
 import { GEM_TENDER_SCAN_TYPES } from "../constants.js";
 import { getUserContextById } from "./authentication.js";
-import { createGemScanAiSink } from "./gem_scan_ai_sink.js";
 import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
 import { canUseGemTenders } from "./gem_tenders.js";
 import {
@@ -18,10 +17,8 @@ import {
     defaultGemScanDateRange,
     parseGemScanDateRange,
 } from "../libs/gem_scan_dates.js";
-import { enqueueGemScanJob, refreshGemScanParallelLimit } from "../libs/gem_scan_runner.js";
-import { getGemScanParallelBrowsers, updateGemScanSettingById } from "../db/gem_scan_settings.js";
+import { createGemTenderScanAgentRun } from "../db/gem_tender_scan_agent_runs.js";
 import { createGemTenderScanRunItem } from "../db/gem_tender_scan_run_items.js";
-import { GEM_SEARCH_MODES } from "../libs/tenderer/gem_pom.js";
 import {
     GEM_SCANNER_FEATURES,
     requireGemScannerAuthority,
@@ -110,7 +107,6 @@ export async function enqueueGemDateRangeScan({
     return {
         ok: true,
         runId: runs[0].runId,
-        jobId: runs[0].jobId,
         runIds: runs.map((run) => run.runId),
         keywords: runs.map((run) => run.keyword),
         start: parsed.start,
@@ -119,24 +115,12 @@ export async function enqueueGemDateRangeScan({
     };
 }
 
-/** Hands the scan of one keyword to the runner (also used again by Retry, on the same run). */
-export function startGemKeywordScanJob({ runId, group, start, end, createdBy }) {
-    return enqueueGemScanJob({
-        runId,
-        dateRange: { start, end },
-        createdBy,
-        createAiSink: createGemScanAiSink,
-        keyword: group.keyword,
-        categoryIds: group.categories.map((category) => category.id),
-    });
-}
-
 /**
- * Queue one scan for one keyword: a run, its (pending) search row and the job. Used by Scan GeM, the
- * automatic scan and Retry.
+ * Schedule one scan for one keyword: a queued run and its (pending) search row. The agent picks it up.
+ * Used by Scan GeM and the automatic scan.
  * @param {{ group: { keyword: string, categories: { id: number, name: string }[] }, start: string, end: string }} args
  */
-export async function queueGemKeywordScan({
+async function queueGemKeywordScan({
     group,
     start,
     end,
@@ -164,13 +148,13 @@ export async function queueGemKeywordScan({
         position: 0,
         item_type: "keyword",
         label: group.keyword,
-        search_mode: GEM_SEARCH_MODES.ALL_BIDS,
+        search_mode: "all_bids",
         status: "pending",
         matched_category_text: group.categories.map((category) => category.name).join(", ") || null,
         details: JSON.stringify({ categories: group.categories.map((category) => category.name) }),
     });
-    const job = startGemKeywordScanJob({ runId, group, start, end, createdBy });
-    return job ? { runId, jobId: job.id, keyword: group.keyword } : null;
+    await createGemTenderScanAgentRun({ run_id: runId, category_ids: group.categories.map((category) => category.id) });
+    return { runId, keyword: group.keyword };
 }
 
 /**
@@ -226,24 +210,22 @@ export async function startGemScannerScan({ body, cookie, set }) {
     return {
         message:
             queued.runIds.length === 1
-                ? `Scan queued for “${queued.keywords[0]}” (${queued.start} → ${queued.end})`
-                : `${queued.runIds.length} scans queued, one per keyword (${queued.start} → ${queued.end})`,
+                ? `Scan scheduled for “${queued.keywords[0]}” (${queued.start} → ${queued.end}). It starts when an agent picks it up.`
+                : `${queued.runIds.length} scans scheduled, one per keyword (${queued.start} → ${queued.end}). They start when an agent picks them up.`,
         processing: true,
         start: queued.start,
         end: queued.end,
-        job_id: queued.jobId,
         run_ids: queued.runIds,
         run: queued.run,
     };
 }
 
-export const MAX_AUTO_SCAN_INTERVAL_HOURS = 24 * 14;
+const MAX_AUTO_SCAN_INTERVAL_HOURS = 24 * 14;
 
-export function toPublicGemScanAutoSettings(setting, parallelBrowsers = null) {
+function toPublicGemScanAutoSettings(setting) {
     const intervalHours = Number(setting.interval_hours) || 24;
     const last = Number(setting.last_started_ms);
     return {
-        parallel_browsers: parallelBrowsers,
         enabled: !!Number(setting.enabled),
         interval_hours: intervalHours,
         last_started_ms: last > 0 ? last : null,
@@ -257,7 +239,7 @@ export async function getGemScanAutoSettings({ cookie, set }) {
     const currentUser = await requireScannerAuthority({ cookie, set });
     if (!currentUser) return { error: set.status === 401 ? "Unauthorized" : "Missing authority" };
     set.status = 200;
-    return { settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting(), await getGemScanParallelBrowsers()) };
+    return { settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()) };
 }
 
 export async function updateGemScanAutoSettings({ body, cookie, set }) {
@@ -278,15 +260,11 @@ export async function updateGemScanAutoSettings({ body, cookie, set }) {
         interval_hours: body.interval_hours,
         updated_by: runAs.userId,
     });
-    if (body.parallel_browsers >= 1) {
-        await updateGemScanSettingById({ parallel_browsers: body.parallel_browsers, updated_by: currentUser.id });
-        await refreshGemScanParallelLimit();
-    }
     set.status = 200;
     return {
         message: body.enabled
             ? `Automatic scan saved: every ${body.interval_hours} hour(s)`
             : "Automatic scan switched off",
-        settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting(), await getGemScanParallelBrowsers()),
+        settings: toPublicGemScanAutoSettings(await getGemScanAutoSetting()),
     };
 }

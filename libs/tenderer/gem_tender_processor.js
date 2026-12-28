@@ -3,28 +3,19 @@ import { join } from "path";
 import { logger } from "@hammerbyte/utils";
 import { toDbDateTime } from "../date.js";
 import { normalizeIndianPhone } from "../phone.js";
-import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
     createGemTender,
-    getAllGemTenderIds,
     getGemTenderById,
     getGemTenderRowIdsByTenderIds,
-    getGemTendersMissingExtractedText,
-    updateGemTenderById,
     updateGemTenderDatesById,
-    updateGemTenderExtractedTextById,
     updateGemTenderScanDetailsById,
 } from "../../db/gem_tenders.js";
-import {
-    gemTenderTypeFlagsFromCategoryKinds,
-    gemTenderTypeIsUnset,
-} from "../../constants.js";
+import { gemTenderTypeFlagsFromCategoryKinds } from "../../constants.js";
 import {
     createGemTenderAssignedCategories,
     replaceGemTenderAssignedCategories,
 } from "../../db/gem_tender_assigned_categories.js";
 import { createGemTenderActivity } from "../../db/gem_tender_activities.js";
-import { toGemDisplayDate } from "../gem_scan_dates.js";
 import {
     buildCombinedExtractedText,
     mediaPdfPathIfPresent,
@@ -36,15 +27,9 @@ import {
     saveGemSourceBufferToMedia,
 } from "../gem_tender_source_files.js";
 
-const DELAY_SHORT = 1000;
-
-const GEM_URL = "https://bidplus.gem.gov.in";
 const TENDERS_DIRECTORY = "downloaded_tenders";
-const GEM_BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
-// Tender numbers being downloaded and saved right now (by any scan of this process).
+// Tender numbers being saved right now, so the same tender is never added twice at once.
 const tendersInFlight = new Set();
-const GEM_RA_NUMBER = /^GEM\/\d{4}\/R\/\d+$/i;
-
 /**
  * Per-property ordered regex lists. Scan tries each pattern in order and stops
  * at the first capture (group 1 unless noted). More patterns = higher hit rate.
@@ -258,8 +243,6 @@ function allCapturesFromRegexList(text, patterns, { group = 1 } = {}) {
     return values;
 }
 
-const sleep = (driver, ms) => driver.sleep(ms);
-
 const tenderFileName = (tenderId) =>
     `${Buffer.from(String(tenderId), "utf8").toString("base64url")}.pdf`;
 
@@ -283,192 +266,6 @@ async function removeLocalTenderPdf(tenderFile, tenderId = null) {
         logger.error(`Failed to delete local tender PDF ${label}: ${error}`);
     }
 }
-
-// GeM's firewall drops requests whose User-Agent doesn't match the browser session.
-const FALLBACK_USER_AGENT =
-    "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
-const driverUserAgents = new WeakMap();
-
-const getDriverUserAgent = async (driver) => {
-    if (driverUserAgents.has(driver)) {
-        return driverUserAgents.get(driver);
-    }
-    let userAgent = FALLBACK_USER_AGENT;
-    try {
-        const value = await driver.executeScript("return navigator.userAgent");
-        if (value && typeof value === "string") {
-            userAgent = value;
-        }
-    } catch (error) {
-        logger.error(`Failed to read browser user agent: ${error}`);
-    }
-    driverUserAgents.set(driver, userAgent);
-    return userAgent;
-};
-
-/** Cookie + User-Agent from the live browser session, for out-of-browser GeM downloads. */
-const getGemSessionHeaders = async (driver) => {
-    const cookies = await driver.manage().getCookies();
-    return {
-        cookieHeader: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; "),
-        userAgent: await getDriverUserAgent(driver),
-    };
-};
-
-const isPdfBuffer = (buffer) => buffer?.subarray(0, 5).toString("latin1") === "%PDF-";
-
-const fetchTenderPdfDirect = async (document, { cookieHeader, userAgent }) => {
-    const response = await fetch(document, {
-        headers: {
-            Cookie: cookieHeader,
-            "User-Agent": userAgent,
-            Referer: GEM_URL,
-            Accept: "application/pdf,*/*",
-        },
-    });
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (!isPdfBuffer(buffer)) {
-        const contentType = (response.headers.get("content-type") || "").toLowerCase();
-        throw new Error(
-            `not a PDF (content-type: ${contentType || "unknown"}, header: ${JSON.stringify(buffer.subarray(0, 5).toString("latin1"))})`,
-        );
-    }
-    return buffer;
-};
-
-const fetchTenderPdfInBrowser = async (driver, document) => {
-    const result = await driver.executeAsyncScript(
-        `
-        const done = arguments[arguments.length - 1];
-        fetch(arguments[0], { credentials: "include" })
-            .then(async (response) => {
-                if (!response.ok) {
-                    done({ error: "HTTP " + response.status });
-                    return;
-                }
-                const blob = await response.blob();
-                const reader = new FileReader();
-                reader.onload = () => done({ dataUrl: String(reader.result || "") });
-                reader.onerror = () => done({ error: "read failed" });
-                reader.readAsDataURL(blob);
-            })
-            .catch((error) => done({ error: String(error) }));
-        `,
-        document,
-    );
-    if (!result || result.error) {
-        throw new Error(result?.error || "in-browser fetch failed");
-    }
-    const base64 = String(result.dataUrl || "").split(",")[1] || "";
-    const buffer = Buffer.from(base64, "base64");
-    if (!isPdfBuffer(buffer)) {
-        throw new Error("in-browser fetch did not return a PDF");
-    }
-    return buffer;
-};
-
-const downloadTender = async (driver, tender) => {
-    const tenderId = (await tender.getText()).trim();
-    const href = await tender.getAttribute("href");
-    const document = new URL(href, GEM_URL).href;
-
-    const sessionHeaders = await getGemSessionHeaders(driver);
-
-    let buffer;
-    try {
-        buffer = await fetchTenderPdfDirect(document, sessionHeaders);
-    } catch (directError) {
-        logger.info(
-            `Direct PDF download failed for ${tenderId} (${directError.message}); retrying in browser`,
-        );
-        try {
-            buffer = await fetchTenderPdfInBrowser(driver, document);
-        } catch (browserError) {
-            throw new Error(
-                `PDF download failed: ${directError.message}; in-browser: ${browserError.message}`,
-            );
-        }
-    }
-
-    const tenderFile = join(TENDERS_DIRECTORY, tenderFileName(tenderId));
-    await writeFile(tenderFile, buffer);
-    logger.info(`Saved tender PDF: ${tenderId}`);
-    return { tenderFile, document, buffer, sessionHeaders };
-};
-
-/**
- * True when Next is a link; on GeM's real last page it's a span.
- * Try 1 clicks Next; later tries refresh GeM, re-enter the dates and jump back to the page (waits grow only after the first quick tries).
- */
-// GeM drops connections when it is hit too fast; the pager is an AJAX call from the same browser,
-// so Next fails too (and the pager can even disappear). Waiting and retrying lets the block lift
-// instead of ending the whole scan.
-// Try 1 clicks Next. Every later try refreshes GeM, enters the dates again and jumps back to the wanted
-// page; the first two of those run at once, the rest wait a little longer each time.
-const NEXT_PAGE_WAITS_MS = [0, 0, 5000, 15000, 60000, 180000];
-
-/**
- * Opens the next results page. Returns false ONLY when the results really are finished
- * (`moreExpected` false). A missing Next link while the summary says more records remain is a
- * broken pager, never "last page": it is retried, then the search is reopened at that page.
- * Try 1 clicks Next; later tries refresh GeM, re-enter the dates and jump back to the page (waits grow only after the first quick tries).
- */
-const goToNextPage = async (
-    driver,
-    page,
-    currentPageNumber = null,
-    { onWait = null, moreExpected = false, reopen = null } = {},
-) => {
-    if (!moreExpected && !(await page.hasNextPage())) {
-        return false;
-    }
-    let before = await page.pageMarker();
-    let lastError = null;
-    for (let attempt = 1; attempt <= NEXT_PAGE_WAITS_MS.length; attempt++) {
-        try {
-            logger.info(`[scan] next page: attempt ${attempt}/${NEXT_PAGE_WAITS_MS.length}`);
-            if (NEXT_PAGE_WAITS_MS[attempt - 1] > 0) {
-                logger.info(`[scan] next page: waiting ${NEXT_PAGE_WAITS_MS[attempt - 1] / 1000}s before retrying`);
-                onWait?.(NEXT_PAGE_WAITS_MS[attempt - 1], attempt);
-                await sleep(driver, NEXT_PAGE_WAITS_MS[attempt - 1]);
-            }
-            const pagerMissing = !(await page.hasNextPage());
-            if (pagerMissing && !moreExpected) {
-                return false;
-            }
-            if ((pagerMissing || attempt >= 2) && reopen) {
-                logger.info(`[scan] next page: ${pagerMissing ? "pager is gone" : "Next did not work"}; refreshing GeM, entering the dates again and jumping to page ${currentPageNumber + 1}`);
-                await reopen(currentPageNumber + 1);
-                logger.info(`[scan] next page: reopened at page ${currentPageNumber + 1}`);
-                return true;
-            }
-            if (pagerMissing) {
-                throw new Error("the pager disappeared while more results remain");
-            }
-            if (attempt % 3 === 0 && currentPageNumber) {
-                if (!(await page.clickPageNumber(currentPageNumber + 1))) {
-                    throw new Error(`pager has no link for page ${currentPageNumber + 1}`);
-                }
-            } else {
-                await page.clickNextPage();
-            }
-            logger.info(`[scan] next page: clicked, waiting for the page to change (marker before: ${before})`);
-            await page.waitForPageChange(before);
-            await page.bidCardContainer();
-            return true;
-        } catch (error) {
-            lastError = error;
-            logger.info(
-                `Next page did not load (attempt ${attempt}/${NEXT_PAGE_WAITS_MS.length}): ${error.message || error}`,
-            );
-            before = await page.pageMarker().catch(() => before);
-        }
-    }
-    throw new Error(`Next page did not load: ${lastError?.message || lastError}`);
-};
 
 const cleanValue = (value) => value?.replace(/\s+/g, " ").trim() || null;
 
@@ -1077,28 +874,6 @@ export function parseGemCardDateTime(text) {
     return `${match[3]}-${pad(match[2])}-${pad(match[1])} ${pad(hour)}:${match[5]}:00`;
 }
 
-/** Start / End Date lines of a GeM result card. */
-function parseGemCardDates(cardText) {
-    const text = String(cardText || "");
-    return {
-        start: parseGemCardDateTime(text.match(/Start\s*Date\s*:\s*([^\n]+)/i)?.[1]),
-        end: parseGemCardDateTime(text.match(/End\s*Date\s*:\s*([^\n]+)/i)?.[1]),
-    };
-}
-
-/** GeM list card that shows Bid No → RA No (reverse auction listing). */
-function isReverseAuctionCard(cardText) {
-    const text = String(cardText || "");
-    if (TENDER_DETAIL_REGEXES.RA_CARD_NO.test(text)) {
-        return true;
-    }
-    // Bid + RA number on the same card (arrow separator optional).
-    return (
-        TENDER_DETAIL_REGEXES.BID_CARD_NO.test(text) &&
-        /GEM\/\d{4}\/R\//i.test(text)
-    );
-}
-
 /**
  * First consignee address from the Consignees/Reporting Officer table.
  * Typical GeM layout: Address column starts with "PINCODE,rest of address" and may wrap.
@@ -1449,60 +1224,17 @@ async function persistAssignedCategories({ tenderRowId, categories }) {
     });
 }
 
-/**
- * Fill missing extracted_text from cached bid/SOW MEDIA (no GEM re-download).
- * Returns { filled: true } or null if nothing to do.
- */
-async function backfillExtractedTextFromCachedMedia({ tenderRow }) {
-    if (!tenderRow?.id) return null;
-    if (String(tenderRow.extracted_text || "").trim()) return null;
-
-    const bidPath = await mediaPdfPathIfPresent(tenderRow.document_media_id);
-    const specLinks = normalizeSpecificationLinks(tenderRow.specification_links, {
-        keepMedia: true,
-    });
-    const hasSpecMedia = specLinks.some((item) => Number(item.media_id) >= 1);
-    if (!bidPath && !hasSpecMedia) {
-        return null;
-    }
-
-    const combined = await buildCombinedExtractedText({
-        bidFilePath: bidPath,
-        specificationLinks: specLinks,
-    });
-    const extractedText = String(combined || "").trim() || null;
-    if (!extractedText) {
-        logger.info(
-            `Backfill found no text for ${tenderRow.tender_id || tenderRow.id} (empty extraction)`,
-        );
-        return null;
-    }
-
-    await updateGemTenderExtractedTextById({
-        id: tenderRow.id,
-        extracted_text: extractedText,
-    });
-    logger.info(`Backfilled extracted text for ${tenderRow.tender_id || tenderRow.id}`);
-    return { filled: true };
-}
-
 export const processTender = async ({
     tenderFile,
-    category_group_id = null,
-    tender_category_id = null,
     tender_id,
     document = null,
     buffer = null,
-    cookieHeader = "",
-    userAgent = "",
     existingTender = null,
     report = null,
     categories = [],
-    searchKeyword = null,
     scanUserId = null,
     cardDates = null,
     uploadedSpecificationLinks = null,
-    addedVia = null,
 }) => {
     let bidPromoted = false;
     try {
@@ -1515,10 +1247,6 @@ export const processTender = async ({
             logger.error(`Bid digital text failed for ${tender_id}: ${error}`);
         }
         const gemTenderDetails = extractTenderDetails(bidDigitalText, pdfBuffer);
-        const resolvedCategoryGroupId =
-            category_group_id != null && Number(category_group_id) >= 1
-                ? Number(category_group_id)
-                : null;
 
         // After pdftotext, promote the same download into MEDIA (avoid rewrite + delete).
         const bidMedia = await ensureBidDocumentMedia({
@@ -1545,8 +1273,6 @@ export const processTender = async ({
             (await enrichSpecificationLinksWithMedia({
                 specificationLinks: baseSpecLinks,
                 existingLinks: existingSpecLinks,
-                cookieHeader,
-                userAgent,
                 tenderId: tender_id,
             })) || null;
 
@@ -1576,7 +1302,6 @@ export const processTender = async ({
                 // The GeM result card dates are the live ones (extensions), so they win over the PDF.
                 start_date_time: cardDates?.start || gemTenderDetails.start_date_time,
                 end_date_time: cardDates?.end || gemTenderDetails.end_date_time,
-                category_group_id: resolvedCategoryGroupId,
                 tender_category_id: assignedCategoryId,
                 tender_id,
                 document,
@@ -1599,12 +1324,11 @@ export const processTender = async ({
             logger.info(`Stored tender details: ${tender_id}`);
 
             if (scanUserId) {
-                const how = addedVia || (searchKeyword ? `search "${searchKeyword}"` : "scan");
                 await createGemTenderActivity({
                     gem_tender_id: tenderRowId,
                     user_id: scanUserId,
                     activity:
-                        `Added by GeM ${how}` +
+                        "Added by the GeM agent" +
                         (assignedCategoryNames.length ? ` (category ${assignedCategoryNames.join(", ")})` : "") +
                         ". Assigned to them, requires review until the AI scope check answers",
                 });
@@ -1726,7 +1450,6 @@ export async function addGemTenderFromFiles({
             scanUserId,
             cardDates,
             uploadedSpecificationLinks,
-            addedVia: "API upload",
         });
         if (report.error) return { outcome: "failed", error: report.error };
         if (!existingTender && !changed) return { outcome: "failed", error: "The tender could not be saved" };
@@ -1742,751 +1465,5 @@ export async function addGemTenderFromFiles({
         return { outcome: "failed", error: String(error?.message || error).slice(0, 500) };
     } finally {
         tendersInFlight.delete(bidNumber);
-    }
-}
-
-const SCAN_DETAIL_LIMITS = {
-    inserted: 150,
-    failed: 150,
-    existing: 50,
-    ra: 30,
-    skipped: 150,
-};
-
-export const GEM_SCAN_ITEM_OUTCOMES = {
-    INSERTED: "inserted",
-    PARTIAL: "partial",
-    NO_RESULTS: "no_results",
-    NO_CATEGORY_MATCH: "no_category_match",
-    SKIPPED_ONLY: "skipped_only",
-    FAILED: "failed",
-    STOPPED: "stopped",
-};
-
-function scanItemType(searchKeyword, searchMode) {
-    if (GEM_BID_NUMBER.test(searchKeyword) || GEM_RA_NUMBER.test(searchKeyword)) {
-        return "tender_number";
-    }
-    return searchMode === GEM_SEARCH_MODES.ALL_BIDS ? "keyword" : "category";
-}
-
-function createScanResult(searchKeyword, searchMode) {
-    return {
-        keyword: searchKeyword,
-        item_type: scanItemType(searchKeyword, searchMode),
-        search_mode: searchMode,
-        outcome: GEM_SCAN_ITEM_OUTCOMES.NO_RESULTS,
-        matched_category: null,
-        total_records: 0,
-        expected_pages: 0,
-        pages_scanned: 0,
-        ended_early: false,
-        cards_found: 0,
-        inserted: 0,
-        skipped_existing: 0,
-        skipped_ra: 0,
-        failed: 0,
-        category_counts: {},
-        stopped: false,
-        error: null,
-        tenders: { inserted: [], failed: [], existing: [], ra: [], skipped: [] },
-        skipped_other: 0,
-        current: null,
-        rows: [],
-    };
-}
-
-function bumpCategoryCount(result, categoryName) {
-    const key = String(categoryName || "").trim() || "Uncategorized";
-    result.category_counts[key] = (result.category_counts[key] || 0) + 1;
-}
-
-// Live progress: the runner registers a callback per result so History can show the scan as it runs.
-const scanProgressHooks = new WeakMap();
-
-export function setScanProgressHook(result, onProgress) {
-    if (typeof onProgress === "function") scanProgressHooks.set(result, onProgress);
-}
-
-function emitScanProgress(result) {
-    const hook = scanProgressHooks.get(result);
-    if (!hook) return;
-    try {
-        hook(result);
-    } catch (error) {
-        logger.error(`Scan progress hook failed: ${error}`);
-    }
-}
-
-/** What the scan is doing right now (shown live in History). */
-function markScanCurrent(result, step, tenderId = null) {
-    result.current = {
-        step,
-        tender_id: tenderId || null,
-        page: result.pages_scanned || 0,
-        expected_pages: result.expected_pages || 0,
-        at: new Date().toISOString(),
-    };
-    emitScanProgress(result);
-}
-
-const SCAN_ROWS_LIMIT = 4000;
-
-/** One table row per bid (grouped by results page in History). */
-function addScanRow(result, kind, entry) {
-    const tenderId = entry?.tender_id || null;
-    if (result.rows.length >= SCAN_ROWS_LIMIT) return;
-    result.rows.push({
-        page: result.pages_scanned || 0,
-        tender_id: tenderId,
-        kind,
-        // Categories whose search keyword this result belongs to.
-        categories: Array.isArray(result.categories) && result.categories.length ? result.categories : undefined,
-        category: kind === "inserted" ? entry?.category || null : undefined,
-        keyword: kind === "inserted" && entry?.keyword ? entry.keyword : undefined,
-        note:
-            kind === "ra"
-                ? entry?.bid
-                    ? `Reverse auction (bid ${entry.bid})`
-                    : "Reverse auction"
-                : entry?.error || entry?.reason || null,
-    });
-}
-
-function recordScanTender(result, kind, entry) {
-    const list = result.tenders[kind];
-    if (list.length < SCAN_DETAIL_LIMITS[kind]) {
-        list.push(entry);
-    }
-    if (kind === "skipped") result.skipped_other += 1;
-    addScanRow(result, kind, entry);
-    emitScanProgress(result);
-}
-
-function finalizeScanResult(result) {
-    if (result.error) {
-        result.outcome =
-            result.inserted > 0 ? GEM_SCAN_ITEM_OUTCOMES.PARTIAL : GEM_SCAN_ITEM_OUTCOMES.FAILED;
-    } else if (result.stopped) {
-        // Stopped by the user: keep whatever was added so far.
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.STOPPED;
-    } else if (result.outcome === GEM_SCAN_ITEM_OUTCOMES.NO_CATEGORY_MATCH) {
-        // keep
-    } else if (result.inserted > 0 && result.failed > 0) {
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.PARTIAL;
-    } else if (result.inserted > 0) {
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.INSERTED;
-    } else if (result.failed > 0) {
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.FAILED;
-        result.error = `${result.failed} tender(s) failed to download or save`;
-    } else if (result.skipped_existing > 0 || result.skipped_ra > 0) {
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.SKIPPED_ONLY;
-    } else {
-        result.outcome = GEM_SCAN_ITEM_OUTCOMES.NO_RESULTS;
-    }
-    return result;
-}
-
-/**
- * Searches GeM for one keyword / category / bid number and inserts new tenders.
- * Never throws: failures are reported on the returned result.
- * first_result_only: stop after the first non-RA tender (Add tender by number).
- */
-export const searchTendersByKeyword = async (
-    driver,
-    {
-        keyword,
-        exact_search = false,
-        category_group_id = null,
-        tender_category_id = null,
-        search_mode = GEM_SEARCH_MODES.ADVANCE_SEARCH,
-        first_result_only = false,
-        scanUserId = null,
-        shouldStop = null,
-        onProgress = null,
-    },
-) => {
-    const searchKeyword = String(keyword || "").trim();
-    const result = createScanResult(searchKeyword, search_mode);
-    setScanProgressHook(result, onProgress);
-    const resolvedCategoryGroupId =
-        category_group_id != null && Number(category_group_id) >= 1
-            ? Number(category_group_id)
-            : null;
-    if (!searchKeyword) {
-        logger.info("No keyword configured, skipping search.");
-        return finalizeScanResult(result);
-    }
-
-    if (GEM_RA_NUMBER.test(searchKeyword)) {
-        logger.info(`Skipping RA number keyword (not scanning/downloading): ${searchKeyword}`);
-        result.skipped_ra = 1;
-        recordScanTender(result, "ra", { tender_id: searchKeyword });
-        return finalizeScanResult(result);
-    }
-
-    try {
-        await ensureTenderStorage();
-
-        const knownTenderIds = await getAllGemTenderIds();
-        const missingTextByTenderId = new Map();
-        for (const row of await getGemTendersMissingExtractedText()) {
-            const key = String(row?.tender_id || "").trim();
-            if (key) missingTextByTenderId.set(key, row);
-        }
-        logger.info(
-            `Scan skip cache loaded: ${knownTenderIds.size} existing tender id(s)` +
-                (missingTextByTenderId.size
-                    ? `, ${missingTextByTenderId.size} missing extracted text`
-                    : ""),
-        );
-
-        let page;
-
-        if (GEM_BID_NUMBER.test(searchKeyword)) {
-            page = new GemPage(driver, GEM_URL);
-            await page.open();
-            logger.info(`Advance-search by Bid number: ${searchKeyword}`);
-            await page.setBidNumber(searchKeyword);
-        } else if (search_mode === GEM_SEARCH_MODES.ALL_BIDS) {
-            page = new GemAllBidsPage(driver, GEM_URL);
-            await page.open();
-            await page.selectSearchType(!!exact_search);
-            await page.setKeyword(searchKeyword);
-            logger.info(
-                `All-bids keyword search: ${searchKeyword} (${exact_search ? "Exact Search" : "Contains"})`,
-            );
-        } else {
-            page = new GemPage(driver, GEM_URL);
-            await page.open();
-            await page.clearBidNumber();
-            const categoryMatch = await page.selectCategoryByKeyword(
-                searchKeyword,
-                !!exact_search,
-            );
-            if (!categoryMatch?.ok) {
-                logger.info(
-                    `No GeM category match for keyword: ${searchKeyword}` +
-                        (exact_search ? " (exact)" : ""),
-                );
-                result.outcome = GEM_SCAN_ITEM_OUTCOMES.NO_CATEGORY_MATCH;
-                return finalizeScanResult(result);
-            }
-
-            result.matched_category = categoryMatch.text || null;
-            logger.info(
-                `Advance-search category selected for keyword "${searchKeyword}": ${categoryMatch.text}`,
-            );
-        }
-
-        await crawlSearchResultPages({
-            driver,
-            page,
-            result,
-            label: searchKeyword,
-            first_result_only,
-            shouldStop,
-            knownTenderIds,
-            missingTextByTenderId,
-            scanUserId,
-            category_group_id: resolvedCategoryGroupId,
-            // Category comes only from phrase scoring inside processTender — never keyword default.
-            tender_category_id: null,
-        });
-    } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error(`Scan failed for "${searchKeyword}": ${message}`);
-        result.error = message.slice(0, 1000);
-    }
-
-    return finalizeScanResult(result);
-};
-
-
-/**
- * One category search keyword: GeM /all-bids, Contains search for the keyword with the Bid End Date range,
- * every result page crawled, new tenders added under the given categories. Tenders already in the table
- * (also ones an earlier keyword of this run just added) only get the extra categories linked.
- *
- * knownTenderIds / missingTextByTenderId are shared by all searches of one scan so a tender is added once.
- * Never throws: failures are reported on the returned result.
- */
-export const searchTendersByKeywordAndDates = async (
-    driver,
-    {
-        keyword,
-        categories = [],
-        start,
-        end,
-        knownTenderIds,
-        missingTextByTenderId,
-        scanUserId = null,
-        shouldStop = null,
-        onProgress = null,
-        onNewTender = null,
-        onFound = null,
-    },
-) => {
-    const searchKeyword = String(keyword || "").trim();
-    const result = createScanResult(searchKeyword, GEM_SEARCH_MODES.ALL_BIDS);
-    result.item_type = "keyword";
-    result.categories = categories.map((category) => category.name).filter(Boolean);
-    setScanProgressHook(result, onProgress);
-
-    if (!searchKeyword) {
-        result.error = "Search keyword is empty";
-        return finalizeScanResult(result);
-    }
-    const startKey = String(start || "").trim();
-    const endKey = String(end || "").trim();
-    if (!startKey || !endKey) {
-        result.error = "Start and end dates are required";
-        return finalizeScanResult(result);
-    }
-
-    try {
-        await ensureTenderStorage();
-        const page = new GemAllBidsPage(driver, GEM_URL);
-        const prepareSearch = () =>
-            page.prepareKeywordSearch({
-                keyword: searchKeyword,
-                exactSearch: false,
-                start: startKey,
-                end: endKey,
-            });
-        await prepareSearch();
-        logger.info(`[scan] all-bids search "${searchKeyword}" bid end ${startKey} → ${endKey}`);
-        // A failure ends the scan; History offers Retry (tenders already added are skipped on a second go).
-        await crawlSearchResultPages({
-            driver,
-            page,
-            result,
-            label: searchKeyword,
-            first_result_only: false,
-            shouldStop,
-            knownTenderIds,
-            missingTextByTenderId,
-            scanUserId,
-            category_group_id: null,
-            tender_category_id: null,
-            categories,
-            onNewTender,
-            onFound,
-            reopenSearch: prepareSearch,
-        });
-    } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error(`Keyword scan failed for "${searchKeyword}": ${message}`);
-        result.error = message.slice(0, 1000);
-    }
-
-    return finalizeScanResult(result);
-};
-
-const NETWORK_FAILURE = /ECONNRESET|NetworkError|socket|timed? ?out|ETIMEDOUT|ECONNREFUSED|HTTP (403|429|5\d\d)|fetch failed/i;
-
-/**
- * Tracks GeM download health. After 3 network failures in a row it pauses (30s, 60s, ... up to 5 min)
- * instead of hammering a server that is refusing connections.
- */
-async function noteDownloadOutcome(driver, result, error = null) {
-    if (!error) {
-        result.net_failures = 0;
-        result.net_pauses = 0;
-        return;
-    }
-    if (!NETWORK_FAILURE.test(String(error?.message || error))) return;
-    result.net_failures = (result.net_failures || 0) + 1;
-    if (result.net_failures < 3) return;
-    const waitMs = Math.min(30000 * 2 ** (result.net_pauses || 0), 300000);
-    result.net_pauses = (result.net_pauses || 0) + 1;
-    result.net_failures = 0;
-    logger.info(`GeM is refusing connections; pausing ${Math.round(waitMs / 1000)}s before continuing`);
-    markScanCurrent(result, `GeM is refusing connections — pausing ${Math.round(waitMs / 1000)}s`);
-    await sleep(driver, waitMs);
-}
-
-/** After the search form is ready: click Search and walk every result page. */
-async function crawlSearchResultPages({
-    driver,
-    page,
-    result,
-    label,
-    first_result_only = false,
-    shouldStop = null,
-    knownTenderIds,
-    missingTextByTenderId,
-    scanUserId = null,
-    category_group_id = null,
-    tender_category_id = null,
-    categories = [],
-    onNewTender = null,
-    onFound = null,
-    reopenSearch = null,
-}) {
-    markScanCurrent(result, "Searching GeM");
-    // GeM sometimes leaves the search request hanging: refresh the page and search once more, else fail.
-    try {
-        await page.clickSearch();
-        await page.waitForSearchSettled();
-    } catch (error) {
-        if (!reopenSearch || (shouldStop && shouldStop())) throw error;
-        logger.error(`[scan] ${label}: search did not answer (${error.message}); refreshing and searching again`);
-        markScanCurrent(result, "Search did not answer — refreshing and trying once more");
-        await reopenSearch();
-        await page.clickSearch();
-        await page.waitForSearchSettled();
-    }
-    await page.bidCardContainer();
-
-    if (await page.isNoDataFoundVisible()) {
-        logger.info(`No tenders found for ${label}`);
-        return;
-    }
-
-    const summary = await page.readRecordsSummary();
-    result.total_records = summary?.total || 0;
-    const expectedPages = await page.getLastPageNumber();
-    result.expected_pages = expectedPages;
-    logger.info(
-        `[scan] ${label}: GeM reports ${result.total_records} record(s) over ~${expectedPages} page(s); summary=${JSON.stringify(summary)}`,
-    );
-    const maxPages = expectedPages + 2;
-
-    let stop = false;
-    const stopRequested = () => {
-        if (!result.stopped && shouldStop && shouldStop()) {
-            result.stopped = true;
-            stop = true;
-            logger.info(`Stop requested, ending scan of "${label}"`);
-        }
-        return result.stopped;
-    };
-
-    for (let pageNumber = 1; pageNumber <= maxPages && !stop; pageNumber++) {
-        if (stopRequested()) break;
-        logger.info(`Downloading page ${pageNumber} of ~${expectedPages} for ${label}...`);
-        result.pages_scanned = pageNumber;
-
-        // A late answer to the page's own first load can replace the keyword results with the full list: never read those.
-        const shownSummary = await page.readRecordsSummary();
-        if (result.total_records && shownSummary && shownSummary.total !== result.total_records) {
-            throw new Error(
-                `GeM showed a different list than the search (${shownSummary.total} records instead of ${result.total_records})`,
-            );
-        }
-        const cards = await page.bidCards();
-        result.cards_found += cards.length;
-        markScanCurrent(result, `Reading page ${pageNumber} (${cards.length} bids)`);
-        logger.info(`[scan] page ${pageNumber}: ${cards.length} bid card(s) found`);
-        const pageStartedAt = Date.now();
-        const pageCountsAtStart = {
-            inserted: result.inserted,
-            existing: result.skipped_existing,
-            ra: result.skipped_ra,
-            failed: result.failed,
-            skipped: result.skipped_other,
-        };
-
-        for (let cardIndex = 0; cardIndex < cards.length && !stop; cardIndex++) {
-            if (stopRequested()) break;
-            // One unreadable card must never end the whole scan; it is listed under "Skipped" instead.
-            try {
-            const card = (await page.bidCards())[cardIndex];
-            if (!card) {
-                recordScanTender(result, "skipped", {
-                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
-                    reason: "Card disappeared before it could be read (the page changed)",
-                });
-                continue;
-            }
-
-            let cardText = "";
-            try {
-                cardText = await card.getText();
-            } catch (error) {
-                logger.error(`Failed to read bid card text: ${error}`);
-                recordScanTender(result, "skipped", {
-                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
-                    reason: `Could not read the card text: ${String(error?.message || error).slice(0, 150)}`,
-                });
-                continue;
-            }
-
-            if (isReverseAuctionCard(cardText)) {
-                const bidHint =
-                    cardText.match(/Bid\s*No\.?\s*:\s*(GEM\/\d{4}\/B\/\d+)/i)?.[1] ||
-                    cardText.match(/(GEM\/\d{4}\/B\/\d+)/i)?.[0] ||
-                    null;
-                const raHint =
-                    cardText.match(/RA\s*NO\s*:\s*(GEM\/\d{4}\/R\/\d+)/i)?.[1] ||
-                    cardText.match(/(GEM\/\d{4}\/R\/\d+)/i)?.[0] ||
-                    "unknown";
-                logger.info(
-                    `Skipping RA card | ${label} page=${pageNumber} card=${cardIndex + 1} bid=${bidHint || "n/a"} ra=${raHint}`,
-                );
-                result.skipped_ra += 1;
-                recordScanTender(result, "ra", { tender_id: raHint, bid: bidHint });
-                continue;
-            }
-
-            const tenders = await page.cardBidDownloadLinks(card);
-            if (!tenders.length) {
-                const cardBid = cardText.match(/(GEM\/\d{4}\/B\/\d+)/i)?.[0] || null;
-                logger.info(`Skipping card without a bid document link | page=${pageNumber} bid=${cardBid || "n/a"}`);
-                recordScanTender(result, "skipped", {
-                    tender_id: cardBid || `page ${pageNumber} card ${cardIndex + 1}`,
-                    reason: "No bid document link on the card",
-                });
-            }
-            for (let index = 0; index < tenders.length && !stop; index++) {
-                if (stopRequested()) break;
-                const freshLinks = await page.cardBidDownloadLinks(
-                    (await page.bidCards())[cardIndex],
-                );
-                const tender = freshLinks[index];
-                if (!tender) {
-                    recordScanTender(result, "skipped", {
-                        tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
-                        reason: "Bid link disappeared before download (the page changed)",
-                    });
-                    continue;
-                }
-
-                const tenderId = (await tender.getText()).trim();
-                if (!tenderId) {
-                    recordScanTender(result, "skipped", {
-                        tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
-                        reason: "Bid link has no bid number text",
-                    });
-                    continue;
-                }
-                markScanCurrent(result, "Checking", tenderId);
-                logger.info(
-                    `[scan] page ${pageNumber} card ${cardIndex + 1}/${cards.length}: ${tenderId} (${knownTenderIds.has(tenderId) ? "already in DB" : "new"})`,
-                );
-
-                if (knownTenderIds.has(tenderId)) {
-                    const rowId = knownTenderIds.get(tenderId);
-
-                    // Already in the table: no PDF download (that was what made GeM reset connections).
-                    // The result card already shows Start Date / End Date, so only those are refreshed.
-                    let refreshNote = null;
-                    if (rowId >= 1) {
-                        const cardDates = parseGemCardDates(cardText);
-                        if (cardDates.start || cardDates.end) {
-                            const changed = await updateGemTenderDatesById({
-                                id: rowId,
-                                start_date_time: cardDates.start,
-                                end_date_time: cardDates.end,
-                            });
-                            if (changed) {
-                                refreshNote = `Dates updated from the card (end ${cardDates.end || "—"})`;
-                                logger.info(`[scan] ${tenderId}: dates updated from card, end=${cardDates.end}`);
-                            }
-                        } else {
-                            logger.info(`[scan] ${tenderId}: no dates found on the card`);
-                        }
-                    }
-
-                    // A later keyword search found it again: link the extra categories (nothing else changes).
-                    if (rowId >= 1 && categories.length) {
-                        const linked = await createGemTenderAssignedCategories({
-                            gem_tender_id: rowId,
-                            category_ids: categories.map((category) => category.id),
-                        });
-                        if (linked) {
-                            refreshNote = [refreshNote, `Category added: ${categories.map((c) => c.name).join(", ")}`]
-                                .filter(Boolean)
-                                .join(" · ");
-                        }
-                    }
-
-                    if (onFound && rowId >= 1) {
-                        await onFound({ tenderRowId: rowId, isNew: false }).catch((error) =>
-                            logger.error(`onFound ${tenderId}: ${error}`),
-                        );
-                    }
-
-                    // Backfill extracted text from cached media if still missing
-                    const pendingBackfill = missingTextByTenderId.get(tenderId);
-                    if (pendingBackfill) {
-                        try {
-                            const backfill = await backfillExtractedTextFromCachedMedia({
-                                tenderRow: pendingBackfill,
-                            });
-                            missingTextByTenderId.delete(tenderId);
-                            if (backfill?.filled) {
-                                result.skipped_existing += 1;
-                                recordScanTender(result, "existing", {
-                                    tender_id: tenderId,
-                                    backfilled_text: true,
-                                    ...(refreshNote ? { error: refreshNote } : {}),
-                                });
-                                if (first_result_only) stop = true;
-                                continue;
-                            }
-                        } catch (error) {
-                            logger.error(
-                                `Backfill failed for already-inserted ${tenderId}: ${error}`,
-                            );
-                        }
-                    }
-                    logger.info(`Skipping already-inserted tender: ${tenderId}`);
-                    result.skipped_existing += 1;
-                    recordScanTender(result, "existing", {
-                        tender_id: tenderId,
-                        ...(refreshNote ? { error: refreshNote } : {}),
-                    });
-                    if (first_result_only) stop = true;
-                    continue;
-                }
-
-                // Scans run in parallel: a tender another scan is adding right now is theirs.
-                if (tendersInFlight.has(tenderId)) {
-                    result.skipped_existing += 1;
-                    recordScanTender(result, "existing", {
-                        tender_id: tenderId,
-                        error: "Being added by another scan",
-                    });
-                    continue;
-                }
-                tendersInFlight.add(tenderId);
-                try {
-                    markScanCurrent(result, "Downloading and saving", tenderId);
-                    logger.info(`[scan] ${tenderId}: downloading bid document`);
-                    const { tenderFile, document, buffer, sessionHeaders } =
-                        await downloadTender(driver, tender);
-                    const report = {};
-                    const changed = await processTender({
-                        tenderFile,
-                        category_group_id,
-                        tender_category_id,
-                        tender_id: tenderId,
-                        document,
-                        buffer,
-                        cookieHeader: sessionHeaders.cookieHeader,
-                        userAgent: sessionHeaders.userAgent,
-                        existingTender: null,
-                        report,
-                        categories,
-                        searchKeyword: label,
-                        scanUserId,
-                        cardDates: parseGemCardDates(cardText),
-                    });
-                    await noteDownloadOutcome(driver, result);
-                    if (changed) {
-                        knownTenderIds.set(tenderId, report.tender_row_id || null);
-                        result.inserted += 1;
-                        const assignedNames = Array.isArray(report.tender_category_names)
-                            ? report.tender_category_names.filter(Boolean)
-                            : [];
-                        recordScanTender(result, "inserted", {
-                            tender_id: tenderId,
-                            category: assignedNames.join(", ") || null,
-                            keyword: categories.length ? label : null,
-                        });
-                        for (const categoryName of assignedNames) {
-                            bumpCategoryCount(result, categoryName);
-                        }
-                        if (onFound && report.tender_row_id) {
-                            await onFound({ tenderRowId: report.tender_row_id, isNew: true }).catch((error) =>
-                                logger.error(`onFound ${tenderId}: ${error}`),
-                            );
-                        }
-                        if (onNewTender && report.tender_row_id) {
-                            try {
-                                await onNewTender({
-                                    tenderRowId: report.tender_row_id,
-                                    tenderId,
-                                    hasText: !!report.has_extracted_text,
-                                });
-                            } catch (error) {
-                                logger.error(`onNewTender ${tenderId}: ${error}`);
-                            }
-                        }
-                    } else {
-                        result.failed += 1;
-                        recordScanTender(result, "failed", {
-                            tender_id: tenderId,
-                            error: report.error || "Not saved",
-                        });
-                    }
-                } catch (error) {
-                    logger.error(`Failed download ${tenderId}: ${error}`);
-                    await noteDownloadOutcome(driver, result, error);
-                    result.failed += 1;
-                    recordScanTender(result, "failed", {
-                        tender_id: tenderId,
-                        error: String(error?.message || error).slice(0, 300),
-                    });
-                } finally {
-                    tendersInFlight.delete(tenderId);
-                }
-
-                if (first_result_only) stop = true;
-                await sleep(driver, DELAY_SHORT);
-            }
-            } catch (error) {
-                logger.error(`Card ${cardIndex + 1} on page ${pageNumber} failed: ${error}`);
-                recordScanTender(result, "skipped", {
-                    tender_id: `page ${pageNumber} card ${cardIndex + 1}`,
-                    reason: `Card failed: ${String(error?.message || error).slice(0, 200)}`,
-                });
-            }
-        }
-
-        if (stop) break;
-
-        const current = await page.readRecordsSummary();
-        logger.info(
-            `[scan] page ${pageNumber} done in ${Math.round((Date.now() - pageStartedAt) / 1000)}s: ` +
-                `+${result.inserted - pageCountsAtStart.inserted} added, ` +
-                `${result.skipped_existing - pageCountsAtStart.existing} existing, ` +
-                `${result.skipped_ra - pageCountsAtStart.ra} RA, ` +
-                `${result.failed - pageCountsAtStart.failed} failed, ` +
-                `${result.skipped_other - pageCountsAtStart.skipped} skipped; summary=${JSON.stringify(current)}`,
-        );
-        if (current && current.to >= current.total) {
-            logger.info(`[scan] last page reached (${current.to} of ${current.total} records)`);
-            break;
-        }
-        const summaryNow = current;
-        const moreExpected = summaryNow
-            ? summaryNow.to < summaryNow.total
-            : pageNumber < expectedPages;
-        markScanCurrent(result, `Opening page ${pageNumber + 1}`);
-        logger.info(
-            `[scan] opening page ${pageNumber + 1}: more results expected=${moreExpected}, Next link present=${await page.hasNextPage()}`,
-        );
-        let opened = false;
-        try {
-            opened = await goToNextPage(driver, page, pageNumber, {
-                moreExpected,
-                onWait: (waitMs, attempt) =>
-                    markScanCurrent(
-                        result,
-                        `Page ${pageNumber + 1} did not load; waiting ${Math.round(waitMs / 1000)}s (try ${attempt})`,
-                    ),
-            });
-        } catch (error) {
-            recordScanTender(result, "skipped", {
-                tender_id: `page ${pageNumber + 1}`,
-                reason: `Scan stopped: ${String(error?.message || error).slice(0, 200)}`,
-            });
-            throw error;
-        }
-        if (!opened) {
-            logger.info(`[scan] no further page after page ${pageNumber}; ending`);
-            break;
-        }
-        logger.info(`[scan] page ${pageNumber + 1} opened: ${JSON.stringify(await page.readRecordsSummary())}`);
-    }
-
-    if (!first_result_only && !result.stopped && result.pages_scanned < expectedPages) {
-        result.ended_early = true;
-        logger.info(
-            `Reached last page at ${result.pages_scanned} (expected ${expectedPages}) for ${label}`,
-        );
     }
 }

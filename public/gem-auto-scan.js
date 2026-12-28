@@ -3,7 +3,6 @@
     if (!form) return;
     const enabledInput = document.getElementById("gem-auto-scan-enabled");
     const hoursInput = document.getElementById("gem-auto-scan-hours");
-    const parallelInput = document.getElementById("gem-scan-parallel");
     const runAsSelect = document.getElementById("gem-auto-scan-run-as");
     const saveButton = document.getElementById("gem-auto-scan-save-btn");
     const statusEl = document.getElementById("gem-auto-scan-status");
@@ -23,7 +22,6 @@
         fillRunAs(settings.run_as_user_id);
         enabledInput.checked = settings.enabled;
         hoursInput.value = settings.interval_hours;
-        if (settings.parallel_browsers) parallelInput.value = settings.parallel_browsers;
         const when = (ms) => (ms ? window.getReadableDate("DD/MM/YYYY HH:mm", window.getIstDateTime(new Date(ms))) : "");
         statusEl.textContent = !settings.enabled
             ? "Off: scans only run when you press Scan GeM."
@@ -53,7 +51,6 @@
                 body: JSON.stringify({
                     enabled: enabledInput.checked,
                     interval_hours: Number(hoursInput.value),
-                    parallel_browsers: Number(parallelInput.value),
                     ...(runAsSelect.value ? { run_as_user_id: Number(runAsSelect.value) } : {}),
                 }),
             });

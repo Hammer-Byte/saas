@@ -42,7 +42,8 @@ import {
     notifyGemTenderQuoteRequested,
     notifyGemTendersBulkAssigned,
 } from "../libs/gem_tender_notify.js";
-import { enqueueGemScanJob } from "../libs/gem_scan_runner.js";
+import { createGemTenderScanAgentRun } from "../db/gem_tender_scan_agent_runs.js";
+import { createGemTenderScanRunItem } from "../db/gem_tender_scan_run_items.js";
 import {
     eligibilityFlags,
     eligibilityLabel,
@@ -1464,9 +1465,8 @@ export async function bulkSetGemTenderLock({ body, cookie, set }) {
 }
 
 /**
- * One-off GeM free-text search from the tenders list (Add tender).
- * One line = one search; first result only.
- * GeM bid numbers use advance-search #bno; other free text uses All Bids Contains.
+ * Add tender (tenders list): one scheduled scan per line, picked up by an agent.
+ * A GeM bid number is searched on advance-search, other text as an All Bids keyword.
  */
 export async function startGemAdhocTenderScan({ body, cookie, set }) {
     const auth = await requireGemTendersUser({ cookie, set });
@@ -1497,66 +1497,41 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         return { error: "At least one search text is required", processing: false };
     }
 
-    const bidNumberRe = /^GEM\/\d{4}\/B\/\d+$/i;
-    const keywords = queries.map((keyword) => {
-        const isBid = bidNumberRe.test(keyword);
-        return {
-            keyword,
-            exact_search: false,
-            search_mode: isBid ? "advance_search" : "all_bids",
-            first_result_only: true,
-        };
-    });
-
-    const runAiAnalysis = !!body?.run_ai_analysis;
-    // Services import each other both ways, so load the AI service lazily.
-    const aiService = runAiAnalysis ? await import("./gem_tender_ai_analysis.js") : null;
-    if (aiService) {
-        const setupError = await aiService.getGemTenderAiSetupError();
-        if (setupError) {
-            set.status = 400;
-            return { error: setupError, processing: false };
-        }
+    // One scan per text: a bid number or a keyword. They wait in the queue until an agent picks them up.
+    const runIds = [];
+    for (const query of queries) {
+        const runId = await createGemTenderScanRun({
+            keyword_count: 1,
+            created_by: currentUser.id,
+            scan_type: GEM_TENDER_SCAN_TYPES.ADHOC,
+            queued: true,
+        });
+        if (!runId) continue;
+        const isBidNumber = /^GEM\/\d{4}\/B\/\d+$/i.test(query);
+        await createGemTenderScanRunItem({
+            run_id: runId,
+            position: 0,
+            item_type: isBidNumber ? "tender_number" : "keyword",
+            label: query,
+            search_mode: isBidNumber ? "advance_search" : "all_bids",
+            status: "pending",
+            details: JSON.stringify({ categories: [] }),
+        });
+        await createGemTenderScanAgentRun({ run_id: runId });
+        runIds.push(runId);
     }
-
-    const runId = await createGemTenderScanRun({
-        keyword_count: keywords.length,
-        created_by: currentUser.id,
-        scan_type: GEM_TENDER_SCAN_TYPES.ADHOC,
-    });
-    if (!runId) {
+    if (!runIds.length) {
         set.status = 400;
-        return { error: "Failed to create scan run", processing: false };
-    }
-
-    const job = enqueueGemScanJob({
-        runId,
-        keywords,
-        createdBy: currentUser.id,
-        onInserted: aiService
-            ? (tenderIds) =>
-                  aiService.runGemTenderAiAnalysisForTenders({
-                      tenderIds,
-                      currentUser,
-                      scanRunId: runId,
-                  })
-            : null,
-    });
-    if (!job) {
-        set.status = 400;
-        return { error: "Failed to queue GeM scan", processing: false };
+        return { error: "Failed to create the scan", processing: false };
     }
 
     set.status = 202;
-    const label =
-        queries.length === 1
-            ? `“${queries[0]}”`
-            : `${queries.length} search texts`;
+    const label = queries.length === 1 ? `“${queries[0]}”` : `${queries.length} search texts`;
     return {
-        message: `Scan queued for ${label}. Matching tenders will be added shortly.`,
+        message: `Scan scheduled for ${label}. The tender is added when an agent picks it up.`,
         processing: true,
-        job_id: job.id,
         count: queries.length,
-        run: await getGemTenderScanRunById({ id: runId }),
+        run_ids: runIds,
+        run: await getGemTenderScanRunById({ id: runIds[0] }),
     };
 }

@@ -112,21 +112,6 @@ export async function resetGemTenderScanRunById({ id }) {
     });
 }
 
-/** Runs that were queued / running / stopping (i.e. not finished yet). */
-export async function getUnfinishedGemTenderScanRunIds() {
-    return await executeSQLQuery(
-        (sql) => sql`
-            SELECT id FROM GEM_TENDER_SCAN_RUNS
-            WHERE status IN ('queued', 'running', 'stopping')
-        `,
-    )
-        .then((result) => Array.from(result ?? []).map((row) => Number(row.id)))
-        .catch((error) => {
-            logger.error(`getUnfinishedGemTenderScanRunIds: ${error}`);
-            return [];
-        });
-}
-
 export async function hasActiveDateRangeGemScanRun() {
     return await executeSQLQuery(
         (sql) => sql`
@@ -143,20 +128,41 @@ export async function hasActiveDateRangeGemScanRun() {
         });
 }
 
-export async function recoverStaleGemTenderScanRuns({ finished_on }) {
-    const message = "Interrupted by server restart";
-    await executeSQLQuery(
-        (sql) => sql`
-            UPDATE GEM_TENDER_SCAN_RUNS
-            SET
-                status = 'failed',
-                error_message = ${message},
-                finished_on = ${finished_on}
-            WHERE status IN ('queued', 'running', 'stopping')
-        `,
-    ).catch((error) => {
-        logger.error(`recoverStaleGemTenderScanRuns: ${error}`);
-    });
+/**
+ * An agent takes the oldest queued GeM scan. The UPDATE only succeeds while the run is still queued, so two
+ * agents never get the same one. Returns the run id, or null when nothing is waiting.
+ */
+export async function claimNextQueuedGemTenderScanRun() {
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = await executeSQLQuery(
+            (sql) => sql`
+                SELECT id FROM GEM_TENDER_SCAN_RUNS
+                WHERE status = 'queued' AND scan_type IN ('date_range', 'adhoc')
+                ORDER BY id ASC
+                LIMIT 1
+            `,
+        )
+            .then((result) => (result.length ? Number(result[0].id) : null))
+            .catch((error) => {
+                logger.error(`claimNextQueuedGemTenderScanRun: ${error}`);
+                return null;
+            });
+        if (!candidate) return null;
+        const claimed = await executeSQLQuery(
+            (sql) => sql`
+                UPDATE GEM_TENDER_SCAN_RUNS
+                SET status = 'running', started_on = ${getIstDateTime()}
+                WHERE id = ${candidate} AND status = 'queued'
+            `,
+        )
+            .then((result) => Number(result?.affectedRows ?? result?.changes ?? 0) > 0)
+            .catch((error) => {
+                logger.error(`claimNextQueuedGemTenderScanRun: ${error}`);
+                return false;
+            });
+        if (claimed) return candidate;
+    }
+    return null;
 }
 
 export async function getGemTenderScanRunById({ id }) {
@@ -170,6 +176,9 @@ export async function getGemTenderScanRunById({ id }) {
                 TRIGGERS.source AS trigger_source,
                 TRIGGER_USERS.full_name AS triggered_by_name,
                 TRIGGER_USERS.email AS triggered_by_email,
+                AGENT_RUNS.total AS agent_total,
+                AGENT_RUNS.processed AS agent_processed,
+                AGENT_RUNS.agent_user_id,
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
@@ -179,6 +188,7 @@ export async function getGemTenderScanRunById({ id }) {
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
             LEFT JOIN GEM_TENDER_SCAN_RUN_TRIGGERS AS TRIGGERS ON TRIGGERS.run_id = GEM_TENDER_SCAN_RUNS.id
             LEFT JOIN USERS AS TRIGGER_USERS ON TRIGGER_USERS.id = TRIGGERS.triggered_by
+            LEFT JOIN GEM_TENDER_SCAN_AGENT_RUNS AS AGENT_RUNS ON AGENT_RUNS.run_id = GEM_TENDER_SCAN_RUNS.id
             WHERE GEM_TENDER_SCAN_RUNS.id = ${id}
         `,
     )
@@ -210,6 +220,8 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
                 TRIGGERS.source AS trigger_source,
                 TRIGGER_USERS.full_name AS triggered_by_name,
                 TRIGGER_USERS.email AS triggered_by_email,
+                AGENT_RUNS.total AS agent_total,
+                AGENT_RUNS.processed AS agent_processed,
                 TIMESTAMPDIFF(
                     SECOND,
                     GEM_TENDER_SCAN_RUNS.started_on,
@@ -219,6 +231,7 @@ export async function getAllGemTenderScanRuns({ from, to, includeIds = [] } = {}
             LEFT JOIN USERS ON USERS.id = GEM_TENDER_SCAN_RUNS.created_by
             LEFT JOIN GEM_TENDER_SCAN_RUN_TRIGGERS AS TRIGGERS ON TRIGGERS.run_id = GEM_TENDER_SCAN_RUNS.id
             LEFT JOIN USERS AS TRIGGER_USERS ON TRIGGER_USERS.id = TRIGGERS.triggered_by
+            LEFT JOIN GEM_TENDER_SCAN_AGENT_RUNS AS AGENT_RUNS ON AGENT_RUNS.run_id = GEM_TENDER_SCAN_RUNS.id
             LEFT JOIN (
                 SELECT
                     run_id,

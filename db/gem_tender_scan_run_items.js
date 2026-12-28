@@ -107,6 +107,17 @@ export async function updateGemTenderScanRunItemProgressById({
     });
 }
 
+/** The number of GeM records the agent found for the search (its "total"). */
+export async function updateGemTenderScanRunItemTotalRecordsById({ id, total_records }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_RUN_ITEMS SET total_records = ${total_records} WHERE id = ${id} AND status = 'running'
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemTenderScanRunItemTotalRecordsById: ${error}`);
+    });
+}
+
 export async function finishGemTenderScanRunItem({
     id,
     item_type,

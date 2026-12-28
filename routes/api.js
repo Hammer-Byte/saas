@@ -45,6 +45,7 @@ import contractClauses from "./apps/contract_clauses.js";
 import clauseSubclauses from "./apps/clause_subclauses.js";
 import gemTenderCategories from "./apps/gem_tender_categories.js";
 import gemPublicTexts from "./apps/gem_public_texts.js";
+import gemAgent from "./apps/gem_agent.js";
 import gemScanner from "./apps/gem_scanner.js";
 import gemTenderScanRuns from "./apps/gem_tender_scan_runs.js";
 import gemTenders from "./apps/gem_tenders.js";
@@ -140,6 +141,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
             .group("/clause-subclauses", clauseSubclauses)
             .group("/gem-tender-categories", gemTenderCategories)
             .group("/gem-public-texts", gemPublicTexts)
+            .group("/gem-agent", gemAgent)
             .group("/gem-scanner", gemScanner)
             .group("/gem-tender-scan-runs", gemTenderScanRuns)
             .group("/gem-tenders", gemTenders)

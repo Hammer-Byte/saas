@@ -10,15 +10,6 @@ export function defaultGemScanDateRange(now = new Date()) {
 }
 
 /**
- * Format for GeM Advance Search datepickers.
- * Live GeM uses jQuery UI dateFormat "yy-mm-dd" on #from_date_bid / #to_date_bid.
- */
-export function toGemDisplayDate(dateKey) {
-    if (!DATE_RE.test(String(dateKey || ""))) return null;
-    return String(dateKey);
-}
-
-/**
  * Validate and normalize a scan date range.
  * @returns {{ ok: true, start: string, end: string } | { ok: false, error: string }}
  */

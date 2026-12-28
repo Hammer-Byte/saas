@@ -121,10 +121,14 @@
             }</td>
             <td class="text-end fw-semibold">${num(run.tender_count)}${
                 isAiRun(run) ? ' <span class="text-secondary small fw-normal">analyzed</span>' : ""
+            }${
+                num(run.agent_total)
+                    ? `<div class="text-secondary small fw-normal">${num(run.agent_processed)} of ${num(run.agent_total)} processed</div>`
+                    : ""
             }</td>
             <td class="text-nowrap">${
                 waiting(run)
-                    ? '<span class="text-secondary">Waiting in queue</span>'
+                    ? '<span class="text-secondary">Waiting for an agent</span>'
                     : `${escapeHtml(formatDuration(run.duration_seconds))}${
                           isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
                       }`
@@ -508,8 +512,8 @@
         if (!flat.length) {
             const searching = runActive
                 ? items.some((item) => item.status === "pending")
-                    ? "Coming up next."
-                    : "Searching GeM…"
+                    ? "Waiting for an agent to pick this scan up."
+                    : "The agent is searching GeM…"
                 : "No tenders found.";
             return `<p class="text-secondary small mb-0">${searching}</p>`;
         }
@@ -706,7 +710,7 @@
                   ],
             ["Started by", starter],
             ...(triggerOf(run) ? [["Triggered by", triggerOf(run)]] : []),
-            ["Started", waiting(run) ? "Waiting in queue" : getReadableDate(DATE_FORMAT, run.started_on) || "—"],
+            ["Started", waiting(run) ? "Waiting for an agent" : getReadableDate(DATE_FORMAT, run.started_on) || "—"],
             [
                 "Finished",
                 waiting(run) && isActive(run)

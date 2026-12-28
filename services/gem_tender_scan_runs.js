@@ -5,18 +5,19 @@ import {
     getGemTenderAiBatchItemsByRunId,
 } from "../db/gem_tender_ai_batches.js";
 import { getGemTenderRowIdsByTenderIds } from "../db/gem_tenders.js";
-import { getGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
+import { resetGemTenderScanAgentRunByRunId } from "../db/gem_tender_scan_agent_runs.js";
+import {
+    closeUnfinishedGemTenderScanRunItems,
+    getGemTenderScanRunItemsByRunId,
+    resetGemTenderScanRunItemsByRunId,
+} from "../db/gem_tender_scan_run_items.js";
 import {
     getAllGemTenderScanRuns,
     getGemTenderScanRunById,
+    resetGemTenderScanRunById,
     updateGemTenderScanRunById,
 } from "../db/gem_tender_scan_runs.js";
-import { getIstDate, parseQueryDate } from "../libs/date.js";
-import { getAllActiveGemSearchKeywordGroups } from "../db/gem_tender_category_search_keywords.js";
-import { startGemKeywordScanJob } from "./gem_scanner.js";
-import { resetGemTenderScanRunById } from "../db/gem_tender_scan_runs.js";
-import { resetGemTenderScanRunItemsByRunId } from "../db/gem_tender_scan_run_items.js";
-import { requestGemScanStop } from "../libs/gem_scan_runner.js";
+import { getIstDate, getIstDateTime, parseQueryDate } from "../libs/date.js";
 import {
     GEM_SCANNER_FEATURES,
     requireGemScannerAuthority,
@@ -171,35 +172,44 @@ export async function stopGemTenderScanRun({ params, cookie, set }) {
         return { error: "This scan has already finished" };
     }
 
-    // Register the request first so the runner never overwrites "stopping" with "running".
-    requestGemScanStop(run.id);
-    if (run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
+    // A queued scan has no agent yet: it stops at once. A running one is told on the agent's next report.
+    const stoppedAtOnce = run.status === GEM_TENDER_SCAN_STATUSES.QUEUED;
+    if (stoppedAtOnce) {
+        const now = getIstDateTime();
         await updateGemTenderScanRunById({
             id: run.id,
-            status: GEM_TENDER_SCAN_STATUSES.STOPPING,
+            status: GEM_TENDER_SCAN_STATUSES.STOPPED,
+            error_message: "Stopped by user before an agent picked it up",
+            finished_on: now,
         });
+        await closeUnfinishedGemTenderScanRunItems({ run_id: run.id, finished_on: now });
+    } else if (run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
+        await updateGemTenderScanRunById({ id: run.id, status: GEM_TENDER_SCAN_STATUSES.STOPPING });
     }
 
     set.status = 202;
     return {
-        message: "Stopping the scan. Tenders already added are kept.",
+        message: stoppedAtOnce
+            ? "Scan stopped."
+            : "Stopping the scan. The agent stops after the tender it is working on; tenders already added are kept.",
         run: await getGemTenderScanRunById({ id: run.id }),
     };
 }
 
 /** Start a failed or stopped keyword scan again: the same run goes back to the queue. */
 export async function retryGemTenderScanRun({ params, cookie, set }) {
-    const currentUser = await requireGemScannerAuthority({ cookie, set, all: [GEM_SCANNER_FEATURES.START_SCAN] });
-    if (!currentUser) return scannerAuthError(set);
+    if (!(await requireGemScannerAuthority({ cookie, set, all: [GEM_SCANNER_FEATURES.START_SCAN] }))) {
+        return scannerAuthError(set);
+    }
 
     const run = await getGemTenderScanRunById({ id: params.id });
     if (!run) {
         set.status = 404;
         return { error: "Scan run not found" };
     }
-    if (run.scan_type !== GEM_TENDER_SCAN_TYPES.DATE_RANGE || !run.date_start || !run.date_end) {
+    if (![GEM_TENDER_SCAN_TYPES.DATE_RANGE, GEM_TENDER_SCAN_TYPES.ADHOC].includes(run.scan_type)) {
         set.status = 400;
-        return { error: "Only a GeM keyword scan can be retried" };
+        return { error: "Only a GeM scan can be retried" };
     }
     if (
         [GEM_TENDER_SCAN_STATUSES.QUEUED, GEM_TENDER_SCAN_STATUSES.RUNNING, GEM_TENDER_SCAN_STATUSES.STOPPING].includes(
@@ -215,37 +225,16 @@ export async function retryGemTenderScanRun({ params, cookie, set }) {
         set.status = 400;
         return { error: "This scan has no keyword to retry" };
     }
-    const groups = await getAllActiveGemSearchKeywordGroups({});
-    const group = (groups || []).find(
-        (candidate) => candidate.keyword.toLowerCase() === String(savedItem.label).trim().toLowerCase(),
-    );
-    if (!group) {
-        set.status = 400;
-        return { error: `“${savedItem.label}” is no longer an active category search keyword` };
-    }
-    // Same categories as the original scan when they are still linked to the keyword.
-    const savedCategoryNames = parseItemDetails(savedItem).categories || [];
-    const sameCategories = group.categories.filter((category) => savedCategoryNames.includes(category.name));
-    const retryGroup = {
-        keyword: group.keyword,
-        categories: sameCategories.length ? sameCategories : group.categories,
-    };
-    // The same run starts over: its results are cleared and it goes back to the queue.
+    // The same run starts over: its results are cleared and it waits for an agent again.
     await resetGemTenderScanRunById({ id: run.id });
     await resetGemTenderScanRunItemsByRunId({
         run_id: run.id,
-        details: JSON.stringify({ categories: retryGroup.categories.map((category) => category.name) }),
+        details: JSON.stringify({ categories: parseItemDetails(savedItem).categories || [] }),
     });
-    startGemKeywordScanJob({
-        runId: run.id,
-        group: retryGroup,
-        start: String(run.date_start).slice(0, 10),
-        end: String(run.date_end).slice(0, 10),
-        createdBy: Number(run.created_by) >= 1 ? Number(run.created_by) : currentUser.id,
-    });
+    await resetGemTenderScanAgentRunByRunId({ run_id: run.id });
     set.status = 202;
     return {
-        message: `Scan #${run.id} queued again for “${group.keyword}”`,
+        message: `Scan #${run.id} scheduled again for “${savedItem.label}”. It starts when an agent picks it up.`,
         run: await getGemTenderScanRunById({ id: run.id }),
     };
 }

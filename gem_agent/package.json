@@ -1,0 +1,7 @@
+{
+    "name": "gem-agent",
+    "private": true,
+    "type": "module",
+    "scripts": { "start": "bun agent.js" },
+    "dependencies": { "selenium-webdriver": "^4.35.0" }
+}
