@@ -7,7 +7,7 @@ import { readArgs } from "./args.js";
 import { AuthError, createApi, RunLostError } from "./api.js";
 import { color, log, shortError } from "./console.js";
 import { runScan } from "./run.js";
-import { openSentLog } from "./sent_log.js";
+import { openSentLog, SENT_FILE } from "./sent_log.js";
 
 const IDLE_WAIT_MS = 300000; // nothing scheduled: ask again in 5 minutes
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,6 +21,7 @@ async function openBrowser(show) {
 const { token, host, show } = readArgs(process.argv.slice(2));
 const api = createApi({ host, token });
 const sentLog = openSentLog();
+log(`Sent tenders are remembered in ${SENT_FILE}`);
 let driver = null;
 let currentRun = null;
 

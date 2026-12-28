@@ -133,6 +133,7 @@ export default function (app) {
         .post("/adhoc-scan", startGemAdhocTenderScan, {
             body: t.Object({
                 query: t.Optional(t.String({ minLength: 1, maxLength: 20000 })),
+                run_ai_analysis: t.Optional(t.Boolean()),
                 queries: t.Optional(
                     t.Array(t.String({ minLength: 1, maxLength: 255 }), {
                         minItems: 1,
@@ -142,7 +143,7 @@ export default function (app) {
             }),
             detail: {
                 tags: ["GEM Tenders"],
-                summary: "Schedule a GeM scan (agent run) for each bid number or search text",
+                summary: "Search GeM for each bid number or search text and add the first matching tender (background, not a scan)",
             },
         })
         .post("/:id/file", fileGemTender, {

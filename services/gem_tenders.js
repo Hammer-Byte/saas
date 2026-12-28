@@ -7,7 +7,6 @@ import {
     GEM_TENDER_PRIORITIES,
     GEM_TENDER_PRIORITY_LABELS,
     gemTenderTypeLabel,
-    GEM_TENDER_SCAN_TYPES,
     GEM_TENDER_STAGE_LABELS,
     GEM_TENDER_STAGES,
 } from "../constants.js";
@@ -23,10 +22,6 @@ import {
     updateGemTenderById,
 } from "../db/gem_tenders.js";
 import { getGemTenderCategoryById } from "../db/gem_tender_categories.js";
-import {
-    createGemTenderScanRun,
-    getGemTenderScanRunById,
-} from "../db/gem_tender_scan_runs.js";
 import { replaceGemTenderAssignedCategories } from "../db/gem_tender_assigned_categories.js";
 import {
     getGemVendorIdsMappedToCategories,
@@ -42,8 +37,6 @@ import {
     notifyGemTenderQuoteRequested,
     notifyGemTendersBulkAssigned,
 } from "../libs/gem_tender_notify.js";
-import { createGemTenderScanAgentRun } from "../db/gem_tender_scan_agent_runs.js";
-import { createGemTenderScanRunItem } from "../db/gem_tender_scan_run_items.js";
 import {
     eligibilityFlags,
     eligibilityLabel,
@@ -1465,8 +1458,9 @@ export async function bulkSetGemTenderLock({ body, cookie, set }) {
 }
 
 /**
- * Add tender (tenders list): one scheduled scan per line, picked up by an agent.
- * A GeM bid number is searched on advance-search, other text as an All Bids keyword.
+ * Add tenders (tenders list): each line is searched on GeM by this server's own browser and the first
+ * matching tender is added. A GeM bid number uses advance-search, other text an All Bids keyword.
+ * Runs in the background and is not part of the scan History.
  */
 export async function startGemAdhocTenderScan({ body, cookie, set }) {
     const auth = await requireGemTendersUser({ cookie, set });
@@ -1497,41 +1491,15 @@ export async function startGemAdhocTenderScan({ body, cookie, set }) {
         return { error: "At least one search text is required", processing: false };
     }
 
-    // One scan per text: a bid number or a keyword. They wait in the queue until an agent picks them up.
-    const runIds = [];
-    for (const query of queries) {
-        const runId = await createGemTenderScanRun({
-            keyword_count: 1,
-            created_by: currentUser.id,
-            scan_type: GEM_TENDER_SCAN_TYPES.ADHOC,
-            queued: true,
-        });
-        if (!runId) continue;
-        const isBidNumber = /^GEM\/\d{4}\/B\/\d+$/i.test(query);
-        await createGemTenderScanRunItem({
-            run_id: runId,
-            position: 0,
-            item_type: isBidNumber ? "tender_number" : "keyword",
-            label: query,
-            search_mode: isBidNumber ? "advance_search" : "all_bids",
-            status: "pending",
-            details: JSON.stringify({ categories: [] }),
-        });
-        await createGemTenderScanAgentRun({ run_id: runId });
-        runIds.push(runId);
-    }
-    if (!runIds.length) {
-        set.status = 400;
-        return { error: "Failed to create the scan", processing: false };
-    }
+    // Searched on this server's own browser, in the background; this is not a scan, so there is no History entry.
+    const { addGemTendersBySearch } = await import("./gem_tender_search_add.js");
+    addGemTendersBySearch({ queries, currentUser, runAiAnalysis: !!body?.run_ai_analysis });
 
     set.status = 202;
     const label = queries.length === 1 ? `“${queries[0]}”` : `${queries.length} search texts`;
     return {
-        message: `Scan scheduled for ${label}. The tender is added when an agent picks it up.`,
+        message: `Searching GeM for ${label}. Matching tenders will appear in the list shortly.`,
         processing: true,
         count: queries.length,
-        run_ids: runIds,
-        run: await getGemTenderScanRunById({ id: runIds[0] }),
     };
 }

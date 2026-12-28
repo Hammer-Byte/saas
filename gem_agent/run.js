@@ -1,7 +1,7 @@
 import { AuthError, RunLostError } from "./api.js";
 import { color, log, shortError } from "./console.js";
 import { downloadTenderFiles } from "./gem_files.js";
-import { GemAllBidsPage, GemPage } from "./gem_pom.js";
+import { GemAllBidsPage } from "./gem_pom.js";
 
 export const GEM_URL = "https://bidplus.gem.gov.in";
 const HEARTBEAT_MS = 30000;
@@ -26,30 +26,12 @@ function cardDates(cardText) {
 const isReverseAuction = (cardText) =>
     /RA\s*NO\s*:/i.test(cardText) || (/Bid\s*No\.?\s*:/i.test(cardText) && /GEM\/\d{4}\/R\//i.test(cardText));
 
-/** Opens GeM and enters the search of the scheduled run. */
+/** Opens GeM and enters the keyword search (with the Bid End Date range) of the scheduled run. */
 function searchOf(driver, run) {
-    if (run.mode === "bid_number") {
-        const page = new GemPage(driver, GEM_URL);
-        return {
-            page,
-            enter: async () => {
-                await page.open();
-                await page.setBidNumber(run.keyword);
-            },
-        };
-    }
     const page = new GemAllBidsPage(driver, GEM_URL);
     return {
         page,
-        enter: async () => {
-            if (run.start && run.end) {
-                await page.prepareKeywordSearch({ keyword: run.keyword, exactSearch: false, start: run.start, end: run.end });
-                return;
-            }
-            await page.open();
-            await page.selectSearchType(false);
-            await page.setKeyword(run.keyword);
-        },
+        enter: () => page.prepareKeywordSearch({ keyword: run.keyword, exactSearch: false, start: run.start, end: run.end }),
     };
 }
 

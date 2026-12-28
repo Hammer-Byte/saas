@@ -137,7 +137,7 @@ export async function claimNextQueuedGemTenderScanRun() {
         const candidate = await executeSQLQuery(
             (sql) => sql`
                 SELECT id FROM GEM_TENDER_SCAN_RUNS
-                WHERE status = 'queued' AND scan_type IN ('date_range', 'adhoc')
+                WHERE status = 'queued' AND scan_type = 'date_range'
                 ORDER BY id ASC
                 LIMIT 1
             `,

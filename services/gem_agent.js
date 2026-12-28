@@ -29,7 +29,6 @@ import { GEM_SCANNER_FEATURES, requireGemScannerAuthority, scannerAuthError } fr
 /** An agent that has not reported for this long is considered gone. */
 const AGENT_SILENCE_MINUTES = 5;
 const ROWS_LIMIT = 2000;
-const BID_NUMBER = /^GEM\/\d{4}\/B\/\d+$/i;
 const ACTIVE_STATUSES = [GEM_TENDER_SCAN_STATUSES.RUNNING, GEM_TENDER_SCAN_STATUSES.STOPPING];
 
 const ROW_KIND_COUNTERS = {
@@ -153,7 +152,6 @@ export async function claimGemAgentRun({ cookie, set }) {
     return {
         run: {
             id: runId,
-            mode: BID_NUMBER.test(String(item?.label || "").trim()) ? "bid_number" : "keyword",
             keyword: item?.label || "",
             start: run.date_start ? String(run.date_start).slice(0, 10) : null,
             end: run.date_end ? String(run.date_end).slice(0, 10) : null,

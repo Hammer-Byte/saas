@@ -19,7 +19,7 @@ async function readUploadedFile(file) {
 }
 
 /** The AI scope check every tender goes through; same rules as the scan's instant check. */
-async function runIngestAiAnalysis({ tenderRowId, currentUser }) {
+export async function runIngestAiAnalysis({ tenderRowId, currentUser }) {
     const tender = await getGemTenderById({ id: tenderRowId });
     if (!tender) return { error: "Tender not found after adding" };
     if (isGemTenderAiAnalysisDone(await getAllGemTenderAiAnalysisRunsByTenderId({ tender_id: tender.id }))) {

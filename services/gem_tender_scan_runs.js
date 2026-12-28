@@ -207,7 +207,7 @@ export async function retryGemTenderScanRun({ params, cookie, set }) {
         set.status = 404;
         return { error: "Scan run not found" };
     }
-    if (![GEM_TENDER_SCAN_TYPES.DATE_RANGE, GEM_TENDER_SCAN_TYPES.ADHOC].includes(run.scan_type)) {
+    if (run.scan_type !== GEM_TENDER_SCAN_TYPES.DATE_RANGE) {
         set.status = 400;
         return { error: "Only a GeM scan can be retried" };
     }
