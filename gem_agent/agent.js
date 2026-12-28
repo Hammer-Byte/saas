@@ -25,17 +25,33 @@ log(`Sent tenders are remembered in ${SENT_FILE}`);
 let driver = null;
 let currentRun = null;
 
+/** Quits Firefox and its driver process; never waits more than 10 seconds on a stuck browser. */
 const closeBrowser = async () => {
-    await driver?.quit().catch(() => {});
+    const closing = driver;
     driver = null;
+    if (!closing) return;
+    await Promise.race([closing.quit().catch(() => {}), sleep(10000)]);
 };
 
-// Ctrl+C: let go of the scan; it keeps running on the server, waiting for an agent (this one later, or another) to carry on.
-process.on("SIGINT", async () => {
-    console.log("\nStopping…");
-    if (currentRun) await api.finish(currentRun.id, { released: true }).catch(() => {});
+// Whatever ends the agent (Ctrl+C, terminal closed, kill, a crash): let go of the scan, so it keeps running on the
+// server waiting for an agent (this one later, or another) to carry on, and close the browser so nothing stays in memory.
+let shuttingDown = false;
+async function shutdown(reason, code) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`\nStopping (${reason})…`);
+    if (currentRun) await Promise.race([api.finish(currentRun.id, { released: true }).catch(() => {}), sleep(5000)]);
     await closeBrowser();
-    process.exit(130);
+    process.exit(code);
+}
+for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.on(signal, () => shutdown(signal, code));
+process.on("uncaughtException", (error) => {
+    console.log(color.red(`Unexpected error: ${shortError(error)}`));
+    shutdown("unexpected error", 1);
+});
+process.on("unhandledRejection", (error) => {
+    console.log(color.red(`Unexpected error: ${shortError(error)}`));
+    shutdown("unexpected error", 1);
 });
 
 /** One scheduled scan from start to finish; whatever happens, the server is told how it ended. */
@@ -66,6 +82,7 @@ try {
             return null;
         });
         if (!run) {
+            await closeBrowser(); // nothing to do: do not keep Firefox in memory while waiting
             log("No scheduled scan. Checking again in 5 minutes…");
             await sleep(IDLE_WAIT_MS);
             continue;

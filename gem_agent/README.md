@@ -7,6 +7,10 @@ completed when both match. If the agent is closed or stops reporting for 5 minut
 "Waiting for an agent"; the next agent that starts carries on with it first (tenders already sent are skipped using
 `sent_tenders.json`, so keep that file if you want a quick resume).
 
+When the agent ends for any reason it closes its Firefox: Ctrl+C, terminal closed, `kill`, or a crash. Firefox is also closed
+after every scan failure and while the agent waits for the next scan. Only a hard kill (`kill -9`, power loss) cannot clean up;
+if that happens, end the leftover `geckodriver` / `firefox` processes (`pkill geckodriver; pkill firefox` closes all of them).
+
 Needs [Bun](https://bun.sh) and Firefox.
 
 ```bash
