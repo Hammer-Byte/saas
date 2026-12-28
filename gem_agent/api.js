@@ -36,8 +36,8 @@ export function createApi({ host, token }) {
             if (status !== 200) throw new Error(body?.error || `progress failed (HTTP ${status})`);
             return !!body.stop;
         },
-        async finish(runId, { error, stopped } = {}) {
-            const { status, body } = await call(`gem-agent/runs/${runId}/finish`, { json: { ...(error ? { error: error.slice(0, 500) } : {}), ...(stopped ? { stopped: true } : {}) } });
+        async finish(runId, { error, stopped, released } = {}) {
+            const { status, body } = await call(`gem-agent/runs/${runId}/finish`, { json: { ...(error ? { error: error.slice(0, 500) } : {}), ...(stopped ? { stopped: true } : {}), ...(released ? { released: true } : {}) } });
             return status === 200 ? body.status : null;
         },
         /** Sends one tender with its files. */

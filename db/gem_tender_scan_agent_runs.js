@@ -74,6 +74,7 @@ export async function getAllStaleGemTenderScanAgentRuns({ before }) {
             INNER JOIN GEM_TENDER_SCAN_RUNS AS RUNS ON RUNS.id = AGENT_RUNS.run_id
             WHERE RUNS.status IN ('running', 'stopping')
               AND AGENT_RUNS.last_seen_on < ${before}
+            ORDER BY AGENT_RUNS.run_id ASC
         `,
     )
         .then((result) => Array.from(result ?? []))
@@ -81,4 +82,57 @@ export async function getAllStaleGemTenderScanAgentRuns({ before }) {
             logger.error(`getAllStaleGemTenderScanAgentRuns: ${error}`);
             return [];
         });
+}
+
+/** Running GeM scans whose agent went quiet since `before`: they wait for an agent to carry on. Oldest first. */
+export async function getAllWaitingGemTenderScanAgentRuns({ before }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT AGENT_RUNS.run_id
+            FROM GEM_TENDER_SCAN_AGENT_RUNS AS AGENT_RUNS
+            INNER JOIN GEM_TENDER_SCAN_RUNS AS RUNS ON RUNS.id = AGENT_RUNS.run_id
+            WHERE RUNS.status = 'running'
+              AND RUNS.scan_type = 'date_range'
+              AND AGENT_RUNS.last_seen_on < ${before}
+            ORDER BY AGENT_RUNS.run_id ASC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getAllWaitingGemTenderScanAgentRuns: ${error}`);
+            return [];
+        });
+}
+
+/**
+ * A new agent carries on with a scan whose agent went quiet. The UPDATE only succeeds while the run is still quiet
+ * since `before`, so two agents never take the same scan. Returns true when this agent got it.
+ */
+export async function updateGemTenderScanAgentRunTakeOverByRunId({ run_id, agent_user_id, before }) {
+    const now = getIstDateTime();
+    return await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_AGENT_RUNS
+            SET agent_user_id = ${agent_user_id}, claimed_on = ${now}, last_seen_on = ${now}
+            WHERE run_id = ${run_id} AND last_seen_on < ${before}
+        `,
+    )
+        .then((result) => Number(result?.affectedRows ?? result?.changes ?? 0) > 0)
+        .catch((error) => {
+            logger.error(`updateGemTenderScanAgentRunTakeOverByRunId: ${error}`);
+            return false;
+        });
+}
+
+/** The agent let go of its scan (closed): it counts as quiet from the start of time, so any agent may take it. */
+export async function updateGemTenderScanAgentRunReleaseByRunId({ run_id }) {
+    await executeSQLQuery(
+        (sql) => sql`
+            UPDATE GEM_TENDER_SCAN_AGENT_RUNS
+            SET last_seen_on = ${getIstDateTime(new Date(0))}
+            WHERE run_id = ${run_id}
+        `,
+    ).catch((error) => {
+        logger.error(`updateGemTenderScanAgentRunReleaseByRunId: ${error}`);
+    });
 }

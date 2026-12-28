@@ -30,10 +30,10 @@ const closeBrowser = async () => {
     driver = null;
 };
 
-// Ctrl+C: tell the server this scan is over, so it does not wait for the 5-minute silence check.
+// Ctrl+C: let go of the scan; it keeps running on the server, waiting for an agent (this one later, or another) to carry on.
 process.on("SIGINT", async () => {
     console.log("\nStopping…");
-    if (currentRun) await api.finish(currentRun.id, { error: "The agent was closed" }).catch(() => {});
+    if (currentRun) await api.finish(currentRun.id, { released: true }).catch(() => {});
     await closeBrowser();
     process.exit(130);
 });

@@ -55,6 +55,8 @@
     const isActive = (run) => ACTIVE_STATUSES.has(run.status);
     // Queued and not started yet: the time only starts counting when the scan really begins.
     const waiting = (run) => run.status === "queued" || !run.started_on;
+    // A running scan whose agent went quiet; the next agent carries on with it.
+    const agentGone = (run) => run.status === "running" && String(run.error_message || "").startsWith("Waiting for an agent");
 
     function statusBadge(run) {
         const spinner = run.status === "running" || run.status === "stopping"
@@ -131,7 +133,7 @@
                     ? '<span class="text-secondary">Waiting for an agent</span>'
                     : `${escapeHtml(formatDuration(run.duration_seconds))}${
                           isActive(run) ? ' <span class="text-secondary small">so far</span>' : ""
-                      }`
+                      }${agentGone(run) ? '<div class="text-warning-emphasis small">Waiting for an agent</div>' : ""}`
             }</td>
             <td class="text-end text-nowrap">
                 ${stopButton(run)}${retryButton(run)}

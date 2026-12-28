@@ -10,7 +10,7 @@ const TAGS = ["GEM Agent"];
 export default function (app) {
     return app
         .post("/claim", claimGemAgentRun, {
-            detail: { tags: TAGS, summary: "The agent takes the oldest queued GeM scan (run: null when none is waiting)" },
+            detail: { tags: TAGS, summary: "The agent carries on with a scan that lost its agent, else takes the oldest queued GeM scan (run: null when none)" },
         })
         .post("/runs/:id/progress", updateGemAgentRunProgress, {
             params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
@@ -33,7 +33,8 @@ export default function (app) {
             body: t.Object({
                 error: t.Optional(t.String({ maxLength: 500 })),
                 stopped: t.Optional(t.Boolean()),
+                released: t.Optional(t.Boolean()),
             }),
-            detail: { tags: TAGS, summary: "The agent ends its scan; the server sets the final status from total / processed" },
+            detail: { tags: TAGS, summary: "The agent ends its scan (the server sets the final status from total / processed) or lets go of it (released: the scan waits for an agent)" },
         });
 }

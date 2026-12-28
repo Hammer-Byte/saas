@@ -3,9 +3,12 @@ import { GEM_TENDER_SCAN_STATUSES } from "../constants.js";
 import { createGemTenderAiBatch, createGemTenderAiBatchItem, getGemTenderAiBatchByRunId } from "../db/gem_tender_ai_batches.js";
 import {
     getAllStaleGemTenderScanAgentRuns,
+    getAllWaitingGemTenderScanAgentRuns,
     getGemTenderScanAgentRunByRunId,
     updateGemTenderScanAgentRunClaimByRunId,
     updateGemTenderScanAgentRunProgressByRunId,
+    updateGemTenderScanAgentRunReleaseByRunId,
+    updateGemTenderScanAgentRunTakeOverByRunId,
 } from "../db/gem_tender_scan_agent_runs.js";
 import {
     finishGemTenderScanRunItem,
@@ -29,6 +32,9 @@ import { GEM_SCANNER_FEATURES, requireGemScannerAuthority, scannerAuthError } fr
 /** An agent that has not reported for this long is considered gone. */
 const AGENT_SILENCE_MINUTES = 5;
 const ROWS_LIMIT = 2000;
+/** Shown on a running scan whose agent is gone (the History page looks for this text). */
+const WAITING_NOTE = "Waiting for an agent — the last agent stopped reporting";
+const silenceLimit = () => getIstDateTime(new Date(Date.now() - AGENT_SILENCE_MINUTES * 60000));
 const ACTIVE_STATUSES = [GEM_TENDER_SCAN_STATUSES.RUNNING, GEM_TENDER_SCAN_STATUSES.STOPPING];
 
 const ROW_KIND_COUNTERS = {
@@ -82,6 +88,8 @@ export async function recordGemAgentRunTender({ run_id, page = 0, tender_id = nu
     if (!item || item.status !== "running") return;
     const details = parseItemDetails(item);
     const rows = Array.isArray(details.rows) ? details.rows : [];
+    // A scan carried on by another agent walks the list again: a tender it skips as already sent keeps its first row.
+    if (kind === "existing" && tender_id && rows.some((row) => row.tender_id === tender_id && row.kind !== "failed")) return;
     if (rows.length < ROWS_LIMIT) rows.push({ page, tender_id, kind, note });
     details.rows = rows;
     if (kind === "failed") details.failed = [...(details.failed || []), { tender_id, error: note }].slice(0, 200);
@@ -136,19 +144,35 @@ export async function recordGemAgentRunAi({ run_id, gem_tender_row_id, tender_id
     }
 }
 
-/** POST /gem-agent/claim: the agent takes the oldest queued scan. */
+/** A scan whose agent went quiet is carried on by the agent that asks next (before any queued scan). */
+async function takeOverWaitingGemAgentRun({ currentUser }) {
+    const before = silenceLimit();
+    for (const waiting of await getAllWaitingGemTenderScanAgentRuns({ before })) {
+        if (await updateGemTenderScanAgentRunTakeOverByRunId({ run_id: waiting.run_id, agent_user_id: currentUser.id, before })) {
+            await updateGemTenderScanRunById({ id: waiting.run_id, error_message: null });
+            return waiting.run_id;
+        }
+    }
+    return null;
+}
+
+/** POST /gem-agent/claim: the agent carries on with a scan that lost its agent, else takes the oldest queued scan. */
 export async function claimGemAgentRun({ cookie, set }) {
     const currentUser = await requireAgentUser({ cookie, set });
     if (!currentUser) return scannerAuthError(set);
 
-    const runId = await claimNextQueuedGemTenderScanRun();
+    let runId = await takeOverWaitingGemAgentRun({ currentUser });
+    const tookOver = !!runId;
+    if (!runId) runId = await claimNextQueuedGemTenderScanRun();
     if (!runId) return { run: null };
     const run = await getGemTenderScanRunById({ id: runId });
     const [item] = await getGemTenderScanRunItemsByRunId({ run_id: runId });
     const agentRun = await getGemTenderScanAgentRunByRunId({ run_id: runId });
-    await updateGemTenderScanAgentRunClaimByRunId({ run_id: runId, agent_user_id: currentUser.id });
-    if (item) await startGemTenderScanRunItemById({ id: item.id, started_on: getIstDateTime() });
-    logger.info(`gem agent: ${currentUser.email} took scan #${runId} “${item?.label}”`);
+    if (!tookOver) {
+        await updateGemTenderScanAgentRunClaimByRunId({ run_id: runId, agent_user_id: currentUser.id });
+        if (item) await startGemTenderScanRunItemById({ id: item.id, started_on: getIstDateTime() });
+    }
+    logger.info(`gem agent: ${currentUser.email} ${tookOver ? "carries on with" : "took"} scan #${runId} “${item?.label}”`);
     return {
         run: {
             id: runId,
@@ -237,6 +261,13 @@ export async function finishGemAgentRun({ params, body, cookie, set }) {
     if (!resolved) return { error: set.status === 404 ? "Scan run not found" : "This scan is not running for you" };
     const { run, agentRun, item } = resolved;
 
+    // The agent was closed: the scan keeps running and waits for an agent to carry on (unless the user had pressed Stop).
+    if (body.released && !body.error && !body.stopped && run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
+        await updateGemTenderScanAgentRunReleaseByRunId({ run_id: run.id });
+        await updateGemTenderScanRunById({ id: run.id, error_message: WAITING_NOTE });
+        return { status: run.status };
+    }
+
     let status;
     let message = "";
     if (body.error) {
@@ -255,16 +286,19 @@ export async function finishGemAgentRun({ params, body, cookie, set }) {
     return { status };
 }
 
-/** Runs whose agent went quiet: running ones failed, stopping ones stopped. Called by the watch timer. */
-export async function failStaleGemAgentRuns() {
-    const before = getIstDateTime(new Date(Date.now() - AGENT_SILENCE_MINUTES * 60000));
-    for (const stale of await getAllStaleGemTenderScanAgentRuns({ before })) {
+/**
+ * Runs whose agent went quiet: a running scan stays running and is marked as waiting for an agent (the next agent
+ * carries on with it); a stopping one ends as stopped. Called by the watch timer.
+ */
+export async function markStaleGemAgentRuns() {
+    for (const stale of await getAllStaleGemTenderScanAgentRuns({ before: silenceLimit() })) {
         const run = await getGemTenderScanRunById({ id: stale.run_id });
-        if (!run || !ACTIVE_STATUSES.includes(run.status)) continue;
-        await closeGemAgentRun({
-            run,
-            status: run.status === GEM_TENDER_SCAN_STATUSES.STOPPING ? GEM_TENDER_SCAN_STATUSES.STOPPED : GEM_TENDER_SCAN_STATUSES.FAILED,
-            message: run.status === GEM_TENDER_SCAN_STATUSES.STOPPING ? "Stopped by user" : `The agent stopped reporting for ${AGENT_SILENCE_MINUTES} minutes`,
-        });
+        if (!run) continue;
+        if (run.status === GEM_TENDER_SCAN_STATUSES.STOPPING) {
+            await closeGemAgentRun({ run, status: GEM_TENDER_SCAN_STATUSES.STOPPED, message: "Stopped by user" });
+        } else if (run.status === GEM_TENDER_SCAN_STATUSES.RUNNING && run.error_message !== WAITING_NOTE) {
+            await updateGemTenderScanRunById({ id: run.id, error_message: WAITING_NOTE });
+            logger.info(`gem scan ${run.id}: ${WAITING_NOTE}`);
+        }
     }
 }
