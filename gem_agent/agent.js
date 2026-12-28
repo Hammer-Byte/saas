@@ -7,6 +7,7 @@ import { readArgs } from "./args.js";
 import { AuthError, createApi, RunLostError } from "./api.js";
 import { color, log, shortError } from "./console.js";
 import { runScan } from "./run.js";
+import { openSentLog } from "./sent_log.js";
 
 const IDLE_WAIT_MS = 300000; // nothing scheduled: ask again in 5 minutes
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -19,6 +20,7 @@ async function openBrowser(show) {
 
 const { token, host, show } = readArgs(process.argv.slice(2));
 const api = createApi({ host, token });
+const sentLog = openSentLog();
 let driver = null;
 let currentRun = null;
 
@@ -41,7 +43,7 @@ async function work(run) {
     log(color.bold(`Scan #${run.id}: ${run.keyword}`) + color.dim(run.start ? ` · bid end ${run.start} → ${run.end}` : ""));
     try {
         driver ||= await openBrowser(show);
-        const outcome = await runScan({ driver, api, run });
+        const outcome = await runScan({ driver, api, run, sentLog });
         const status = await api.finish(run.id, { stopped: outcome === "stopped" });
         log(`Scan #${run.id} ${status === "completed" ? color.green(status) : color.yellow(status)}`);
     } catch (error) {

@@ -39,3 +39,4 @@ media/content-publish-screenshots/
 
 # GEM crawler runtime directory (created on demand)
 downloaded_tenders/
+gem_agent/sent_tenders.json

@@ -21,7 +21,7 @@ export default function (app) {
                     t.Object({
                         page: t.Optional(t.Integer({ minimum: 0 })),
                         tender_id: t.Optional(t.String({ maxLength: 64 })),
-                        kind: t.Union([t.Literal("ra"), t.Literal("skipped"), t.Literal("failed")]),
+                        kind: t.Union([t.Literal("ra"), t.Literal("skipped"), t.Literal("failed"), t.Literal("existing")]),
                         note: t.Optional(t.String({ maxLength: 300 })),
                     }),
                 ),

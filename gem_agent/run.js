@@ -88,7 +88,7 @@ async function openNextPage(driver, page) {
  * Reads one result card and sends the tender with its files.
  * Returns the row to report when the card was not sent as a tender (reverse auction, no document, ...).
  */
-async function handleCard({ page, driver, api, run, card, cardText, pageNumber, seen }) {
+async function handleCard({ page, driver, api, run, sentLog, card, cardText, pageNumber, seen }) {
     if (isReverseAuction(cardText)) return { kind: "ra", note: "Reverse auction" };
     const links = await page.cardBidDownloadLinks(card);
     if (!links.length) return { kind: "skipped", note: "No bid document link on the card" };
@@ -96,6 +96,13 @@ async function handleCard({ page, driver, api, run, card, cardText, pageNumber, 
     if (!BID_NUMBER.test(tenderId)) return { kind: "skipped", note: "Not a bid number" };
     if (seen.has(tenderId)) return { tender_id: tenderId, kind: "skipped", note: "Listed twice in the results" };
     seen.add(tenderId);
+
+    // Already sent with the same dates and categories: nothing to tell the server.
+    const dates = cardDates(cardText);
+    const sentDetails = { categories: run.category_ids, start: dates.start, end: dates.end };
+    if (sentLog.isUnchanged(tenderId, sentDetails)) {
+        return { tender_id: tenderId, kind: "existing", note: "Already sent, dates and categories unchanged" };
+    }
 
     const bidUrl = new URL(await links[0].getAttribute("href"), GEM_URL).href;
     const { bid, scopeFiles } = await downloadTenderFiles({
@@ -105,7 +112,6 @@ async function handleCard({ page, driver, api, run, card, cardText, pageNumber, 
         onScopeError: (url, error) => log(`${tenderId}: ${color.yellow(`scope file not downloaded (${shortError(error)})`)}`),
     });
 
-    const dates = cardDates(cardText);
     const form = new FormData();
     form.append("tender_id", tenderId);
     form.append("run_id", String(run.id));
@@ -125,6 +131,8 @@ async function handleCard({ page, driver, api, run, card, cardText, pageNumber, 
               : body.ai?.error
                 ? color.yellow(`AI error: ${body.ai.error}`)
                 : "";
+        // An AI error is not recorded, so the tender is sent again on the next scan.
+        if (!body.ai?.error) await sentLog.record(tenderId, sentDetails);
         log(`${tenderId}: ${color.green(body.outcome)} · ${scopeFiles.length} scope file(s)${body.dates_updated ? " · dates updated" : ""} · ${ai}`);
     } else {
         // The server has already put this tender on the scan as failed.
@@ -137,7 +145,7 @@ async function handleCard({ page, driver, api, run, card, cardText, pageNumber, 
  * Runs one scheduled scan: search GeM, then every tender of every page, reporting total / processed after each.
  * Returns "done" or "stopped" (the user pressed Stop). Throws when the scan cannot go on.
  */
-export async function runScan({ driver, api, run }) {
+export async function runScan({ driver, api, run, sentLog }) {
     const state = { total: 0, processed: 0 };
     const report = (row) => api.progress(run.id, { ...state, row });
     const heartbeat = setInterval(() => report().catch(() => {}), HEARTBEAT_MS);
@@ -168,7 +176,7 @@ export async function runScan({ driver, api, run }) {
                 if (!card) continue;
                 let row = null;
                 try {
-                    row = await handleCard({ page, driver, api, run, card, cardText: await card.getText(), pageNumber, seen });
+                    row = await handleCard({ page, driver, api, run, sentLog, card, cardText: await card.getText(), pageNumber, seen });
                 } catch (error) {
                     if (error instanceof AuthError || error instanceof RunLostError) throw error;
                     log(`page ${pageNumber} #${index + 1}: ${color.red(`failed — ${shortError(error)}`)}`);

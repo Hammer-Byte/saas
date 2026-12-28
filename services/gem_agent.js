@@ -76,7 +76,7 @@ async function resolveAgentRun({ id, currentUser, set }) {
 
 /**
  * Adds one bid to the run's search row: a History table row, the counters and the run's "new tenders" count.
- * kind: inserted | existing | failed | ra | skipped (the agent sends the last three itself).
+ * kind: inserted | existing | failed | ra | skipped (the agent itself sends ra, skipped, failed, and existing for a tender it already sent unchanged).
  */
 export async function recordGemAgentRunTender({ run_id, page = 0, tender_id = null, kind, note = null }) {
     const [item] = await getGemTenderScanRunItemsByRunId({ run_id });
