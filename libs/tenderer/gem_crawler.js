@@ -7,6 +7,8 @@ import { GEM_SEARCH_MODES, GemAllBidsPage, GemPage } from "./gem_pom.js";
 import {
     createGemTender,
     getAllGemTenderIds,
+    getGemTenderById,
+    getGemTenderRowIdsByTenderIds,
     getGemTendersMissingExtractedText,
     updateGemTenderById,
     updateGemTenderDatesById,
@@ -31,6 +33,7 @@ import {
 import {
     enrichSpecificationLinksWithMedia,
     ensureBidDocumentMedia,
+    saveGemSourceBufferToMedia,
 } from "../gem_tender_source_files.js";
 
 const DELAY_SHORT = 1000;
@@ -1063,7 +1066,7 @@ function extractEmdAmount(text) {
 }
 
 /** "24-11-2026 3:32 PM" (GeM card) -> "2026-11-24 15:32:00" (IST wall clock), or null. */
-function parseGemCardDateTime(text) {
+export function parseGemCardDateTime(text) {
     const match = String(text || "").match(
         /(\d{1,2})-(\d{1,2})-(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)/i,
     );
@@ -1498,6 +1501,8 @@ export const processTender = async ({
     searchKeyword = null,
     scanUserId = null,
     cardDates = null,
+    uploadedSpecificationLinks = null,
+    addedVia = null,
 }) => {
     let bidPromoted = false;
     try {
@@ -1529,9 +1534,12 @@ export const processTender = async ({
             existingTender?.specification_links,
             { keepMedia: true },
         );
-        const baseSpecLinks = hasSpecificationLinks(gemTenderDetails.specification_links)
-            ? normalizeSpecificationLinks(gemTenderDetails.specification_links)
-            : existingSpecLinks;
+        // Files sent with the tender (API) replace the GeM links found in the PDF: nothing is downloaded from GeM.
+        const baseSpecLinks = uploadedSpecificationLinks?.length
+            ? normalizeSpecificationLinks(uploadedSpecificationLinks, { keepMedia: true })
+            : hasSpecificationLinks(gemTenderDetails.specification_links)
+              ? normalizeSpecificationLinks(gemTenderDetails.specification_links)
+              : existingSpecLinks;
 
         gemTenderDetails.specification_links =
             (await enrichSpecificationLinksWithMedia({
@@ -1591,7 +1599,7 @@ export const processTender = async ({
             logger.info(`Stored tender details: ${tender_id}`);
 
             if (scanUserId) {
-                const how = searchKeyword ? `search "${searchKeyword}"` : "scan";
+                const how = addedVia || (searchKeyword ? `search "${searchKeyword}"` : "scan");
                 await createGemTenderActivity({
                     gem_tender_id: tenderRowId,
                     user_id: scanUserId,
@@ -1646,6 +1654,96 @@ export const processTender = async ({
         }
     }
 };
+
+/**
+ * Adds a tender from files an external system sent (API) with the same business rules as a scan:
+ * - unknown tender: the bid document goes through processTender (details, text, insert, categories, activity);
+ * - known tender: nothing is inserted; the card dates are refreshed and extra categories are linked
+ *   (processTender only runs again when the stored tender has no extracted text yet).
+ * Returns { outcome: "added" | "existing" | "busy" | "failed", tenderRowId, datesUpdated, categoriesLinked, error }.
+ */
+export async function addGemTenderFromFiles({
+    tenderId,
+    bidBuffer,
+    specFiles = [],
+    cardDates = null,
+    categories = [],
+    document = null,
+    scanUserId = null,
+}) {
+    const bidNumber = String(tenderId || "").trim().toUpperCase();
+    if (tendersInFlight.has(bidNumber)) return { outcome: "busy" };
+    tendersInFlight.add(bidNumber);
+    try {
+        await ensureTenderStorage();
+        const knownRowId = (await getGemTenderRowIdsByTenderIds({ tender_ids: [bidNumber] })).get(bidNumber) || null;
+        const existingTender = knownRowId ? await getGemTenderById({ id: knownRowId }) : null;
+        const outcome = existingTender ? "existing" : "added";
+
+        let datesUpdated = false;
+        let categoriesLinked = [];
+        if (existingTender) {
+            if (cardDates?.start || cardDates?.end) {
+                datesUpdated = !!(await updateGemTenderDatesById({
+                    id: existingTender.id,
+                    start_date_time: cardDates.start || null,
+                    end_date_time: cardDates.end || null,
+                }));
+            }
+            if (categories.length) {
+                const linked = await createGemTenderAssignedCategories({
+                    gem_tender_id: existingTender.id,
+                    category_ids: categories.map((category) => category.id),
+                });
+                if (linked) categoriesLinked = categories.map((category) => category.name).filter(Boolean);
+            }
+            if (String(existingTender.extracted_text || "").trim()) {
+                return { outcome, tenderRowId: existingTender.id, datesUpdated, categoriesLinked };
+            }
+        }
+
+        const uploadedSpecificationLinks = [];
+        for (const file of specFiles) {
+            const extension = String(file.name || "").match(/\.([A-Za-z0-9]{1,8})$/)?.[1]?.toLowerCase() || "pdf";
+            const label = String(file.name || "Scope of work").slice(0, 120);
+            const mediaId = await saveGemSourceBufferToMedia({ name: label, buffer: file.buffer, extension });
+            if (mediaId) {
+                uploadedSpecificationLinks.push({ label, media_id: mediaId, url: `/api/media/${mediaId}` });
+            }
+        }
+
+        const tenderFile = join(TENDERS_DIRECTORY, tenderFileName(bidNumber));
+        await writeFile(tenderFile, bidBuffer);
+        const report = {};
+        const changed = await processTender({
+            tenderFile,
+            tender_id: bidNumber,
+            document,
+            buffer: bidBuffer,
+            existingTender,
+            report,
+            categories,
+            scanUserId,
+            cardDates,
+            uploadedSpecificationLinks,
+            addedVia: "API upload",
+        });
+        if (report.error) return { outcome: "failed", error: report.error };
+        if (!existingTender && !changed) return { outcome: "failed", error: "The tender could not be saved" };
+        return {
+            outcome,
+            tenderRowId: existingTender?.id || report.tender_row_id || null,
+            datesUpdated,
+            categoriesLinked: existingTender ? categoriesLinked : categories.map((category) => category.name).filter(Boolean),
+            hasExtractedText: existingTender ? undefined : !!report.has_extracted_text,
+        };
+    } catch (error) {
+        logger.error(`addGemTenderFromFiles ${bidNumber}: ${error}`);
+        return { outcome: "failed", error: String(error?.message || error).slice(0, 500) };
+    } finally {
+        tendersInFlight.delete(bidNumber);
+    }
+}
 
 const SCAN_DETAIL_LIMITS = {
     inserted: 150,

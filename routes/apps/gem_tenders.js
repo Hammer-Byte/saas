@@ -16,10 +16,26 @@ import {
     startGemAdhocTenderScan,
     updateGemTender,
 } from "../../services/gem_tenders.js";
+import { addGemTenderFromApi } from "../../services/gem_tender_ingest.js";
 import { fileGemTender } from "../../services/gem_tender_documents.js";
 
 export default function (app) {
     return app
+        .post("/ingest", addGemTenderFromApi, {
+            body: t.Object({
+                tender_id: t.String({ minLength: 10, maxLength: 40 }),
+                bid_document: t.File(),
+                sow_documents: t.Optional(t.Union([t.File(), t.Files()])),
+                start_date_time: t.Optional(t.String({ maxLength: 40 })),
+                end_date_time: t.Optional(t.String({ maxLength: 40 })),
+                category_ids: t.Optional(t.String({ maxLength: 200 })),
+                document_url: t.Optional(t.String({ maxLength: 1000 })),
+            }),
+            detail: {
+                tags: ["GEM Tenders"],
+                summary: "Add a tender from its bid and scope-of-work files (same rules as a scan, AI analysis included)",
+            },
+        })
         .get("/", getGemTenders, {
             query: t.Object({
                 from: t.String({ minLength: 10, maxLength: 10 }),

@@ -31,7 +31,7 @@ function extensionFromNameOrUrl(name, url) {
 /**
  * Persist a downloaded buffer into MEDIA. Returns media id or null.
  */
-async function saveGemSourceBufferToMedia({
+export async function saveGemSourceBufferToMedia({
     name,
     buffer,
     extension = "pdf",
