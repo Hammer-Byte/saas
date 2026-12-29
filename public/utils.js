@@ -699,4 +699,109 @@
     document.addEventListener("DOMContentLoaded", () => {
         window.bindTableRowNavigation(document);
     });
+
+    window.startOfIndianQuarterKey = function startOfIndianQuarterKey(dateKey) {
+        const year = Number(dateKey.slice(0, 4));
+        const month = Number(dateKey.slice(5, 7));
+        if (month <= 3) return `${year}-01-01`;
+        if (month <= 6) return `${year}-04-01`;
+        if (month <= 9) return `${year}-07-01`;
+        return `${year}-10-01`;
+    };
+
+    window.endOfIndianQuarterKey = function endOfIndianQuarterKey(dateKey) {
+        const year = Number(dateKey.slice(0, 4));
+        const month = Number(dateKey.slice(5, 7));
+        if (month <= 3) return `${year}-03-31`;
+        if (month <= 6) return `${year}-06-30`;
+        if (month <= 9) return `${year}-09-30`;
+        return `${year}-12-31`;
+    };
+
+    window.createFilterStore = function createFilterStore(storageKey) {
+        return {
+            readStoredFilters() {
+                try {
+                    const raw = window.localStorage.getItem(storageKey);
+                    if (!raw) return null;
+                    const parsed = JSON.parse(raw);
+                    return parsed && typeof parsed === "object" ? parsed : null;
+                } catch (error) {
+                    return null;
+                }
+            },
+            writeStoredFilters(filters) {
+                try {
+                    window.localStorage.setItem(storageKey, JSON.stringify(filters));
+                } catch (error) {
+                    console.error(error);
+                }
+            },
+        };
+    };
+
+    window.createUploadProgress = function createUploadProgress() {
+        const progressWrap = document.getElementById("document-upload-progress");
+        const progressBar = document.getElementById("document-upload-bar");
+        const progressBarHost = document.getElementById("document-upload-progressbar");
+        const progressStatus = document.getElementById("document-upload-status");
+        const progressPercent = document.getElementById("document-upload-percent");
+
+        function setUploadProgress(percent, statusText) {
+            const value = Math.max(0, Math.min(100, Math.round(percent)));
+            progressWrap?.classList.remove("d-none");
+            if (progressBar) progressBar.style.width = `${value}%`;
+            if (progressBarHost) progressBarHost.setAttribute("aria-valuenow", String(value));
+            if (progressPercent) progressPercent.textContent = `${value}%`;
+            if (progressStatus && statusText) progressStatus.textContent = statusText;
+        }
+
+        function hideUploadProgress() {
+            progressWrap?.classList.add("d-none");
+            if (progressBar) progressBar.style.width = "0%";
+            if (progressBarHost) progressBarHost.setAttribute("aria-valuenow", "0");
+            if (progressPercent) progressPercent.textContent = "0%";
+            if (progressStatus) progressStatus.textContent = "Uploading…";
+        }
+
+        function uploadWithProgress({ url, method, body }) {
+            return new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open(method, url);
+                xhr.withCredentials = true;
+
+                xhr.upload.addEventListener("progress", (event) => {
+                    if (!event.lengthComputable) {
+                        setUploadProgress(0, "Uploading…");
+                        return;
+                    }
+                    const percent = (event.loaded / event.total) * 100;
+                    setUploadProgress(percent, "Uploading…");
+                });
+
+                xhr.upload.addEventListener("load", () => {
+                    setUploadProgress(100, "Processing…");
+                });
+
+                xhr.addEventListener("load", () => {
+                    let data = {};
+                    try {
+                        data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+                    } catch {
+                        data = { error: xhr.responseText?.slice(0, 300) || "Invalid server response" };
+                    }
+                    if (!data.error && !(xhr.status >= 200 && xhr.status < 300)) {
+                        data.error = `Upload failed (HTTP ${xhr.status})`;
+                    }
+                    resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+                });
+
+                xhr.addEventListener("error", () => reject(new Error("Network error")));
+                xhr.addEventListener("abort", () => reject(new Error("Upload aborted")));
+                xhr.send(body);
+            });
+        }
+
+        return { setUploadProgress, hideUploadProgress, uploadWithProgress };
+    };
 })();

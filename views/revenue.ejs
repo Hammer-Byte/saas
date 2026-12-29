@@ -203,23 +203,6 @@
     </div>
 </main>
 
-<style>
-    .revenue-chart-box {
-        height: 260px;
-        max-height: 260px;
-        overflow: hidden;
-    }
-    .revenue-chart-box-bar {
-        height: 320px;
-        max-height: 320px;
-    }
-    .revenue-chart-box canvas {
-        display: block;
-        width: 100% !important;
-        height: 100% !important;
-        max-width: 100%;
-    }
-</style>
 <script id="revenue-chart-data" type="application/json">
 <%- JSON.stringify({
     payments: (payments || []).map(function (row) {

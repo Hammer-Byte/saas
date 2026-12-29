@@ -41,24 +41,8 @@
 
     let appliedFilters = emptyFilters();
 
-    function readStoredFilters() {
-        try {
-            const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === "object" ? parsed : null;
-        } catch (error) {
-            return null;
-        }
-    }
-
-    function writeStoredFilters(filters) {
-        try {
-            window.localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
-        } catch (error) {
-            console.error(error);
-        }
-    }
+    const { readStoredFilters, writeStoredFilters } =
+        window.createFilterStore(FILTERS_STORAGE_KEY);
 
     function multiOptions(root) {
         return Array.from(root?.querySelectorAll(".inquiries-multi-filter-option") || []);
@@ -246,24 +230,6 @@
             '#inquiries-filters-panel [data-bs-dismiss="offcanvas"]',
         );
         dismissButton?.click();
-    }
-
-    function startOfIndianQuarterKey(dateKey) {
-        const year = Number(dateKey.slice(0, 4));
-        const month = Number(dateKey.slice(5, 7));
-        if (month <= 3) return `${year}-01-01`;
-        if (month <= 6) return `${year}-04-01`;
-        if (month <= 9) return `${year}-07-01`;
-        return `${year}-10-01`;
-    }
-
-    function endOfIndianQuarterKey(dateKey) {
-        const year = Number(dateKey.slice(0, 4));
-        const month = Number(dateKey.slice(5, 7));
-        if (month <= 3) return `${year}-03-31`;
-        if (month <= 6) return `${year}-06-30`;
-        if (month <= 9) return `${year}-09-30`;
-        return `${year}-12-31`;
     }
 
     function setQuickDateRange(range) {

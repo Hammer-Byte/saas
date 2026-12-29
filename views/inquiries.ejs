@@ -486,31 +486,6 @@
     </div>
 <% } %>
 
-<style>
-    .inquiries-page {
-        min-height: calc(100vh - 56px);
-    }
-    .inquiries-table-scroll {
-        max-height: calc(100vh - 220px);
-    }
-    #inquiries-bulk-state-bar {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-    }
-    .inquiries-filter-clear-x {
-        width: 2rem;
-        min-width: 2rem;
-        padding-left: 0;
-        padding-right: 0;
-        line-height: 1;
-        font-size: 1.1rem;
-        font-weight: 600;
-    }
-    .input-group .inquiries-filter-clear-x {
-        width: 2rem;
-    }
-</style>
 
 <script>
     window.INQUIRY_FOLLOWUP_DAY_OFFSETS = <%- JSON.stringify(followupOffsets) %>;

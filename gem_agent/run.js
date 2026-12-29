@@ -104,9 +104,19 @@ async function handleCard({ page, driver, api, run, sentLog, card, cardText, pag
     if (dates.start) form.append("start_date_time", dates.start);
     if (dates.end) form.append("end_date_time", dates.end);
 
-    const { status, body } = await api.ingest(form);
+    // 409: another scan is adding the same tender right now. 502/503/504: the server (or the proxy in front of it) did not
+    // answer in time but is usually still working on it. Either way: wait a little and send again.
+    const TRY_AGAIN = [409, 502, 503, 504];
+    let result = await api.ingest(form);
+    for (let attempt = 1; attempt <= 4 && TRY_AGAIN.includes(result.status); attempt++) {
+        await driver.sleep(attempt * 3000);
+        result = await api.ingest(form);
+    }
+    const { status, body } = result;
     if (status === 200 && body?.ok) {
-        const ai = body.ai?.status
+        const ai = body.ai?.pending
+            ? "AI running on the server"
+            : body.ai?.status
             ? `AI: ${body.ai.status}${body.ai.applied ? " (applied)" : ""}`
             : body.ai?.skipped
               ? `AI skipped: ${body.ai.skipped}`

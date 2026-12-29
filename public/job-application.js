@@ -23,7 +23,7 @@
                 {
                     label: decision === "selected" ? "Selected" : "Reject",
                     value: true,
-                    className: decision === "selected" ? "btn-success" : "btn-danger",
+                    className: decision === "selected" ? "btn-primary" : "btn-danger",
                 },
             ],
         });

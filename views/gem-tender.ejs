@@ -146,7 +146,7 @@
                 '</p><div class="d-flex flex-wrap gap-1 align-items-center" id="gem-tender-status-badges">';
             statusBadges.forEach(function (badge) {
                 gemTenderSubtitleHtml +=
-                    '<span class="badge bg-' + escapeHeaderHtml(badge.variant) + ' gem-tender-status-badge' +
+                    '<span class="badge text-bg-' + escapeHeaderHtml(badge.variant) + ' gem-tender-status-badge' +
                     (badge.icon === 'flag' && isP1 ? ' gem-tender-p1-badge' : '') + '">' +
                     '<span class="gem-tender-badge-icon" data-icon="' + escapeHeaderHtml(badge.icon || '') + '" aria-hidden="true"></span> ' +
                     escapeHeaderHtml(badge.label) + '</span>';

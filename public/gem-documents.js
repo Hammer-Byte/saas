@@ -12,11 +12,8 @@
     const tableBody = document.getElementById("documents-tbody");
     const emptyState = document.getElementById("documents-empty");
     const tableWrap = document.getElementById("documents-table-wrap");
-    const progressWrap = document.getElementById("document-upload-progress");
-    const progressBar = document.getElementById("document-upload-bar");
-    const progressBarHost = document.getElementById("document-upload-progressbar");
-    const progressStatus = document.getElementById("document-upload-status");
-    const progressPercent = document.getElementById("document-upload-percent");
+    const { setUploadProgress, hideUploadProgress, uploadWithProgress } =
+        window.createUploadProgress();
     const selectAllCheckbox = document.getElementById("documents-select-all");
     const bulkBar = document.getElementById("gem-documents-bulk-bar");
     const selectedCountLabel = document.getElementById("gem-documents-selected-count");
@@ -27,23 +24,6 @@
     const fileInput = form?.elements.namedItem("file");
     const descriptionInput = form?.elements.namedItem("description");
     const fileHint = document.getElementById("document-file-hint");
-
-    function setUploadProgress(percent, statusText) {
-        const value = Math.max(0, Math.min(100, Math.round(percent)));
-        progressWrap?.classList.remove("d-none");
-        if (progressBar) progressBar.style.width = `${value}%`;
-        if (progressBarHost) progressBarHost.setAttribute("aria-valuenow", String(value));
-        if (progressPercent) progressPercent.textContent = `${value}%`;
-        if (progressStatus && statusText) progressStatus.textContent = statusText;
-    }
-
-    function hideUploadProgress() {
-        progressWrap?.classList.add("d-none");
-        if (progressBar) progressBar.style.width = "0%";
-        if (progressBarHost) progressBarHost.setAttribute("aria-valuenow", "0");
-        if (progressPercent) progressPercent.textContent = "0%";
-        if (progressStatus) progressStatus.textContent = "Uploading…";
-    }
 
     function resetForm() {
         form?.reset();
@@ -142,44 +122,6 @@
         emptyState?.classList.toggle("d-none", hasVisible);
         tableWrap?.classList.toggle("d-none", !hasVisible);
         syncBulkBar();
-    }
-
-    function uploadWithProgress({ url, method, body }) {
-        return new Promise((resolve, reject) => {
-            const xhr = new XMLHttpRequest();
-            xhr.open(method, url);
-            xhr.withCredentials = true;
-
-            xhr.upload.addEventListener("progress", (event) => {
-                if (!event.lengthComputable) {
-                    setUploadProgress(0, "Uploading…");
-                    return;
-                }
-                const percent = (event.loaded / event.total) * 100;
-                setUploadProgress(percent, "Uploading…");
-            });
-
-            xhr.upload.addEventListener("load", () => {
-                setUploadProgress(100, "Processing…");
-            });
-
-            xhr.addEventListener("load", () => {
-                let data = {};
-                try {
-                    data = xhr.responseText ? JSON.parse(xhr.responseText) : {};
-                } catch {
-                    data = { error: xhr.responseText?.slice(0, 300) || "Invalid server response" };
-                }
-                if (!data.error && !(xhr.status >= 200 && xhr.status < 300)) {
-                    data.error = `Upload failed (HTTP ${xhr.status})`;
-                }
-                resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
-            });
-
-            xhr.addEventListener("error", () => reject(new Error("Network error")));
-            xhr.addEventListener("abort", () => reject(new Error("Upload aborted")));
-            xhr.send(body);
-        });
     }
 
     async function deleteDocumentById(id) {

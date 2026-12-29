@@ -236,27 +236,6 @@
     </div>
 </main>
 
-<style>
-    .tasks-report-chart-box {
-        position: relative;
-        width: 100%;
-        height: 260px;
-        max-height: 260px;
-        overflow: hidden;
-    }
-
-    .tasks-report-chart-box-doughnut {
-        height: 240px;
-        max-height: 240px;
-    }
-
-    .tasks-report-chart-box canvas {
-        display: block;
-        width: 100% !important;
-        height: 100% !important;
-        max-width: 100%;
-    }
-</style>
 <script id="tasks-report-data" type="application/json">
 <%- JSON.stringify(report.charts || {}) %>
 </script>

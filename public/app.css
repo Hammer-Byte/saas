@@ -839,3 +839,91 @@ th.gem-tenders-sortable[aria-sort="descending"] .gem-tenders-sort-indicator::bef
         border-left: 1px solid var(--hb-line);
     }
 }
+
+/* gem-tender-report page */
+.gem-report-chart-box {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    max-height: 300px;
+    overflow: hidden;
+}
+
+.gem-report-chart-box canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100%;
+}
+
+.gem-report-employee-row.table-active td {
+    background-color: var(--bs-primary-bg-subtle);
+}
+
+.gem-report-log {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+/* inquiries page */
+.inquiries-page {
+    min-height: calc(100vh - 56px);
+}
+.inquiries-table-scroll {
+    max-height: calc(100vh - 220px);
+}
+#inquiries-bulk-state-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+.inquiries-filter-clear-x {
+    width: 2rem;
+    min-width: 2rem;
+    padding-left: 0;
+    padding-right: 0;
+    line-height: 1;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+.input-group .inquiries-filter-clear-x {
+    width: 2rem;
+}
+
+/* revenue page */
+.revenue-chart-box {
+    height: 260px;
+    max-height: 260px;
+    overflow: hidden;
+}
+.revenue-chart-box-bar {
+    height: 320px;
+    max-height: 320px;
+}
+.revenue-chart-box canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100%;
+}
+
+/* tasks-report page */
+.tasks-report-chart-box {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    max-height: 260px;
+    overflow: hidden;
+}
+
+.tasks-report-chart-box-doughnut {
+    height: 240px;
+    max-height: 240px;
+}
+
+.tasks-report-chart-box canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100%;
+}

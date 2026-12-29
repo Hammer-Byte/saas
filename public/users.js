@@ -88,24 +88,8 @@
         modalLabel.textContent = "Add user";
     }
 
-    function readStoredFilters() {
-        try {
-            const raw = window.localStorage.getItem(FILTERS_STORAGE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === "object" ? parsed : null;
-        } catch (error) {
-            return null;
-        }
-    }
-
-    function writeStoredFilters(filters) {
-        try {
-            window.localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
-        } catch (error) {
-            console.error(error);
-        }
-    }
+    const { readStoredFilters, writeStoredFilters } =
+        window.createFilterStore(FILTERS_STORAGE_KEY);
 
     function collectFilters() {
         return {

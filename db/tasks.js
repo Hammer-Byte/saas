@@ -320,6 +320,22 @@ export async function getTaskByInvoiceItemId({ invoice_item_id }) {
         });
 }
 
+export async function getTasksByInvoiceItemIds({ invoice_item_ids }) {
+    if (!invoice_item_ids?.length) return [];
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT id, invoice_item_id
+            FROM TASKS
+            WHERE invoice_item_id IN ${sql(invoice_item_ids)}
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getTasksByInvoiceItemIds: ${error}`);
+            return [];
+        });
+}
+
 export async function clearTaskInvoiceLinkByInvoiceItemId({ invoice_item_id }) {
     await executeSQLQuery(
         (sql) => sql`

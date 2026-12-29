@@ -56,6 +56,27 @@ export async function getAllServerViewersByServerId({ server_id }) {
         });
 }
 
+export async function getAllServerViewersByServerIds({ server_ids }) {
+    if (!server_ids?.length) return [];
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                SERVER_VIEWERS.*,
+                USERS.full_name AS user_full_name,
+                USERS.email AS user_email
+            FROM SERVER_VIEWERS
+            INNER JOIN USERS ON USERS.id = SERVER_VIEWERS.user_id
+            WHERE SERVER_VIEWERS.server_id IN ${sql(server_ids)}
+            ORDER BY USERS.full_name ASC
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getAllServerViewersByServerIds: ${error}`);
+            return [];
+        });
+}
+
 export async function deleteServerViewersByServerId({ server_id }) {
     await executeSQLQuery(
         (sql) => sql`

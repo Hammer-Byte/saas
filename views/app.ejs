@@ -4,10 +4,10 @@
 
 <main class="hb-main">
     <div class="container hb-page">
-        <div class="mb-4">
-            <h1 class="h3 mb-1">Welcome<%= username ? `, ${username}` : "" %></h1>
-            <p class="text-secondary mb-0">Choose a section to manage your SaaS platform.</p>
-        </div>
+        <%- include('common/page-header', {
+            heading: `Welcome${username ? `, ${username}` : ""}`,
+            subtitle: "Choose a section to manage your SaaS platform.",
+        }) %>
 
         <% const pendingCount = Number(pendingTaskCount || 0); %>
         <% if (pendingCount > 0) { %>

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { resolveProps } from "../libs/resolve_props.js";
 import { Elysia } from "elysia";
 import { CONSTANTS } from "@hammerbyte/utils";
 import requireSession from "../middlewares/require_session.js";
@@ -221,7 +222,7 @@ import {
 import {
     getAllTasks,
     getTaskById,
-    getTaskByInvoiceItemId,
+    getTasksByInvoiceItemIds,
     getTasksByProjectId,
 } from "../db/tasks.js";
 import { getAllTaskActivitiesByTaskId } from "../db/task_activities.js";
@@ -574,33 +575,33 @@ export const uiRoutes = new Elysia()
                 const rangeStart = start <= end ? start : end;
                 const rangeEnd = start <= end ? end : start;
 
-                return render("project", appPage(session, {
+                return render("project", appPage(session, await resolveProps({
                     title: `Project — ${customerProject.title}`,
                     customer,
                     customerProject,
-                    projectTasks: await getTasksByProjectId({
+                    projectTasks: getTasksByProjectId({
                         project_id: customerProject.id,
                     }),
-                    applications: await getProjectApplicationsByProjectId({
+                    applications: getProjectApplicationsByProjectId({
                         project_id: customerProject.id,
                     }),
-                    invoices: await getCustomerInvoicesByProjectId({
+                    invoices: getCustomerInvoicesByProjectId({
                         project_id: customerProject.id,
                         start: rangeStart,
                         end: rangeEnd,
                     }),
-                    projectExpenses: await getExpensesByProjectId({
+                    projectExpenses: getExpensesByProjectId({
                         project_id: customerProject.id,
                     }),
                     start: rangeStart,
                     end: rangeEnd,
                     canManageInvoices: canManageInvoices(session),
                     TASK_STATE_LABELS,
-                    entityComments: await getEntityComments({
+                    entityComments: getEntityComments({
                         entity_type: "project",
                         entity_id: customerProject.id,
                     }),
-                }));
+                })));
             })
             .get("/app/tasks", async ({ render, session }) => {
                 const allTasks = await getAllTasks();
@@ -612,21 +613,21 @@ export const uiRoutes = new Elysia()
                     return !!week && state !== TASK_STATES.BACKLOG;
                 });
 
-                return render("tasks", appPage(session, {
+                return render("tasks", appPage(session, await resolveProps({
                     title: "Tasks — HammerByte",
                     userId: session?.id,
                     isTaskAdmin:
                         !!session?.super_admin ||
                         (Array.isArray(session?.roles) && session.roles.includes("ADMIN")),
                     tasks: sprintTasks,
-                    users: await getLoginActiveUsers(),
-                    projects: await getAllCustomerProjects(),
+                    users: getLoginActiveUsers(),
+                    projects: getAllCustomerProjects(),
                     sprintWeekOptions: buildSprintWeekOptions(),
                     TASK_STATES,
                     TASK_STATE_LABELS,
                     TASK_PRIORITIES,
                     TASK_PRIORITY_LABELS,
-                }));
+                })));
             })
             .get("/app/tasks/backlog", async ({ render, session }) => {
                 const allTasks = await getAllTasks();
@@ -638,21 +639,21 @@ export const uiRoutes = new Elysia()
                     return !week || state === TASK_STATES.BACKLOG;
                 });
 
-                return render("tasks-backlog", appPage(session, {
+                return render("tasks-backlog", appPage(session, await resolveProps({
                     title: "Backlog — Tasks — HammerByte",
                     userId: session?.id,
                     isTaskAdmin:
                         !!session?.super_admin ||
                         (Array.isArray(session?.roles) && session.roles.includes("ADMIN")),
                     tasks: backlogTasks,
-                    users: await getLoginActiveUsers(),
-                    projects: await getAllCustomerProjects(),
+                    users: getLoginActiveUsers(),
+                    projects: getAllCustomerProjects(),
                     sprintWeekOptions: buildSprintWeekOptions(),
                     TASK_STATES,
                     TASK_STATE_LABELS,
                     TASK_PRIORITIES,
                     TASK_PRIORITY_LABELS,
-                }));
+                })));
             })
             .get("/app/tasks/report", async ({ render, session, query }) => {
                 const defaults = defaultDateRangeLookingBack({ daysBack: 30 });
@@ -667,15 +668,15 @@ export const uiRoutes = new Elysia()
                     to: rangeTo,
                 });
 
-                return render("tasks-report", appPage(session, {
+                return render("tasks-report", appPage(session, await resolveProps({
                     title: "Tasks report — HammerByte",
                     from: rangeFrom,
                     to: rangeTo,
                     report,
-                    users: await getLoginActiveUsers(),
-                    projects: await getAllCustomerProjects(),
+                    users: getLoginActiveUsers(),
+                    projects: getAllCustomerProjects(),
                     TASK_STATE_LABELS,
-                }));
+                })));
             })
             .get("/app/tasks/sprint-report", async ({ render, session, query }) => {
                 const requestedWeek =
@@ -718,19 +719,19 @@ export const uiRoutes = new Elysia()
                     ? String(task.sprint_week_start).slice(0, 10)
                     : "";
 
-                return render("task", appPage(session, {
+                return render("task", appPage(session, await resolveProps({
                     title: `${task.title} — Tasks — HammerByte`,
                     task,
                     userId: session?.id,
                     isTaskAdmin,
                     canManageInvoices: canManageInvoices(session),
                     canMoveTask,
-                    users: await getLoginActiveUsers(),
-                    projects: await getAllCustomerProjects(),
+                    users: getLoginActiveUsers(),
+                    projects: getAllCustomerProjects(),
                     projectInvoices,
-                    comments: await getAllTaskCommentsByTaskId({ task_id: task.id }),
-                    attachments: await getAllTaskAttachmentsByTaskId({ task_id: task.id }),
-                    activities: await getAllTaskActivitiesByTaskId({ task_id: task.id }),
+                    comments: getAllTaskCommentsByTaskId({ task_id: task.id }),
+                    attachments: getAllTaskAttachmentsByTaskId({ task_id: task.id }),
+                    activities: getAllTaskActivitiesByTaskId({ task_id: task.id }),
                     sprintWeekOptions: buildSprintWeekOptions({
                         include: taskSprintWeek ? [taskSprintWeek] : [],
                     }),
@@ -738,7 +739,7 @@ export const uiRoutes = new Elysia()
                     TASK_STATE_LABELS,
                     TASK_PRIORITIES,
                     TASK_PRIORITY_LABELS,
-                }));
+                })));
             })
             .get("/app/project-documents/:projectId", async ({ render, session, params, redirect }) => {
                 const customerProject = await getCustomerProjectById({
@@ -839,18 +840,18 @@ export const uiRoutes = new Elysia()
                 }
                 return render(
                     "job-application",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: `${applicant.full_name} — Jobs — HammerByte`,
                         applicant,
-                        interviews: await getJobApplicantInterviewsByApplicantId({
+                        interviews: getJobApplicantInterviewsByApplicantId({
                             job_applicant_id: applicant.id,
                         }),
-                        users: await getAllUsers(),
-                        entityComments: await getEntityComments({
+                        users: getAllUsers(),
+                        entityComments: getEntityComments({
                             entity_type: "job_application",
                             entity_id: applicant.id,
                         }),
-                    }),
+                    })),
                 );
             })
             .get("/app/servers", async ({ render, session, redirect }) => {
@@ -859,13 +860,13 @@ export const uiRoutes = new Elysia()
                 }
                 const advance = canAdvanceServers(session);
                 const servers = await attachViewersToServers(await getServersForUser(session));
-                return render("servers", appPage(session, {
+                return render("servers", appPage(session, await resolveProps({
                     title: "Servers — HammerByte",
                     servers,
-                    projects: await getAllCustomerProjects(),
+                    projects: getAllCustomerProjects(),
                     canAdvanceServers: advance,
-                    viewerUsers: advance ? await getLoginActiveUsersForViewerPicker() : [],
-                }));
+                    viewerUsers: advance ? getLoginActiveUsersForViewerPicker() : [],
+                })));
             })
             .get("/app/servers/:id", async ({ render, session, params, redirect, query }) => {
                 if (!canUseServers(session)) {
@@ -890,18 +891,18 @@ export const uiRoutes = new Elysia()
                     server,
                 });
                 const viewers = await getAllServerViewersByServerId({ server_id: server.id });
-                return render("server", appPage(session, {
+                return render("server", appPage(session, await resolveProps({
                     title: `${server.name} — Servers — HammerByte`,
-                    projects: await getAllCustomerProjects(),
+                    projects: getAllCustomerProjects(),
                     ...(await buildServerPageData(server, { alertLogStart, alertLogEnd })),
-                    entityComments: await getEntityComments({
+                    entityComments: getEntityComments({
                         entity_type: "server",
                         entity_id: server.id,
                     }),
                     canAdvanceServers: canAdvanceServers(session),
                     canConfigureAlerts,
                     serverViewers: viewers,
-                }));
+                })));
             })
             .get("/app/expenses", async ({ render, session, query }) => {
                 const monthBounds = getIstMonthBounds();
@@ -1000,15 +1001,11 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
-                const customerPhones = await getCustomerPhonesByCustomerId({
-                    customer_id: customer.id,
-                });
-                const customerEmails = await getCustomerEmailsByCustomerId({
-                    customer_id: customer.id,
-                });
-                const customerProjects = await getCustomerProjectsByCustomerId({
-                    customer_id: customer.id,
-                });
+                const [customerPhones, customerEmails, customerProjects] = await Promise.all([
+                    getCustomerPhonesByCustomerId({ customer_id: customer.id }),
+                    getCustomerEmailsByCustomerId({ customer_id: customer.id }),
+                    getCustomerProjectsByCustomerId({ customer_id: customer.id }),
+                ]);
 
                 return render("customer", appPage(session, {
                     title: `Customer — ${customer.full_name}`,
@@ -1026,13 +1023,13 @@ export const uiRoutes = new Elysia()
                 if (!canUseInvoices(session)) {
                     return redirect("/app");
                 }
-                return render("invoices", appPage(session, {
+                return render("invoices", appPage(session, await resolveProps({
                     title: "Invoices — HammerByte",
-                    invoices: await getAllCustomerInvoices(),
-                    customers: await getAllCustomers(),
-                    customerProjects: await getAllCustomerProjects(),
+                    invoices: getAllCustomerInvoices(),
+                    customers: getAllCustomers(),
+                    customerProjects: getAllCustomerProjects(),
                     canManageInvoices: canManageInvoices(session),
-                }));
+                })));
             })
             .get("/app/invoices/:id", async ({ render, session, params, redirect }) => {
                 if (!canUseInvoices(session)) {
@@ -1047,26 +1044,25 @@ export const uiRoutes = new Elysia()
                 const invoiceItems = await getInvoiceItemsByCustomerInvoiceId({
                     customer_invoice_id: invoice.id,
                 });
-                const items = await Promise.all(
-                    invoiceItems.map(async (item) => {
-                        const linkedTask = await getTaskByInvoiceItemId({
-                            invoice_item_id: item.id,
-                        });
-                        return {
-                            ...item,
-                            task_id: linkedTask?.id || null,
-                        };
-                    }),
+                const linkedTasks = await getTasksByInvoiceItemIds({
+                    invoice_item_ids: invoiceItems.map((item) => item.id),
+                });
+                const taskIdByItemId = new Map(
+                    linkedTasks.map((task) => [Number(task.invoice_item_id), task.id]),
                 );
+                const items = invoiceItems.map((item) => ({
+                    ...item,
+                    task_id: taskIdByItemId.get(Number(item.id)) || null,
+                }));
 
                 const reminderEmail = await buildCustomerInvoiceReminderEmail({ invoice });
-                const invoicePage = appPage(session, {
+                const invoicePage = appPage(session, await resolveProps({
                     invoice,
                     items,
-                    payments: await getInvoicePaymentsByCustomerInvoiceId({
+                    payments: getInvoicePaymentsByCustomerInvoiceId({
                         customer_invoice_id: invoice.id,
                     }),
-                    customerEmails: await getCustomerEmailsByCustomerId({
+                    customerEmails: getCustomerEmailsByCustomerId({
                         customer_id: invoice.customer_id,
                     }),
                     reminderPreview: {
@@ -1075,7 +1071,7 @@ export const uiRoutes = new Elysia()
                         pdfFileName: reminderEmail.pdfFileName,
                     },
                     canManageInvoices: canManageInvoices(session),
-                });
+                }));
 
                 return render("invoice", {
                     ...invoicePage,
@@ -1096,20 +1092,20 @@ export const uiRoutes = new Elysia()
                 const rangeFrom = from <= to ? from : to;
                 const rangeTo = from <= to ? to : from;
 
-                return render("inquiries", appPage(session, {
+                return render("inquiries", appPage(session, await resolveProps({
                     title: "Inquiries — HammerByte",
                     from: rangeFrom,
                     to: rangeTo,
                     userId: session?.id,
-                    users: await getAllUsers(),
-                    inquiries: await getAllInquiries({
+                    users: getAllUsers(),
+                    inquiries: getAllInquiries({
                         from: rangeFrom,
                         to: rangeTo,
                     }),
                     INQUIRY_STATE_LABELS,
                     INQUIRY_SOURCE_LABELS,
                     INQUIRY_FOLLOWUP_DAY_OFFSETS,
-                }));
+                })));
             })
             .get("/app/crm", async ({ render, session, redirect }) => {
                 if (
@@ -1186,13 +1182,13 @@ export const uiRoutes = new Elysia()
 
                 return render(
                     "crm-configs",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: "Configs — CRM — HammerByte",
                         countries,
                         statesByCountry,
-                        domains: await getAllCrmDomains(),
-                        products: await getAllCrmProducts(),
-                    }),
+                        domains: getAllCrmDomains(),
+                        products: getAllCrmProducts(),
+                    })),
                 );
             })
             .get("/app/crm/leads", async ({ render, session, redirect, query }) => {
@@ -1214,21 +1210,21 @@ export const uiRoutes = new Elysia()
 
                 return render(
                     "crm-leads",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: "Leads — CRM — HammerByte",
                         from: rangeFrom,
                         to: rangeTo,
-                        leads: await getAllLeads({
+                        leads: getAllLeads({
                             from: rangeFrom,
                             to: rangeTo,
                         }),
-                        crmCountries: await getAllCrmCountries({ active_only: true }),
-                        crmStates: await getAllCrmStates({ active_only: true }),
-                        crmDomains: await getAllCrmDomains({ active_only: true }),
-                        crmProducts: await getAllCrmProducts({ active_only: true }),
+                        crmCountries: getAllCrmCountries({ active_only: true }),
+                        crmStates: getAllCrmStates({ active_only: true }),
+                        crmDomains: getAllCrmDomains({ active_only: true }),
+                        crmProducts: getAllCrmProducts({ active_only: true }),
                         LEAD_EMAIL_KINDS,
                         LEAD_EMAIL_KIND_LABELS,
-                    }),
+                    })),
                 );
             })
             .get("/app/crm/leads/:id", async ({ render, session, redirect, params }) => {
@@ -1258,22 +1254,22 @@ export const uiRoutes = new Elysia()
                 );
                 return render(
                     "crm-lead",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: `${lead.full_name} — CRM — HammerByte`,
                         lead,
-                        notes: await getAllLeadNotesByLeadId({ lead_id: lead.id }),
+                        notes: getAllLeadNotesByLeadId({ lead_id: lead.id }),
                         smsCommunications,
                         emailCommunications,
                         LEAD_EMAIL_KINDS,
                         LEAD_EMAIL_KIND_LABELS,
                         LEAD_COMMUNICATION_CHANNEL_LABELS,
-                        crmCountries: await getAllCrmCountries({ active_only: true }),
-                        crmStates: await getAllCrmStates({ active_only: true }),
-                        crmDomains: await getAllCrmDomains({ active_only: true }),
-                        crmProducts: await getAllCrmProducts({ active_only: true }),
+                        crmCountries: getAllCrmCountries({ active_only: true }),
+                        crmStates: getAllCrmStates({ active_only: true }),
+                        crmDomains: getAllCrmDomains({ active_only: true }),
+                        crmProducts: getAllCrmProducts({ active_only: true }),
                         currentUserId: session?.id,
                         currentUserEmail: session?.email || "",
-                    }),
+                    })),
                 );
             })
             .get("/app/crm/consultation-topics", async ({ session, redirect }) => {
@@ -1354,19 +1350,19 @@ export const uiRoutes = new Elysia()
                 const rangeTo = from <= to ? to : from;
                 return render(
                     "crm-consultation-settings",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: "Consultation settings — CRM — HammerByte",
-                        settings: await getConsultationSettings(),
-                        topics: await getAllConsultationTopics(),
+                        settings: getConsultationSettings(),
+                        topics: getAllConsultationTopics(),
                         from: rangeFrom,
                         to: rangeTo,
-                        slots: await getAllConsultationSlots({
+                        slots: getAllConsultationSlots({
                             from: rangeFrom,
                             to: rangeTo,
                         }),
                         userId: session?.id,
                         tab,
-                    }),
+                    })),
                 );
             })
             .get("/app/suppliers", async ({ render, session, redirect }) => {
@@ -1494,31 +1490,31 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
-                return render("inquiry", appPage(session, {
+                return render("inquiry", appPage(session, await resolveProps({
                     title: `Inquiry #${inquiry.id} — HammerByte`,
                     inquiry,
                     userId: session?.id,
-                    users: await getAllUsers(),
-                    notes: await getAllInquiryNotesByInquiryId({
+                    users: getAllUsers(),
+                    notes: getAllInquiryNotesByInquiryId({
                         inquiry_id: inquiry.id,
                     }),
-                    followups: await getAllInquiryFollowupsByInquiryId({
+                    followups: getAllInquiryFollowupsByInquiryId({
                         inquiry_id: inquiry.id,
                     }),
-                    activities: await getAllInquiryActivitiesByInquiryId({
+                    activities: getAllInquiryActivitiesByInquiryId({
                         inquiry_id: inquiry.id,
                     }),
                     INQUIRY_STATE_LABELS,
                     INQUIRY_SOURCE_LABELS,
                     INQUIRY_FOLLOWUP_DAY_OFFSETS,
-                }));
+                })));
             })
             .get("/app/contracts", async ({ render, session }) =>
-                render("contracts", appPage(session, {
+                render("contracts", appPage(session, await resolveProps({
                     title: "Contracts — HammerByte",
-                    contracts: await getAllContracts(),
-                    attachments: await getAllContractAttachments(),
-                })),
+                    contracts: getAllContracts(),
+                    attachments: getAllContractAttachments(),
+                }))),
             )
             .get("/app/contracts/:id", async ({ render, session, params, redirect }) => {
                 const contract = await getContractById({ id: params.id });
@@ -1526,28 +1522,24 @@ export const uiRoutes = new Elysia()
                     return redirect("/not-found");
                 }
 
-                const clauses = await getContractClausesByContractId({
-                    contract_id: contract.id,
-                });
-                const subclauses = await getClauseSubclausesByContractId({
-                    contract_id: contract.id,
-                });
-                const requiredAttachments = await getContractRequiredAttachmentsByContractId({
-                    contract_id: contract.id,
-                });
+                const [clauses, subclauses, requiredAttachments] = await Promise.all([
+                    getContractClausesByContractId({ contract_id: contract.id }),
+                    getClauseSubclausesByContractId({ contract_id: contract.id }),
+                    getContractRequiredAttachmentsByContractId({ contract_id: contract.id }),
+                ]);
                 const contractEmail = String(contract.email || "").trim().toLowerCase();
                 const existingUserForEmail = contractEmail
                     ? await getUserByEmail({ email: contractEmail })
                     : null;
 
-                return render("contract", appPage(session, {
+                return render("contract", appPage(session, await resolveProps({
                     title: `Contract #${contract.id} — HammerByte`,
                     contract,
-                    attachments: await getAllContractAttachments(),
+                    attachments: getAllContractAttachments(),
                     required_attachments: requiredAttachments,
                     is_signed: isContractSigned(requiredAttachments),
                     user_exists_for_email: !!existingUserForEmail,
-                    allRoles: await getAllRoles(),
+                    allRoles: getAllRoles(),
                     USER_LOGIN_METHODS,
                     USER_LOGIN_METHOD_LABELS,
                     USER_LOGIN_EMAILS,
@@ -1560,11 +1552,11 @@ export const uiRoutes = new Elysia()
                             (subclause) => subclause.clause_id === clause.id,
                         ),
                     })),
-                    entityComments: await getEntityComments({
+                    entityComments: getEntityComments({
                         entity_type: "contract",
                         entity_id: contract.id,
                     }),
-                }));
+                })));
             })
             .get("/app/users", async ({ render, session }) =>
                 render("users", appPage(session, {
@@ -1584,31 +1576,31 @@ export const uiRoutes = new Elysia()
                 const contracts = await getContractsByEmails({
                     emails: [user.email, user.personal_email],
                 });
-                return render("user", appPage(session, {
+                return render("user", appPage(session, await resolveProps({
                     title: `${user.full_name} — Users — HammerByte`,
                     user,
                     contracts,
-                    projects: await getAllCustomerProjects(),
-                    projectRates: await getUserProjectHourlyRatesByUserId({
+                    projects: getAllCustomerProjects(),
+                    projectRates: getUserProjectHourlyRatesByUserId({
                         user_id: user.id,
                     }),
-                    allRoles: await getAllRoles(),
-                    userRoles: await getUserRolesByUserId({ user_id: user.id }),
-                    profilePicture: await getUserProfilePictureByUserId({ user_id: user.id }),
-                    smtpAccounts: await getAllUserSmtpAccountsByUserId({ user_id: user.id }),
+                    allRoles: getAllRoles(),
+                    userRoles: getUserRolesByUserId({ user_id: user.id }),
+                    profilePicture: getUserProfilePictureByUserId({ user_id: user.id }),
+                    smtpAccounts: getAllUserSmtpAccountsByUserId({ user_id: user.id }),
                     canManageOwnData: session?.id === user.id || !!session?.super_admin,
                     USER_LOGIN_METHODS,
                     USER_LOGIN_METHOD_LABELS,
                     USER_LOGIN_EMAILS,
                     USER_LOGIN_EMAIL_LABELS,
-                }));
+                })));
             })
             .get("/app/roles", async ({ render, session }) =>
-                render("roles", appPage(session, {
+                render("roles", appPage(session, await resolveProps({
                     title: "Roles — HammerByte",
-                    allRoles: await getAllRoles(),
-                    allAuthorities: await getAllAuthorities(),
-                })),
+                    allRoles: getAllRoles(),
+                    allAuthorities: getAllAuthorities(),
+                }))),
             )
             .get("/app/roles/:id", async ({ render, session, params, redirect }) => {
                 const role = await getRoleById({ id: Number(params.id) });
@@ -1715,17 +1707,17 @@ export const uiRoutes = new Elysia()
 
                 return render(
                     "gem-vendor",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: `${enriched.name || "Vendor"} — HammerByte`,
                         vendor: enriched,
-                        documents: await getGemVendorDocumentsByVendorId({
+                        documents: getGemVendorDocumentsByVendorId({
                             vendor_id: enriched.id,
                         }),
-                        productPhrases: await getProductPhrasesForVendor({
+                        productPhrases: getProductPhrasesForVendor({
                             vendor_id: enriched.id,
                         }),
                         activeTab: tab,
-                    }),
+                    })),
                 );
             })
             .get("/app/gem-assistants", ({ redirect }) => redirect("/app/gem-categories"))
@@ -1752,15 +1744,15 @@ export const uiRoutes = new Elysia()
                 const [withVendors] = await attachVendorsToCategories([category]);
                 return render(
                     "gem-tender-category",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: `${category.name} — Categories — Scanner — HammerByte`,
                         tenderCategory: withVendors || category,
-                        categorySearchKeywords: await getAllGemTenderCategorySearchKeywordsByCategoryId({
+                        categorySearchKeywords: getAllGemTenderCategorySearchKeywordsByCategoryId({
                             tender_category_id: categoryId,
                         }),
-                        vendors: await getAllGemVendors(),
+                        vendors: getAllGemVendors(),
                         GEM_TENDER_CATEGORY_KIND_LABELS,
-                    }),
+                    })),
                 );
             })
             .get("/app/gem-categories", async ({ render, session, redirect, query }) => {
@@ -1807,10 +1799,12 @@ export const uiRoutes = new Elysia()
                         aiModelOptions,
                         aiAnalysisSettings,
                         runAsUsers: scannerAccess.canSetAiModel || scannerAccess.canStartScan
-                            ? (await getLoginActiveUsers()).map((user) => ({
-                                  id: user.id,
-                                  name: user.full_name || user.email,
-                              }))
+                            ? getLoginActiveUsers().then((users) =>
+                                  users.map((user) => ({
+                                      id: user.id,
+                                      name: user.full_name || user.email,
+                                  })),
+                              )
                             : [],
                         currentUserId: session?.id ?? null,
                         tenderCategories,
@@ -1969,19 +1963,19 @@ export const uiRoutes = new Elysia()
                     ).filter((id) => id >= 1);
                 }
 
-                return render("gem-tenders", appPage(session, {
+                return render("gem-tenders", appPage(session, await resolveProps({
                     title: "Tenders — GEM Tenders — HammerByte",
                     from: rangeFrom,
                     to: rangeTo,
                     userId: session?.id,
-                    tenderCategories: await getAllGemTenderCategories(),
-                    users: await getLoginActiveUsers(),
-                    vendors: await getAllGemVendors(),
+                    tenderCategories: getAllGemTenderCategories(),
+                    users: getLoginActiveUsers(),
+                    vendors: getAllGemVendors(),
                     tenders,
                     GEM_TENDER_STAGE_LABELS,
                     GEM_TENDER_ELIGIBILITY_CHOICE_LABELS,
                     GEM_TENDER_PRIORITY_LABELS,
-                }));
+                })));
             })
             .get("/app/gem-tender-report", async ({ render, session, query, redirect }) => {
                 if (
@@ -2045,19 +2039,20 @@ export const uiRoutes = new Elysia()
                         authorities: session?.authorities ?? [],
                     };
                     const canManageVendors = canAssignGemTenderVendors(currentUser);
-                    const tenderVendors = await getGemTenderVendorsByTenderId({
-                        gem_tender_id: tender.id,
-                    });
-                    const categoryVendors = (tender.tender_category_ids || []).length
-                        ? await getGemVendorsByTenderCategoryIds({
-                              tender_category_ids: tender.tender_category_ids,
-                          })
-                        : [];
-                    const allVendors = await attachCategoriesToVendors(
-                        await getAllGemVendors(),
-                    );
+                    const [tenderVendors, categoryVendors, allVendors, activeUsers, aiAnalysisRuns] =
+                        await Promise.all([
+                            getGemTenderVendorsByTenderId({ gem_tender_id: tender.id }),
+                            (tender.tender_category_ids || []).length
+                                ? getGemVendorsByTenderCategoryIds({
+                                      tender_category_ids: tender.tender_category_ids,
+                                  })
+                                : [],
+                            getAllGemVendors().then(attachCategoriesToVendors),
+                            getLoginActiveUsers(),
+                            getAllGemTenderAiAnalysisRunsByTenderId({ tender_id: tender.id }),
+                        ]);
 
-                    let assigneeUsers = await getLoginActiveUsers();
+                    let assigneeUsers = activeUsers;
                     const assigneeId = Number(tender.assignee_user_id);
                     if (
                         assigneeId >= 1 &&
@@ -2069,23 +2064,19 @@ export const uiRoutes = new Elysia()
                         }
                     }
 
-                    const aiAnalysisRuns = await getAllGemTenderAiAnalysisRunsByTenderId({
-                        tender_id: tender.id,
-                    });
-
-                    return render("gem-tender", appPage(session, {
+                    return render("gem-tender", appPage(session, await resolveProps({
                         title: `Tender ${tender.tender_id} — HammerByte`,
                         tender,
                         userId: session?.id,
                         users: assigneeUsers,
-                        tenderCategories: await getAllGemTenderCategories(),
-                        activities: await getAllGemTenderActivitiesByTenderId({
+                        tenderCategories: getAllGemTenderCategories(),
+                        activities: getAllGemTenderActivitiesByTenderId({
                             gem_tender_id: tender.id,
                         }),
-                        comments: await getAllGemTenderCommentsByTenderId({
+                        comments: getAllGemTenderCommentsByTenderId({
                             gem_tender_id: tender.id,
                         }),
-                        documents: await getAllGemTenderDocumentsByTenderId({
+                        documents: getAllGemTenderDocumentsByTenderId({
                             gem_tender_id: tender.id,
                         }),
                         canManageDocuments,
@@ -2100,18 +2091,18 @@ export const uiRoutes = new Elysia()
                         GEM_TENDER_PRIORITY_LABELS,
                         GEM_TENDER_FILING_MIN_DOCUMENTS,
                         GEM_TENDER_LOCK_MESSAGES,
-                        tenderEmails: await getAllGemTenderEmailsByTenderId({
+                        tenderEmails: getAllGemTenderEmailsByTenderId({
                             gem_tender_id: tender.id,
                         }),
-                        smtpAccounts: await getSmtpAccountsForTenderEmail({ user_id: session?.id }),
+                        smtpAccounts: getSmtpAccountsForTenderEmail({ user_id: session?.id }),
                         GEM_TENDER_EMAIL_DEFAULT_CC,
                         buyerPhoneInfo: describePhone(tender.buyer_phone),
-                        tenderContacts: await loadGemTenderContacts({ gem_tender_id: tender.id }),
+                        tenderContacts: loadGemTenderContacts({ gem_tender_id: tender.id }),
                         aiCriteria: checkGemTenderAiCriteria(tender),
                         aiAnalysisRuns,
                         aiAnalysisDone: isGemTenderAiAnalysisDone(aiAnalysisRuns),
-                        scanFinds: await getAllGemTenderScanFindsByTenderId({ gem_tender_id: tender.id }),
-                    }));
+                        scanFinds: getAllGemTenderScanFindsByTenderId({ gem_tender_id: tender.id }),
+                    })));
                 },
             ),
     );

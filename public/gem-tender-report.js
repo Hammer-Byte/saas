@@ -7,24 +7,6 @@
     const logBody = document.getElementById("gem-report-log-body");
     const employeeRows = Array.from(document.querySelectorAll(".gem-report-employee-row"));
 
-    function startOfIndianQuarterKey(dateKey) {
-        const year = Number(dateKey.slice(0, 4));
-        const month = Number(dateKey.slice(5, 7));
-        if (month <= 3) return `${year}-01-01`;
-        if (month <= 6) return `${year}-04-01`;
-        if (month <= 9) return `${year}-07-01`;
-        return `${year}-10-01`;
-    }
-
-    function endOfIndianQuarterKey(dateKey) {
-        const year = Number(dateKey.slice(0, 4));
-        const month = Number(dateKey.slice(5, 7));
-        if (month <= 3) return `${year}-03-31`;
-        if (month <= 6) return `${year}-06-30`;
-        if (month <= 9) return `${year}-09-30`;
-        return `${year}-12-31`;
-    }
-
     function setQuickDateRange(range) {
         const today = window.getIstDate?.() || "";
         if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return;

@@ -12,10 +12,15 @@ function mediaDirectory() {
     return String(Bun.env.DIRECTORY_MEDIA || "").trim();
 }
 
+/**
+ * Runs a PDF tool at the lowest CPU priority (`nice`), with one thread per tool, so reading tender files never
+ * slows down the website's own requests.
+ */
 async function spawnCapture(command, args) {
-    const process = Bun.spawn([command, ...args], {
+    const process = Bun.spawn(["nice", "-n", "19", command, ...args], {
         stdout: "pipe",
         stderr: "pipe",
+        env: { ...Bun.env, OMP_THREAD_LIMIT: "1", OMP_NUM_THREADS: "1" },
     });
     const stdout = await new Response(process.stdout).text();
     const stderr = await new Response(process.stderr).text();
@@ -36,7 +41,15 @@ export async function readPdfDigitalText(filePath) {
     return stdout || "";
 }
 
-async function ocrPdfWithTesseract(filePath) {
+// OCR is the heaviest thing the server does with a tender: only one document is read this way at a time.
+let ocrQueue = Promise.resolve();
+function ocrPdfWithTesseract(filePath) {
+    const turn = ocrQueue.then(() => ocrPdf(filePath));
+    ocrQueue = turn.catch(() => {});
+    return turn;
+}
+
+async function ocrPdf(filePath) {
     const workDir = await mkdtemp(join(tmpdir(), "gem-ocr-"));
     const prefix = join(workDir, "page");
     try {

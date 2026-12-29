@@ -51,6 +51,27 @@ export async function runIngestAiAnalysis({ tenderRowId, currentUser }) {
     }
 }
 
+// AI checks of scanned tenders run in the background, two at a time, so a busy scan never floods the AI platform.
+const AI_PARALLEL = 2;
+let aiRunning = 0;
+const aiWaiting = [];
+function queueAiAnalysis(job) {
+    aiWaiting.push(job);
+    const next = () => {
+        while (aiRunning < AI_PARALLEL && aiWaiting.length) {
+            aiRunning++;
+            aiWaiting
+                .shift()()
+                .catch((error) => logger.error(`GeM tender AI analysis (background): ${error}`))
+                .finally(() => {
+                    aiRunning--;
+                    next();
+                });
+        }
+    };
+    next();
+}
+
 /** POST /api/gem-tenders/ingest: add a tender (bid + scope-of-work files) the way a scan would. */
 export async function addGemTenderFromApi({ body, cookie, set }) {
     const currentUser = await requireGemScannerAuthority({
@@ -121,10 +142,17 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
         document: body.document_url || null,
         scanUserId: owner.id,
     });
-    if (added.outcome === "busy") return failWith(409, "This tender is being added right now");
+    if (added.outcome === "busy") {
+        // Another request is adding this very tender: nothing is recorded, the sender tries again in a moment.
+        set.status = 409;
+        return { error: "This tender is being added right now" };
+    }
     if (added.outcome === "failed") return failWith(422, added.error || "The tender could not be added");
 
-    const ai = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser: owner });
+    // Inside a scan the AI check runs after the answer is sent: it can take a minute, and the agent's request
+    // (and the proxy in front of the server) must not wait for it. Its result is recorded on the scan when it is done.
+    let ai = null;
+    if (!scan) ai = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser: owner });
     if (scan) {
         await recordGemAgentRunTender({
             run_id: scan.run.id,
@@ -140,7 +168,11 @@ export async function addGemTenderFromApi({ body, cookie, set }) {
             category_ids: categories.map((category) => category.id),
             is_new: added.outcome === "added",
         });
-        await recordGemAgentRunAi({ run_id: scan.run.id, gem_tender_row_id: added.tenderRowId, tender_id: tenderId, ai });
+        queueAiAnalysis(async () => {
+            const result = await runIngestAiAnalysis({ tenderRowId: added.tenderRowId, currentUser: owner });
+            await recordGemAgentRunAi({ run_id: scan.run.id, gem_tender_row_id: added.tenderRowId, tender_id: tenderId, ai: result });
+        });
+        ai = { pending: true };
     }
     return {
         ok: true,

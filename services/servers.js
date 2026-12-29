@@ -7,6 +7,7 @@ import { createServerMetric, getLatestServerMetricByServerId } from "../db/serve
 import { createServerPing } from "../db/server_pings.js";
 import {
     getAllServerViewersByServerId,
+    getAllServerViewersByServerIds,
     replaceServerViewers,
     userCanViewServer,
 } from "../db/server_viewers.js";
@@ -116,16 +117,17 @@ export async function getLoginActiveUsersForViewerPicker() {
 
 async function attachViewersToServers(servers) {
     const list = Array.isArray(servers) ? servers : [];
-    const out = [];
-    for (const server of list) {
-        const viewers = await getAllServerViewersByServerId({ server_id: server.id });
-        out.push({
+    const rows = await getAllServerViewersByServerIds({
+        server_ids: list.map((server) => server.id),
+    });
+    return list.map((server) => {
+        const viewers = rows.filter((row) => Number(row.server_id) === Number(server.id));
+        return {
             ...server,
             viewer_user_ids: viewers.map((row) => Number(row.user_id)),
             viewers,
-        });
-    }
-    return out;
+        };
+    });
 }
 
 async function requireServerAuthority({ cookie, set, allowed }) {
