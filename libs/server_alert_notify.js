@@ -17,6 +17,7 @@ import {
 import { resolveServiceRunStatus } from "./server_run_status.js";
 import transporter from "./transporter.js";
 import { publicBaseUrl } from "./public_url.js";
+import { asNameList } from "./server_names.js";
 
 const METRICER_REQUIRES_PING_WITHIN_SECONDS = 180;
 
@@ -412,13 +413,6 @@ function formatDurationSeconds(value) {
         return "—";
     }
     return `${Number(value).toFixed(1)}s`;
-}
-
-function asNameList(value) {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    return value.map((item) => String(item || "").trim()).filter(Boolean);
 }
 
 function buildDataerAlertDetail(body) {

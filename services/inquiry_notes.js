@@ -9,14 +9,7 @@ import { getInquiryById } from "../db/inquiries.js";
 import { canUserManageInquiry } from "../libs/inquiry_workflow.js";
 import { getCurrentUser } from "./authentication.js";
 import { logInquiryActivity } from "./inquiries.js";
-
-function notePreview(value) {
-    const text = String(value || "")
-        .trim()
-        .replace(/\s+/g, " ");
-    if (!text) return "";
-    return text.length > 120 ? `${text.slice(0, 117)}...` : text;
-}
+import { notePreview } from "../libs/activity_text.js";
 
 export async function addInquiryNote({ body, cookie, set }) {
     const currentUser = await getCurrentUser({ cookie });

@@ -1,18 +1,6 @@
 import { logger } from "@hammerbyte/utils";
 import { executeSQLQuery } from "../libs/db.js";
-
-const ACTIVITY_MAX_LENGTH = 512;
-
-function truncateActivity(activity) {
-    const text = String(activity || "").trim();
-    if (!text) {
-        return null;
-    }
-    if (text.length <= ACTIVITY_MAX_LENGTH) {
-        return text;
-    }
-    return `${text.slice(0, ACTIVITY_MAX_LENGTH - 3)}...`;
-}
+import { truncateActivity } from "../libs/activity_text.js";
 
 export async function createTaskActivity({ task_id, user_id, activity }) {
     const activityText = truncateActivity(activity);

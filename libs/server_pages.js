@@ -14,6 +14,7 @@ import {
     serviceRunStatusBadgeClass,
     serviceRunStatusLabel,
 } from "./server_run_status.js";
+import { asNameList } from "./server_names.js";
 
 const ALIVE_WITHIN_SECONDS = 180;
 const SERVICE_RUN_LIMIT = 15;
@@ -30,13 +31,6 @@ function parseJsonObject(value) {
     } catch {
         return null;
     }
-}
-
-function asNameList(value) {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-    return value.map((item) => String(item || "").trim()).filter(Boolean);
 }
 
 function formatDatabaseLabel(names) {
