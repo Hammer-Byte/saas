@@ -1793,7 +1793,7 @@ export const uiRoutes = new Elysia()
                     : null;
                 return render(
                     "gem-categories",
-                    appPage(session, {
+                    appPage(session, await resolveProps({
                         title: "Scanner — GEM Tenders — HammerByte",
                         scannerAccess,
                         aiModelOptions,
@@ -1813,7 +1813,7 @@ export const uiRoutes = new Elysia()
                         GEM_TENDER_CATEGORY_KIND_LABELS,
                         initialTab: requestedTab,
                         range,
-                        runs: await getAllGemTenderScanRuns({
+                        runs: getAllGemTenderScanRuns({
                             ...range,
                             includeIds: openId >= 1 ? [openId] : [],
                         }),
@@ -1829,7 +1829,7 @@ export const uiRoutes = new Elysia()
                         GEM_TENDER_SCAN_STATUS_LABELS,
                         GEM_TENDER_SCAN_ITEM_TYPE_LABELS,
                         GEM_TENDER_SCAN_ITEM_OUTCOME_LABELS,
-                    }),
+                    })),
                 );
             })
             .get("/app/ai-rule-engine", async ({ render, session, redirect, query }) => {
