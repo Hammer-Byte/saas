@@ -18,6 +18,7 @@
             <button type="button" class="btn btn-outline-secondary" data-range="30">Last 30 days</button>
         </div>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="gem-history-refresh">Refresh</button>
+        <button type="button" class="btn btn-outline-danger btn-sm d-none" id="gem-history-stop-selected">Stop selected (<span id="gem-history-selected-count">0</span>)</button>
         <span id="gem-history-count" class="small text-secondary ms-auto"></span>
     </div>
 </form>
@@ -29,6 +30,7 @@
             <table class="table align-middle mb-0">
                 <thead class="table-light">
                     <tr>
+                        <th scope="col" class="gem-history-select-col d-none"><input type="checkbox" class="form-check-input" id="gem-history-select-all" aria-label="Select all stoppable scans"></th>
                         <th scope="col">ID</th>
                         <th scope="col">Type</th>
                         <th scope="col">Date range</th>

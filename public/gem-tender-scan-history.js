@@ -34,6 +34,7 @@
         details: new Map(), // runId -> { run, items }
         loading: new Set(),
         openDetailKeys: new Set(), // <details> blocks the user opened (survive re-renders)
+        selected: new Set(), // scans ticked for "Stop selected"
     };
 
     const tbody = document.getElementById("gem-history-tbody");
@@ -44,8 +45,12 @@
 
     let lastSignature = "";
 
-    async function apiRequest(url, method = "GET") {
-        const response = await fetch(url, { method, credentials: "same-origin" });
+    async function apiRequest(url, method = "GET", body = null) {
+        const response = await fetch(url, {
+            method,
+            credentials: "same-origin",
+            ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+        });
         const data = await response.json().catch(() => ({}));
         return { ok: response.ok, status: response.status, data };
     }
@@ -103,9 +108,22 @@
         return `${s}s`;
     }
 
+    // A scan can be ticked when the user may stop it and it is queued or running (not already stopping).
+    const stoppable = (run) =>
+        (isAiRun(run) ? canStopAi : canStopScan) && isActive(run) && run.status !== "stopping";
+    const showSelection = canStopScan || canStopAi;
+
     function runRowHtml(run) {
         return `
-        <tr class="gem-run-row" data-id="${run.id}">
+        <tr class="gem-run-row" data-id="${run.id}">${
+            showSelection
+                ? `<td>${
+                      stoppable(run)
+                          ? `<input type="checkbox" class="form-check-input gem-run-select" data-id="${run.id}" aria-label="Select scan ${run.id}"${state.selected.has(run.id) ? " checked" : ""}>`
+                          : ""
+                  }</td>`
+                : ""
+        }
             <td>${run.id}</td>
             <td>${escapeHtml(labels.type?.[run.scan_type] || run.scan_type || "—")}${
                 run.keyword && !isAiRun(run) ? `<div class="small text-secondary">${escapeHtml(run.keyword)}</div>` : ""
@@ -770,6 +788,23 @@
 
     // ---------- render / data ----------
 
+    function renderSelection(runs) {
+        const selectCol = document.querySelector(".gem-history-select-col");
+        selectCol?.classList.toggle("d-none", !showSelection);
+        const stoppableRuns = runs.filter(stoppable);
+        const selectAll = document.getElementById("gem-history-select-all");
+        if (selectAll) {
+            selectAll.disabled = !stoppableRuns.length;
+            selectAll.checked = stoppableRuns.length > 0 && stoppableRuns.every((run) => state.selected.has(run.id));
+            selectAll.indeterminate = state.selected.size > 0 && !selectAll.checked;
+        }
+        const stopSelected = document.getElementById("gem-history-stop-selected");
+        stopSelected?.classList.toggle("d-none", !showSelection || !stoppableRuns.length);
+        const countLabel = document.getElementById("gem-history-selected-count");
+        if (countLabel) countLabel.textContent = String(state.selected.size);
+        if (stopSelected) stopSelected.disabled = state.selected.size === 0;
+    }
+
     function render() {
         const runs = visibleRuns();
         const hasRuns = runs.length > 0;
@@ -779,6 +814,13 @@
         if (countLabel) {
             countLabel.textContent = `${runs.length} run${runs.length === 1 ? "" : "s"}`;
         }
+
+        // Ticks of scans that are no longer stoppable (finished meanwhile) are dropped.
+        for (const id of [...state.selected]) {
+            const run = runs.find((item) => item.id === id);
+            if (!run || !stoppable(run)) state.selected.delete(id);
+        }
+        renderSelection(runs);
 
         const html = runs.map(runRowHtml).join("");
         if (html !== lastSignature) {
@@ -907,6 +949,47 @@
         }
         await refresh();
     }
+
+    async function stopSelectedRuns() {
+        const ids = [...state.selected];
+        if (!ids.length) return;
+        const confirmed = await showConfirm({
+            title: `Stop ${ids.length} scan${ids.length === 1 ? "" : "s"}?`,
+            description:
+                "Queued scans stop at once. Running scans end after the tender they are working on. Tenders already added are kept.",
+            choices: [
+                { label: "Keep running", value: false, variant: "outline-secondary" },
+                { label: `Stop ${ids.length} scan${ids.length === 1 ? "" : "s"}`, value: true, variant: "danger" },
+            ],
+        });
+        if (!confirmed) return;
+        try {
+            const { ok, data } = await apiRequest("/api/gem-tender-scan-runs/stop", "POST", { ids });
+            showAlert(alertElement, ok ? data.message || "Scans stopped." : data.error || "Failed to stop the scans.", ok ? "success" : "danger");
+            if (ok) state.selected.clear();
+        } catch (error) {
+            console.error(error);
+            showAlert(alertElement, "Failed to stop the scans.");
+        }
+        await refresh();
+    }
+
+    tbody.addEventListener("change", (event) => {
+        const box = event.target.closest(".gem-run-select");
+        if (!box) return;
+        const id = Number(box.dataset.id);
+        if (box.checked) state.selected.add(id);
+        else state.selected.delete(id);
+        renderSelection(visibleRuns());
+    });
+    document.getElementById("gem-history-select-all")?.addEventListener("change", (event) => {
+        for (const run of visibleRuns().filter(stoppable)) {
+            if (event.target.checked) state.selected.add(run.id);
+            else state.selected.delete(run.id);
+        }
+        render();
+    });
+    document.getElementById("gem-history-stop-selected")?.addEventListener("click", stopSelectedRuns);
 
     tbody.addEventListener("click", (event) => {
         const retryBtn = event.target.closest(".gem-run-retry-btn");

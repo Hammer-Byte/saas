@@ -145,6 +145,38 @@ export async function getGemTenderScanRun({ params, cookie, set }) {
     return { run, items, ai_run: aiRun };
 }
 
+const STOPPABLE_STATUSES = [
+    GEM_TENDER_SCAN_STATUSES.QUEUED,
+    GEM_TENDER_SCAN_STATUSES.RUNNING,
+    GEM_TENDER_SCAN_STATUSES.STOPPING,
+];
+
+// AI analysis runs are started from the AI analysis tab, GeM scans from the Scan button.
+const stopFeatureOf = (run) =>
+    run.scan_type === GEM_TENDER_SCAN_TYPES.AI_ANALYSIS ? GEM_SCANNER_FEATURES.AI_MODEL : GEM_SCANNER_FEATURES.START_SCAN;
+
+/**
+ * Stops one scan. A queued scan has no agent yet: it stops at once. A running one is told on the agent's next report.
+ * Returns true when it stopped at once, false when it is now stopping.
+ */
+async function stopGemTenderScanRunNow(run) {
+    if (run.status !== GEM_TENDER_SCAN_STATUSES.QUEUED) {
+        if (run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
+            await updateGemTenderScanRunById({ id: run.id, status: GEM_TENDER_SCAN_STATUSES.STOPPING });
+        }
+        return false;
+    }
+    const now = getIstDateTime();
+    await updateGemTenderScanRunById({
+        id: run.id,
+        status: GEM_TENDER_SCAN_STATUSES.STOPPED,
+        error_message: "Stopped by user before an agent picked it up",
+        finished_on: now,
+    });
+    await closeUnfinishedGemTenderScanRunItems({ run_id: run.id, finished_on: now });
+    return true;
+}
+
 /** Ask a queued or running scan to stop; what it already added is kept. */
 export async function stopGemTenderScanRun({ params, cookie, set }) {
     const run = await getGemTenderScanRunById({ id: params.id });
@@ -152,47 +184,60 @@ export async function stopGemTenderScanRun({ params, cookie, set }) {
         set.status = 404;
         return { error: "Scan run not found" };
     }
-
-    // AI analysis runs are started from the AI analysis tab, GeM scans from the Scan button.
-    const feature =
-        run.scan_type === GEM_TENDER_SCAN_TYPES.AI_ANALYSIS
-            ? GEM_SCANNER_FEATURES.AI_MODEL
-            : GEM_SCANNER_FEATURES.START_SCAN;
-    if (!(await requireGemScannerAuthority({ cookie, set, all: [feature] }))) {
+    if (!(await requireGemScannerAuthority({ cookie, set, all: [stopFeatureOf(run)] }))) {
         return scannerAuthError(set);
     }
-
-    const active = [
-        GEM_TENDER_SCAN_STATUSES.QUEUED,
-        GEM_TENDER_SCAN_STATUSES.RUNNING,
-        GEM_TENDER_SCAN_STATUSES.STOPPING,
-    ];
-    if (!active.includes(run.status)) {
+    if (!STOPPABLE_STATUSES.includes(run.status)) {
         set.status = 409;
         return { error: "This scan has already finished" };
     }
 
-    // A queued scan has no agent yet: it stops at once. A running one is told on the agent's next report.
-    const stoppedAtOnce = run.status === GEM_TENDER_SCAN_STATUSES.QUEUED;
-    if (stoppedAtOnce) {
-        const now = getIstDateTime();
-        await updateGemTenderScanRunById({
-            id: run.id,
-            status: GEM_TENDER_SCAN_STATUSES.STOPPED,
-            error_message: "Stopped by user before an agent picked it up",
-            finished_on: now,
-        });
-        await closeUnfinishedGemTenderScanRunItems({ run_id: run.id, finished_on: now });
-    } else if (run.status !== GEM_TENDER_SCAN_STATUSES.STOPPING) {
-        await updateGemTenderScanRunById({ id: run.id, status: GEM_TENDER_SCAN_STATUSES.STOPPING });
-    }
-
+    const stoppedAtOnce = await stopGemTenderScanRunNow(run);
     set.status = 202;
     return {
         message: stoppedAtOnce
             ? "Scan stopped."
             : "Stopping the scan. The agent stops after the tender it is working on; tenders already added are kept.",
         run: await getGemTenderScanRunById({ id: run.id }),
+    };
+}
+
+/** Stop several scans at once (the checkboxes on the History page). Scans that cannot be stopped are reported, not fatal. */
+export async function stopGemTenderScanRuns({ body, cookie, set }) {
+    const allowed = new Map();
+    const stopped = [];
+    const stopping = [];
+    const skipped = [];
+    for (const id of [...new Set(body.ids)]) {
+        const run = await getGemTenderScanRunById({ id });
+        if (!run) {
+            skipped.push({ id, reason: "Not found" });
+            continue;
+        }
+        const feature = stopFeatureOf(run);
+        if (!allowed.has(feature)) {
+            allowed.set(feature, !!(await requireGemScannerAuthority({ cookie, set: {}, all: [feature] })));
+        }
+        if (!allowed.get(feature)) {
+            skipped.push({ id, reason: "Missing authority" });
+        } else if (!STOPPABLE_STATUSES.includes(run.status)) {
+            skipped.push({ id, reason: "Already finished" });
+        } else if (await stopGemTenderScanRunNow(run)) {
+            stopped.push(id);
+        } else {
+            stopping.push(id);
+        }
+    }
+    if (!stopped.length && !stopping.length && skipped.some((entry) => entry.reason === "Missing authority")) {
+        set.status = 403;
+        return scannerAuthError(set);
+    }
+    set.status = 200;
+    return {
+        message: `${stopped.length} stopped, ${stopping.length} stopping${skipped.length ? `, ${skipped.length} skipped` : ""}.`,
+        stopped,
+        stopping,
+        skipped,
     };
 }
 

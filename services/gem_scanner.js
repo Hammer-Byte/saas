@@ -7,6 +7,7 @@ import {
     createGemTenderScanRunTrigger,
     getGemTenderScanRunById,
     hasActiveDateRangeGemScanRun,
+    hasActiveGemKeywordScanRun,
 } from "../db/gem_tender_scan_runs.js";
 import {
     getGemScanAutoSetting,
@@ -88,8 +89,14 @@ export async function enqueueGemDateRangeScan({
 
     // One run per keyword (a keyword shared by several categories is one run for all of them), so each
     // keyword can be stopped or retried on its own. They run one after another.
+    // A keyword already queued or running for exactly this date range is not scheduled a second time.
     const runs = [];
+    const alreadyScheduled = [];
     for (const group of keywordGroups) {
+        if (await hasActiveGemKeywordScanRun({ keyword: group.keyword, start: parsed.start, end: parsed.end })) {
+            alreadyScheduled.push(group.keyword);
+            continue;
+        }
         const queued = await queueGemKeywordScan({
             group,
             start: parsed.start,
@@ -101,6 +108,13 @@ export async function enqueueGemDateRangeScan({
         if (queued) runs.push(queued);
     }
     if (!runs.length) {
+        if (alreadyScheduled.length) {
+            return {
+                ok: false,
+                skipped: true,
+                error: `Already queued or running for ${parsed.start} → ${parsed.end}: ${alreadyScheduled.join(", ")}. Nothing new was scheduled.`,
+            };
+        }
         return { ok: false, error: "Failed to queue the GeM scan" };
     }
 
@@ -109,6 +123,7 @@ export async function enqueueGemDateRangeScan({
         runId: runs[0].runId,
         runIds: runs.map((run) => run.runId),
         keywords: runs.map((run) => run.keyword),
+        alreadyScheduled,
         start: parsed.start,
         end: parsed.end,
         run: await getGemTenderScanRunById({ id: runs[0].runId }),
@@ -209,9 +224,12 @@ export async function startGemScannerScan({ body, cookie, set }) {
     set.status = 202;
     return {
         message:
-            queued.runIds.length === 1
+            (queued.runIds.length === 1
                 ? `Scan scheduled for “${queued.keywords[0]}” (${queued.start} → ${queued.end}). It starts when an agent picks it up.`
-                : `${queued.runIds.length} scans scheduled, one per keyword (${queued.start} → ${queued.end}). They start when an agent picks them up.`,
+                : `${queued.runIds.length} scans scheduled, one per keyword (${queued.start} → ${queued.end}). They start when an agent picks them up.`) +
+            (queued.alreadyScheduled.length
+                ? ` ${queued.alreadyScheduled.length} keyword(s) skipped: already queued or running for this date range.`
+                : ""),
         processing: true,
         start: queued.start,
         end: queued.end,

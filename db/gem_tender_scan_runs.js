@@ -112,6 +112,28 @@ export async function resetGemTenderScanRunById({ id }) {
     });
 }
 
+/** A queued, running or stopping scan already exists for this keyword and exact date range (YYYY-MM-DD). */
+export async function hasActiveGemKeywordScanRun({ keyword, start, end }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT RUNS.id
+            FROM GEM_TENDER_SCAN_RUNS AS RUNS
+            INNER JOIN GEM_TENDER_SCAN_RUN_ITEMS AS ITEMS ON ITEMS.run_id = RUNS.id
+            WHERE RUNS.scan_type = 'date_range'
+              AND RUNS.status IN ('queued', 'running', 'stopping')
+              AND RUNS.date_start = ${start}
+              AND RUNS.date_end = ${end}
+              AND LOWER(TRIM(ITEMS.label)) = ${String(keyword || "").trim().toLowerCase()}
+            LIMIT 1
+        `,
+    )
+        .then((result) => Array.from(result ?? []).length > 0)
+        .catch((error) => {
+            logger.error(`hasActiveGemKeywordScanRun: ${error}`);
+            return false;
+        });
+}
+
 export async function hasActiveDateRangeGemScanRun() {
     return await executeSQLQuery(
         (sql) => sql`
