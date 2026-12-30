@@ -13,6 +13,7 @@ import {
 import {
     createGemTenderCategorySearchKeywords,
     deleteGemTenderCategorySearchKeywordByName,
+    getAllGemTenderCategorySearchKeywordOwnersByKeyword,
     getAllGemTenderCategorySearchKeywordsByCategoryId,
 } from "../db/gem_tender_category_search_keywords.js";
 import { attachVendorsToCategories, getAllGemVendors } from "../db/gem_vendors.js";
@@ -217,6 +218,20 @@ export async function addGemTenderCategorySearchKeywords({ params, body, cookie,
     if (keywords.some((keyword) => keyword.length > 255)) {
         set.status = 400;
         return { error: "A search keyword can be at most 255 characters" };
+    }
+    // A search keyword belongs to one category only (the scan searches it once and files it under its category).
+    const taken = [];
+    for (const keyword of keywords) {
+        const otherOwners = (await getAllGemTenderCategorySearchKeywordOwnersByKeyword({ keyword })).filter(
+            (owner) => Number(owner.category_id) !== Number(category.id),
+        );
+        if (otherOwners.length) taken.push(`“${keyword}” (already in ${otherOwners.map((owner) => owner.category_name).join(", ")})`);
+    }
+    if (taken.length) {
+        set.status = 409;
+        return {
+            error: `A keyword can belong to one category only. Nothing was added; already used: ${taken.join("; ")}`,
+        };
     }
     const ok = await createGemTenderCategorySearchKeywords({
         tender_category_id: category.id,

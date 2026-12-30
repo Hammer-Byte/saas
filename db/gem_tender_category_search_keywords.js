@@ -19,6 +19,26 @@ export async function getAllGemTenderCategorySearchKeywordsByCategoryId({ tender
         });
 }
 
+/** The categories (any, active or not) that already own this keyword text, ignoring upper / lower case. */
+export async function getAllGemTenderCategorySearchKeywordOwnersByKeyword({ keyword }) {
+    return await executeSQLQuery(
+        (sql) => sql`
+            SELECT
+                GEM_TENDER_CATEGORIES.id AS category_id,
+                GEM_TENDER_CATEGORIES.name AS category_name
+            FROM GEM_TENDER_CATEGORY_SEARCH_KEYWORDS
+            INNER JOIN GEM_TENDER_CATEGORIES
+                ON GEM_TENDER_CATEGORIES.id = GEM_TENDER_CATEGORY_SEARCH_KEYWORDS.tender_category_id
+            WHERE LOWER(GEM_TENDER_CATEGORY_SEARCH_KEYWORDS.keyword) = ${String(keyword || "").trim().toLowerCase()}
+        `,
+    )
+        .then((result) => Array.from(result ?? []))
+        .catch((error) => {
+            logger.error(`getAllGemTenderCategorySearchKeywordOwnersByKeyword: ${error}`);
+            return [];
+        });
+}
+
 /** Adds search keywords to a category; ones it already has are ignored. Returns false when a query failed. */
 export async function createGemTenderCategorySearchKeywords({ tender_category_id, keywords = [] }) {
     const categoryId = Number(tender_category_id);
