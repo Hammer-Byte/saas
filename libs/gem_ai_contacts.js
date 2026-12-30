@@ -16,8 +16,19 @@ function emailsOf(value) {
     return toList(value).flatMap((item) => item.match(EMAIL_PATTERN) || []);
 }
 
+const digitCount = (value) => value.replace(/[^\d]/g, "").length;
+
+/** "98765 43210 / 98250 11111" is two numbers; "011-2345678/79" (a short tail) stays one. */
+function splitPhoneList(item) {
+    const parts = item.split("/").map((part) => part.trim()).filter(Boolean);
+    return parts.length > 1 && parts.every((part) => digitCount(part) >= 8) ? parts : [item];
+}
+
 function phonesOf(value) {
-    return toList(value).filter((item) => item.replace(/[^\d]/g, "").length >= 8).map((item) => text(item, 64));
+    return toList(value)
+        .flatMap(splitPhoneList)
+        .filter((item) => digitCount(item) >= 8)
+        .map((item) => text(item, 64));
 }
 
 /**
