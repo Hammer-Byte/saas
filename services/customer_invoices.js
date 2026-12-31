@@ -222,6 +222,14 @@ export async function addCustomerInvoiceReminder({ params, body, cookie, set }) 
         return { error: "Invoice not found" };
     }
 
+    const paid_total = await getInvoicePaymentsTotalByCustomerInvoiceId({
+        customer_invoice_id: invoice.id,
+    });
+    if (isInvoiceFullyPaid({ ...invoice, paid_total })) {
+        set.status = 400;
+        return { error: "Invoice is fully paid" };
+    }
+
     const customerEmails = await getCustomerEmailsByCustomerId({
         customer_id: invoice.customer_id,
     });

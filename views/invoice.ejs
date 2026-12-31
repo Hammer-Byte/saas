@@ -129,7 +129,7 @@
                             }) %>
                         <% } %>
                         <a href="/api/customer-invoices/<%= invoice.id %>/pdf" class="btn btn-outline-primary">Download PDF</a>
-                        <% if (manageInvoices) { %>
+                        <% if (manageInvoices && !isFullyPaid) { %>
                             <button
                                 type="button"
                                 id="send-invoice-reminder-btn"
@@ -140,6 +140,8 @@
                             >
                                 Send reminder
                             </button>
+                        <% } %>
+                        <% if (manageInvoices) { %>
                             <a href="/app/projects/<%= invoice.project_id %>" class="btn btn-outline-secondary">
                                 Project
                             </a>
