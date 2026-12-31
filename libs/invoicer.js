@@ -9,22 +9,22 @@ const writePdf = promisify(wkhtmltopdf);
 
 const sharedAssetsDirectory = `file://${join(process.cwd(), "templates", "assets")}/`;
 
-export function formatInvoiceNumber({ id }) {
-    return `HBT-${`${id}`.padStart(7, "0")}`;
+function buildProformaCode(id) {
+    return new Bun.CryptoHasher("sha1").update(`invoice:${id}`).digest("hex").slice(0, 6).toUpperCase();
 }
 
 export function resolveInvoiceNumber({ hbt_sequence, id }) {
     if (hbt_sequence != null) {
-        return formatInvoiceNumber({ id: hbt_sequence });
+        return `#${hbt_sequence}`;
     }
-    return `#${id}`;
+    return `PI-${buildProformaCode(id)}`;
 }
 
 export function resolveInvoicePdfFileName({ hbt_sequence, id }) {
     if (hbt_sequence != null) {
-        return `${resolveInvoiceNumber({ hbt_sequence, id })}.pdf`;
+        return `invoice-${hbt_sequence}.pdf`;
     }
-    return `invoice-${id}.pdf`;
+    return `proforma-${buildProformaCode(id)}.pdf`;
 }
 
 export function escapeInvoiceHtml(value) {

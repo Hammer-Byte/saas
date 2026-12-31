@@ -125,6 +125,7 @@ export async function getCustomerInvoiceHtml({ id }) {
     });
 
     const html = filer.prepareTemplated("templates/invoice.html", {
+        invoice_label: invoice.hbt_sequence != null ? "Invoice" : "Proforma",
         invoice_number: invoiceNumber,
         customer_details: buildInvoiceCustomerDetailsHtml({
             name: customer?.company || customer?.full_name,

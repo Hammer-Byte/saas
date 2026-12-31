@@ -55,7 +55,7 @@
         if (Number.isFinite(endMs) && endMs < Date.now()) isOverdue = true;
     }
     const invoiceLabel = invoiced
-        ? `#${task.customer_invoice_id}${task.invoice_hbt_sequence ? ` (HBT-${task.invoice_hbt_sequence})` : ""}`
+        ? resolveInvoiceNumber({ hbt_sequence: task.invoice_hbt_sequence, id: task.customer_invoice_id })
         : "";
     const attachmentCount = (attachments || []).length;
     const commentCount = (comments || []).length;
@@ -675,7 +675,7 @@
                             <option value="">Select invoice…</option>
                             <% invoices.forEach(function (invoice) { %>
                                 <option value="<%= invoice.id %>">
-                                    #<%= invoice.id %><% if (invoice.hbt_sequence) { %> · HBT-<%= invoice.hbt_sequence %><% } %>
+                                    <%= resolveInvoiceNumber({ hbt_sequence: invoice.hbt_sequence, id: invoice.id }) %>
                                     · <%= invoice.due_date ? String(invoice.due_date).slice(0, 10) : "" %>
                                     · total <%= Number(invoice.total || 0).toFixed(2) %>
                                 </option>

@@ -9,10 +9,14 @@ import {
     getInvoicePaymentsTotalByCustomerInvoiceId,
     updateInvoicePaymentById,
 } from "../db/invoice_payments.js";
+import { isInvoiceFullyPaid } from "../libs/invoice_open.js";
 import { requireInvoiceManager } from "./customer_invoices.js";
 
-function rejectIfInvoiceFullyPaid({ invoice, set }) {
-    if (invoice?.hbt_sequence != null) {
+async function rejectIfInvoiceFullyPaid({ invoice, set }) {
+    const paid_total = await getInvoicePaymentsTotalByCustomerInvoiceId({
+        customer_invoice_id: invoice.id,
+    });
+    if (isInvoiceFullyPaid({ ...invoice, paid_total })) {
         set.status = 400;
         return { error: "Invoice is fully paid" };
     }
@@ -28,9 +32,8 @@ async function maybeAssignHbtSequence({ invoiceId }) {
     const amountPaid = await getInvoicePaymentsTotalByCustomerInvoiceId({
         customer_invoice_id: invoiceId,
     });
-    const grandTotal = Number(invoice.total || 0) + Number(invoice.gst || 0);
 
-    if (grandTotal > 0 && amountPaid >= grandTotal) {
+    if (amountPaid > 0) {
         await assignNextHbtSequence({ id: invoiceId });
     }
 }
@@ -47,7 +50,7 @@ export async function addInvoicePayment({ body, cookie, set }) {
         return { error: "Invoice not found" };
     }
 
-    const rejected = rejectIfInvoiceFullyPaid({ invoice, set });
+    const rejected = await rejectIfInvoiceFullyPaid({ invoice, set });
     if (rejected) {
         return rejected;
     }
@@ -87,7 +90,7 @@ export async function updateInvoicePayment({ params, body, cookie, set }) {
         return { error: "Invoice not found" };
     }
 
-    const rejected = rejectIfInvoiceFullyPaid({ invoice, set });
+    const rejected = await rejectIfInvoiceFullyPaid({ invoice, set });
     if (rejected) {
         return rejected;
     }
@@ -127,7 +130,7 @@ export async function deleteInvoicePayment({ params, cookie, set }) {
         return { error: "Invoice not found" };
     }
 
-    const rejected = rejectIfInvoiceFullyPaid({ invoice, set });
+    const rejected = await rejectIfInvoiceFullyPaid({ invoice, set });
     if (rejected) {
         return rejected;
     }

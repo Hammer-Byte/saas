@@ -9,6 +9,7 @@ import { getCustomerInvoiceById } from "../db/customer_invoices.js";
 import { getInvoicePaymentsTotalByCustomerInvoiceId } from "../db/invoice_payments.js";
 import { createInvoiceItem } from "../db/invoice_items.js";
 import { isInvoiceOpenForTaskAdd } from "../libs/invoice_open.js";
+import { resolveInvoiceNumber } from "../libs/invoicer.js";
 import {
     createTask,
     deleteTaskById,
@@ -1194,9 +1195,10 @@ export async function moveTaskToInvoice({ params, body, cookie, set }) {
     await logTaskActivity({
         task_id: existingTask.id,
         user_id: currentUser.id,
-        activity: `Added to invoice #${invoice.id}${
-            invoice.hbt_sequence ? ` (HBT-${invoice.hbt_sequence})` : ""
-        }`,
+        activity: `Added to invoice ${resolveInvoiceNumber({
+            hbt_sequence: invoice.hbt_sequence,
+            id: invoice.id,
+        })}`,
     });
 
     const task = await getTaskById({ id: existingTask.id });

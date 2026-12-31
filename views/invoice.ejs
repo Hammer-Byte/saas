@@ -9,7 +9,6 @@
                 hbt_sequence: invoice.hbt_sequence,
                 id: invoice.id,
             });
-            const isFullyPaid = invoice.hbt_sequence != null;
             const manageInvoices = !!canManageInvoices;
         %>
         <%- include('common/page-header', {
@@ -95,11 +94,12 @@
                                     return sum + Number(row.amount) + Number(row.gst);
                                 }, 0);
                                 let billStatus = "Due";
-                                if (paymentsTotal >= grandTotal && grandTotal > 0) {
+                                if (Math.round(paymentsTotal * 100) >= Math.round(grandTotal * 100) && grandTotal > 0) {
                                     billStatus = "Paid";
                                 } else if (paymentsTotal > 0) {
                                     billStatus = "Partial";
                                 }
+                                const isFullyPaid = billStatus === "Paid";
                             %>
                             <input type="text" class="form-control fw-semibold" value="<%= billStatus %>" disabled />
                         </div>
