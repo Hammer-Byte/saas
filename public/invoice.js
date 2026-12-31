@@ -5,7 +5,6 @@
     const saveInvoiceButton = document.getElementById("save-invoice-btn");
     const cancelEditInvoiceButton = document.getElementById("cancel-edit-invoice-btn");
     const deleteInvoiceButton = document.getElementById("delete-invoice-btn");
-    const addServiceUsageButton = document.getElementById("add-service-usage-btn");
     const sendInvoiceReminderButton = document.getElementById("send-invoice-reminder-btn");
     const itemForm = document.getElementById("invoice-item-form");
     const itemFormAlert = document.getElementById("invoice-item-form-alert");
@@ -205,36 +204,118 @@
         }
     });
 
-    addServiceUsageButton?.addEventListener("click", async () => {
-        const invoiceId = invoiceForm?.dataset.invoiceId;
-        if (!invoiceId) return;
+    const usageForm = document.getElementById("service-usage-form");
+    const usageAlert = document.getElementById("service-usage-alert");
+    const usageStartField = document.getElementById("service-usage-start");
+    const usageEndField = document.getElementById("service-usage-end");
+    const usagePreview = document.getElementById("service-usage-preview");
+    const usageRows = document.getElementById("service-usage-rows");
+    const usageStatus = document.getElementById("service-usage-status");
+    const usageSubmitButton = document.getElementById("service-usage-submit");
+    let usageRequestNumber = 0;
 
-        hideAlert(invoiceAlert);
-        addServiceUsageButton.disabled = true;
+    function resetUsagePreview(message) {
+        hideAlert(usageAlert);
+        usagePreview?.classList.add("d-none");
+        usageRows?.replaceChildren();
+        if (usageSubmitButton) usageSubmitButton.disabled = true;
+        if (usageStatus) usageStatus.textContent = message;
+    }
+
+    async function loadUsagePreview() {
+        const requestNumber = ++usageRequestNumber;
+        const start_date = usageStartField.value;
+        const end_date = usageEndField.value;
+        if (!start_date || !end_date) {
+            resetUsagePreview("Pick a date range to see the cost.");
+            return;
+        }
+        resetUsagePreview("Fetching usage…");
 
         try {
-            const response = await fetch(`/api/customer-invoices/${invoiceId}/service-usage`, {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    start_date: addServiceUsageButton.dataset.startDate,
-                    end_date: addServiceUsageButton.dataset.endDate,
-                }),
+            const search = new URLSearchParams({ start_date, end_date });
+            const response = await fetch(
+                `/api/customer-invoices/${usageForm.dataset.invoiceId}/service-usage?${search}`,
+                { credentials: "same-origin" },
+            );
+            const data = await response.json().catch(() => ({}));
+            if (requestNumber !== usageRequestNumber) return;
+
+            if (!response.ok) {
+                resetUsagePreview("");
+                showAlert(usageAlert, data.error || "Failed to fetch service usage.", "danger");
+                return;
+            }
+
+            if (!data.serviceUsages.length) {
+                resetUsagePreview("No service usage found in this date range.");
+                return;
+            }
+
+            data.serviceUsages.forEach((usage) => {
+                const row = usageRows.insertRow();
+                [
+                    usage.application_title,
+                    usage.service_title,
+                    usage.quantity,
+                    usage.cost.toFixed(4),
+                    usage.amount.toFixed(2),
+                ].forEach((value) => {
+                    row.insertCell().textContent = value;
+                });
             });
+            const total = data.serviceUsages.reduce((sum, usage) => sum + usage.amount, 0);
+            usageStatus.textContent = `Total before GST: ${total.toFixed(2)}`;
+            usagePreview.classList.remove("d-none");
+            usageSubmitButton.disabled = false;
+        } catch (error) {
+            console.error(error);
+            if (requestNumber !== usageRequestNumber) return;
+            resetUsagePreview("");
+            showAlert(usageAlert, "Failed to fetch service usage.", "danger");
+        }
+    }
+
+    usageStartField?.addEventListener("change", loadUsagePreview);
+    usageEndField?.addEventListener("change", loadUsagePreview);
+
+    document.getElementById("service-usage-modal")?.addEventListener("show.bs.modal", () => {
+        usageRequestNumber += 1;
+        usageForm.reset();
+        resetUsagePreview("Pick a date range to see the cost.");
+    });
+
+    usageForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        hideAlert(usageAlert);
+        usageSubmitButton.disabled = true;
+
+        try {
+            const response = await fetch(
+                `/api/customer-invoices/${usageForm.dataset.invoiceId}/service-usage`,
+                {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        start_date: usageStartField.value,
+                        end_date: usageEndField.value,
+                    }),
+                },
+            );
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                showAlert(invoiceAlert, data.error || "Failed to add service usage.", "danger");
+                showAlert(usageAlert, data.error || "Failed to add service usage.", "danger");
+                usageSubmitButton.disabled = false;
                 return;
             }
 
             window.location.reload();
         } catch (error) {
             console.error(error);
-            showAlert(invoiceAlert, "Failed to add service usage.", "danger");
-        } finally {
-            addServiceUsageButton.disabled = false;
+            showAlert(usageAlert, "Failed to add service usage.", "danger");
+            usageSubmitButton.disabled = false;
         }
     });
 

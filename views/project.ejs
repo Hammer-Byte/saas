@@ -291,57 +291,66 @@
                 <% } %>
             </div>
             <div class="card-body p-0">
-                <% if (!invoices || invoices.length === 0) { %>
-                    <div class="p-4 text-center text-secondary">
-                        No proformas or invoices for this project in the selected date range.
-                    </div>
-                <% } else { %>
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th scope="col">Number</th>
-                                    <th scope="col">Created at</th>
-                                    <th scope="col">Month</th>
-                                    <th scope="col">GST</th>
-                                    <th scope="col">Payable</th>
-                                    <th scope="col">Pending</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <% invoices.forEach(function (invoice) { %>
-                                    <%
-                                        const payable = Number(invoice.total) + Number(invoice.gst);
-                                        const pending = Math.max(
-                                            payable - Number(invoice.paid_total || 0),
-                                            0,
-                                        );
-                                    %>
-                                    <tr
-                                        class="invoice-row"
-                                        role="link"
-                                        tabindex="0"
-                                        data-href="/app/invoices/<%= invoice.id %>"
-                                        style="cursor: pointer;"
-                                    >
-                                        <td><%= resolveInvoiceNumber({ hbt_sequence: invoice.hbt_sequence, id: invoice.id }) %></td>
-                                        <td
-                                            data-readable-date="<%= invoice.created_on || '' %>"
-                                            data-date-format="DD/MM/YYYY HH:mm:ss"
-                                        ></td>
-                                        <td
-                                            data-readable-date="<%= invoice.due_date %>"
-                                            data-date-format="DD/MM/YYYY"
-                                        ></td>
-                                        <td><%= Number(invoice.gst).toFixed(2) %></td>
-                                        <td><%= payable.toFixed(2) %></td>
-                                        <td><%= pending.toFixed(2) %></td>
-                                    </tr>
-                                <% }) %>
-                            </tbody>
-                        </table>
-                    </div>
-                <% } %>
+                <%
+                    const sections = [
+                        { key: 'proformas', title: 'Proformas', rows: (invoices || []).filter((invoice) => invoice.hbt_sequence == null), isProforma: true },
+                        { key: 'invoices', title: 'Invoices', rows: (invoices || []).filter((invoice) => invoice.hbt_sequence != null), isProforma: false },
+                    ];
+                %>
+                <ul class="nav nav-tabs px-4 pt-3" role="tablist">
+                    <% sections.forEach(function (section, index) { %>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link<%= index === 0 ? ' active' : '' %>" id="project-<%= section.key %>-tab" data-bs-toggle="tab" data-bs-target="#project-<%= section.key %>-pane" type="button" role="tab">
+                                <%= section.title %> (<%= section.rows.length %>)
+                            </button>
+                        </li>
+                    <% }) %>
+                </ul>
+
+                <div class="tab-content">
+                    <% sections.forEach(function (section, index) { %>
+                        <div class="tab-pane fade<%= index === 0 ? ' show active' : '' %>" id="project-<%= section.key %>-pane" role="tabpanel" aria-labelledby="project-<%= section.key %>-tab">
+                            <% if (!section.rows.length) { %>
+                                <div class="hb-empty">No <%= section.key %> for this project in the selected date range.</div>
+                            <% } else { %>
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th scope="col">Number</th>
+                                                <th scope="col">Created at</th>
+                                                <th scope="col">Due date</th>
+                                                <th scope="col">GST</th>
+                                                <th scope="col">Payable</th>
+                                                <% if (!section.isProforma) { %>
+                                                    <th scope="col">Pending</th>
+                                                <% } %>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% section.rows.forEach(function (invoice) { %>
+                                                <%
+                                                    const payable = Number(invoice.total) + Number(invoice.gst);
+                                                    const pending = Math.max(payable - Number(invoice.paid_total || 0), 0);
+                                                %>
+                                                <tr class="invoice-row hb-row-link" role="link" tabindex="0" data-href="/app/invoices/<%= invoice.id %>">
+                                                    <td><%= resolveInvoiceNumber({ hbt_sequence: invoice.hbt_sequence, id: invoice.id }) %></td>
+                                                    <td data-readable-date="<%= invoice.created_on || '' %>" data-date-format="DD/MM/YYYY HH:mm:ss"></td>
+                                                    <td data-readable-date="<%= invoice.due_date %>" data-date-format="DD/MM/YYYY"></td>
+                                                    <td><%= Number(invoice.gst).toFixed(2) %></td>
+                                                    <td><%= payable.toFixed(2) %></td>
+                                                    <% if (!section.isProforma) { %>
+                                                        <td><%= pending.toFixed(2) %></td>
+                                                    <% } %>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <% } %>
+                        </div>
+                    <% }) %>
+                </div>
             </div>
         </div>
 
@@ -412,8 +421,8 @@
                 <div class="modal-body">
                     <div id="invoice-form-alert" class="alert d-none" role="alert"></div>
                     <div class="mb-3">
-                        <label for="invoice-date" class="form-label">Date</label>
-                        <input type="month" class="form-control" id="invoice-date" name="date" required />
+                        <label for="invoice-date" class="form-label">Due date</label>
+                        <input type="date" class="form-control" id="invoice-date" name="due_date" required />
                     </div>
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <label class="form-label mb-0">Items</label>

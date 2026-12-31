@@ -3,6 +3,7 @@ import {
     addCustomerInvoice,
     addCustomerInvoiceServiceUsage,
     deleteCustomerInvoice,
+    getCustomerInvoiceServiceUsage,
     getCustomerInvoicePdf,
     addCustomerInvoiceReminder,
     updateCustomerInvoice,
@@ -14,9 +15,9 @@ export default function (app) {
             body: t.Object({
                 customer_id: t.Numeric({ minimum: 1 }),
                 project_id: t.Numeric({ minimum: 1 }),
-                date: t.String({
-                    pattern: "^\\d{4}-(0[1-9]|1[0-2])$",
-                    error: "Invoice month is required",
+                due_date: t.String({
+                    pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                    error: "Due date is required",
                 }),
                 items: t.Array(
                     t.Object({
@@ -59,6 +60,25 @@ export default function (app) {
             detail: {
                 tags: ["Customer Invoices"],
                 summary: "Send invoice reminder emails with PDF attached",
+            },
+        })
+        .get("/:id/service-usage", getCustomerInvoiceServiceUsage, {
+            params: t.Object({
+                id: t.Numeric(),
+            }),
+            query: t.Object({
+                start_date: t.String({
+                    pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                    error: "Start date is required",
+                }),
+                end_date: t.String({
+                    pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                    error: "End date is required",
+                }),
+            }),
+            detail: {
+                tags: ["Customer Invoices"],
+                summary: "Preview project service usage for a date range",
             },
         })
         .post("/:id/service-usage", addCustomerInvoiceServiceUsage, {

@@ -40,6 +40,14 @@
         return row;
     }
 
+    function getMonthEndDate() {
+        const [year, month] = getReadableDate("YYYY-MM", window.getIstDateTime?.() || new Date())
+            .split("-")
+            .map(Number);
+        const day = new Date(year, month, 0).getDate();
+        return `${year}-${String(month).padStart(2, "0")}-${day}`;
+    }
+
     function resetItems() {
         if (!itemsContainer) return;
         itemsContainer.innerHTML = "";
@@ -92,10 +100,7 @@
             filterProjectsByCustomer();
         }
         if (dateInput) {
-            dateInput.value = getReadableDate(
-                "YYYY-MM",
-                window.getIstDateTime?.() || new Date(),
-            );
+            dateInput.value = getMonthEndDate();
         }
         resetItems();
     });
@@ -147,7 +152,7 @@
 
         const customer_id = Number(form.elements.namedItem("customer_id")?.value || 0);
         const project_id = Number(form.elements.namedItem("project_id")?.value || 0);
-        const date = getWritableDate("YYYY-MM", dateInput?.value);
+        const due_date = getWritableDate("YYYY-MM-DD", dateInput?.value);
         const items = Array.from(itemsContainer?.querySelectorAll(".invoice-item-row") || [])
             .map((row) => ({
                 item: row.querySelector(".item-name")?.value?.trim() || "",
@@ -161,8 +166,8 @@
             return;
         }
 
-        if (!date) {
-            showAlert(formAlert, "Invoice month is required.", "danger");
+        if (!due_date) {
+            showAlert(formAlert, "Due date is required.", "danger");
             return;
         }
 
@@ -184,7 +189,7 @@
                 method: "POST",
                 credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ customer_id, project_id, date, items }),
+                body: JSON.stringify({ customer_id, project_id, due_date, items }),
             });
             const data = await response.json().catch(() => ({}));
 

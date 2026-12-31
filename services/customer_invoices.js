@@ -1,6 +1,6 @@
 import { CONSTANTS, filer } from "@hammerbyte/utils";
 import { AUTHORITIES } from "../constants.js";
-import { getReadableDate, getWritableDate } from "../libs/date.js";
+import { getReadableDate } from "../libs/date.js";
 import { hasAuthority } from "../libs/app_page.js";
 import transporter from "../libs/transporter.js";
 import {
@@ -299,14 +299,10 @@ export async function addCustomerInvoice({ body, cookie, set }) {
         return { error: "Project does not belong to this customer" };
     }
 
-    const year = Number(getReadableDate("YYYY", body.date));
-    const month = Number(getReadableDate("MM", body.date));
-    const due_date = getWritableDate("YYYY-MM-DD", new Date(year, month, 0));
-
     const id = await createCustomerInvoice({
         customer_id: customer.id,
         project_id: project.id,
-        due_date,
+        due_date: body.due_date,
     });
 
     for (const row of body.items) {
@@ -409,6 +405,34 @@ export async function getServiceUsagesForProject({ project_id, start_date, end_d
     }
 
     return serviceUsages;
+}
+
+export async function getCustomerInvoiceServiceUsage({ params, query, cookie, set }) {
+    const gate = await requireInvoiceManager({ cookie, set });
+    if (gate.error) {
+        return { error: gate.error };
+    }
+
+    const existingInvoice = await getCustomerInvoiceById({ id: params.id });
+    if (!existingInvoice) {
+        set.status = 404;
+        return { error: "Proforma not found" };
+    }
+
+    const { start_date, end_date } = query;
+    if (start_date > end_date) {
+        set.status = 400;
+        return { error: "Start date must be on or before end date" };
+    }
+
+    const serviceUsages = await getServiceUsagesForProject({
+        project_id: existingInvoice.project_id,
+        start_date,
+        end_date,
+    });
+
+    set.status = 200;
+    return { serviceUsages };
 }
 
 export async function addCustomerInvoiceServiceUsage({ params, body, cookie, set }) {

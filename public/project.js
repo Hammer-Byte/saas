@@ -222,6 +222,14 @@
         return row;
     }
 
+    function getMonthEndDate() {
+        const [year, month] = getReadableDate("YYYY-MM", window.getIstDateTime?.() || new Date())
+            .split("-")
+            .map(Number);
+        const day = new Date(year, month, 0).getDate();
+        return `${year}-${String(month).padStart(2, "0")}-${day}`;
+    }
+
     function resetItems() {
         if (!itemsContainer) return;
         itemsContainer.innerHTML = "";
@@ -249,10 +257,7 @@
         invoiceFormAlert?.classList.add("d-none");
         resetItems();
         if (invoiceDateInput) {
-            invoiceDateInput.value = getReadableDate(
-                "YYYY-MM",
-                window.getIstDateTime?.() || new Date(),
-            );
+            invoiceDateInput.value = getMonthEndDate();
         }
     });
 
@@ -265,7 +270,7 @@
 
             const customer_id = Number(invoiceForm.dataset.customerId);
             const project_id = Number(invoiceForm.dataset.projectId);
-            const date = getWritableDate("YYYY-MM", invoiceDateInput?.value);
+            const due_date = getWritableDate("YYYY-MM-DD", invoiceDateInput?.value);
             const items = Array.from(itemsContainer?.querySelectorAll(".invoice-item-row") || [])
                 .map((row) => ({
                     item: row.querySelector(".item-name")?.value?.trim() || "",
@@ -274,8 +279,8 @@
                 }))
                 .filter((row) => row.item);
 
-            if (!date) {
-                showAlert(invoiceFormAlert, "Invoice month is required.", "danger");
+            if (!due_date) {
+                showAlert(invoiceFormAlert, "Due date is required.", "danger");
                 return;
             }
 
@@ -297,7 +302,7 @@
                     method: "POST",
                     credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ customer_id, project_id, date, items }),
+                    body: JSON.stringify({ customer_id, project_id, due_date, items }),
                 });
                 const data = await response.json().catch(() => ({}));
 
