@@ -302,14 +302,14 @@
                 const data = await response.json().catch(() => ({}));
 
                 if (!response.ok) {
-                    showAlert(invoiceFormAlert, data.error || "Failed to add invoice.", "danger");
+                    showAlert(invoiceFormAlert, data.error || "Failed to add proforma.", "danger");
                     return;
                 }
 
                 window.location.href = `/app/invoices/${data.invoice.id}`;
             } catch (error) {
                 console.error(error);
-                showAlert(invoiceFormAlert, "Failed to add invoice.", "danger");
+                showAlert(invoiceFormAlert, "Failed to add proforma.", "danger");
             } finally {
                 if (submitButton) submitButton.disabled = false;
             }

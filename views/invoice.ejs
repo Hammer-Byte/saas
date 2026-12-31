@@ -9,6 +9,7 @@
                 hbt_sequence: invoice.hbt_sequence,
                 id: invoice.id,
             });
+            const documentLabel = invoice.hbt_sequence != null ? "Invoice" : "Proforma";
             const manageInvoices = !!canManageInvoices;
         %>
         <%- include('common/page-header', {
@@ -17,7 +18,7 @@
                 { href: '/app/invoices', label: 'Invoices' },
                 { label: invoiceLabel },
             ],
-            heading: `Invoice ${invoiceLabel}`,
+            heading: `${documentLabel} ${invoiceLabel}`,
             subtitle: `${invoice.customer_name} — ${invoice.project_title}`,
         }) %>
 
@@ -25,7 +26,7 @@
 
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-white border-0 pt-4 px-4">
-                <h2 class="h5 mb-0">Invoice details</h2>
+                <h2 class="h5 mb-0"><%= documentLabel %> details</h2>
             </div>
             <div class="card-body p-4">
                 <form id="invoice-detail-form" data-invoice-id="<%= invoice.id %>" novalidate>
@@ -153,13 +154,22 @@
                 <h2 class="h5 mb-0">Items</h2>
                 <% if (manageInvoices) { %>
                     <div class="d-flex gap-2">
-                        <button
-                            type="button"
-                            class="btn btn-sm btn-outline-primary"
-                            id="add-service-usage-btn"
-                        >
-                            Add service usage cost
-                        </button>
+                        <% if (invoice.hbt_sequence == null) { %>
+                            <%
+                                const dueDate = new Date(invoice.due_date);
+                                const usageStart = new Date(Date.UTC(dueDate.getUTCFullYear(), dueDate.getUTCMonth(), 1));
+                                const usageEnd = new Date(Date.UTC(dueDate.getUTCFullYear(), dueDate.getUTCMonth() + 1, 0));
+                            %>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                id="add-service-usage-btn"
+                                data-start-date="<%= usageStart.toISOString().slice(0, 10) %>"
+                                data-end-date="<%= usageEnd.toISOString().slice(0, 10) %>"
+                            >
+                                Add service usage cost
+                            </button>
+                        <% } %>
                         <button
                             type="button"
                             class="btn btn-sm btn-primary"

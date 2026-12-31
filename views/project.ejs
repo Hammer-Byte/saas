@@ -76,7 +76,7 @@
             <div class="card-body p-4">
                 <div class="row g-3 mb-4">
                     <div class="col-sm-6 col-lg-3">
-                        <p class="text-secondary small mb-1">Invoices</p>
+                        <p class="text-secondary small mb-1">Proformas and invoices</p>
                         <p class="h5 mb-0"><%= invoiceCount %></p>
                     </div>
                     <div class="col-sm-6 col-lg-3">
@@ -278,7 +278,7 @@
 
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center pt-4 px-4">
-                <h2 class="h5 mb-0">Invoices</h2>
+                <h2 class="h5 mb-0">Proformas and invoices</h2>
                 <% if (canManageInvoices) { %>
                     <button
                         type="button"
@@ -286,21 +286,21 @@
                         data-bs-toggle="modal"
                         data-bs-target="#invoice-modal"
                     >
-                        Add Invoice
+                        Add proforma
                     </button>
                 <% } %>
             </div>
             <div class="card-body p-0">
                 <% if (!invoices || invoices.length === 0) { %>
                     <div class="p-4 text-center text-secondary">
-                        No invoices for this project in the selected date range.
+                        No proformas or invoices for this project in the selected date range.
                     </div>
                 <% } else { %>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th scope="col">ID</th>
+                                    <th scope="col">Number</th>
                                     <th scope="col">Created at</th>
                                     <th scope="col">Month</th>
                                     <th scope="col">GST</th>
@@ -324,7 +324,7 @@
                                         data-href="/app/invoices/<%= invoice.id %>"
                                         style="cursor: pointer;"
                                     >
-                                        <td><%= invoice.id %></td>
+                                        <td><%= resolveInvoiceNumber({ hbt_sequence: invoice.hbt_sequence, id: invoice.id }) %></td>
                                         <td
                                             data-readable-date="<%= invoice.created_on || '' %>"
                                             data-date-format="DD/MM/YYYY HH:mm:ss"
@@ -406,7 +406,7 @@
                 novalidate
             >
                 <div class="modal-header">
-                    <h2 class="modal-title h5" id="invoice-modal-label">Add invoice</h2>
+                    <h2 class="modal-title h5" id="invoice-modal-label">Add proforma</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">

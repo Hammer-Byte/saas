@@ -65,9 +65,19 @@ export default function (app) {
             params: t.Object({
                 id: t.Numeric(),
             }),
+            body: t.Object({
+                start_date: t.String({
+                    pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                    error: "Start date is required",
+                }),
+                end_date: t.String({
+                    pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+                    error: "End date is required",
+                }),
+            }),
             detail: {
                 tags: ["Customer Invoices"],
-                summary: "Fetch service usage for invoice project month",
+                summary: "Add project service usage for a date range to a proforma",
             },
         })
         .patch("/", updateCustomerInvoice, {

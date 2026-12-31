@@ -189,33 +189,37 @@
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                showAlert(formAlert, data.error || "Failed to add invoice.", "danger");
+                showAlert(formAlert, data.error || "Failed to add proforma.", "danger");
                 return;
             }
 
             window.location.href = `/app/invoices/${data.invoice.id}`;
         } catch (error) {
             console.error(error);
-            showAlert(formAlert, "Failed to add invoice.", "danger");
+            showAlert(formAlert, "Failed to add proforma.", "danger");
         } finally {
             if (submitButton) submitButton.disabled = false;
         }
     });
 
-    const __hbTable = document.getElementById("invoices-table");
-    if (__hbTable?.tBodies?.[0]) {
+    ["proformas", "invoices"].forEach((key) => {
+        const table = document.getElementById(`${key}-table`);
+        if (!table) return;
         bindClientSearch({
             input: "#invoices-search",
-            rows: "#invoices-table tbody tr",
-            emptyElement: "#invoices-empty-filter",
-            tableWrap: "#invoices-table-wrap",
+            rows: `#${key}-table tbody tr`,
+            emptyElement: `#${key}-empty-filter`,
+            tableWrap: `#${key}-table-wrap`,
         });
         bindSortableHeaders({
-            table: __hbTable,
+            table,
             getValue(row, sortKey) {
-                if (["id","total","pending"].includes(sortKey)) return Number(row.dataset[sortKey] || 0); return row.dataset[sortKey] ?? row.textContent;
+                if (["id", "total", "pending"].includes(sortKey)) {
+                    return Number(row.dataset[sortKey] || 0);
+                }
+                return row.dataset[sortKey] ?? row.textContent;
             },
         });
-    }
+    });
 
 })();

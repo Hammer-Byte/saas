@@ -8,92 +8,122 @@
         <%- include('common/page-header', {
             breadcrumbs: [{ href: '/app', label: 'App' }, { label: 'Invoices' }],
             heading: 'Invoices',
-            subtitle: 'Customer project invoices.',
+            subtitle: 'Customer project proformas and invoices.',
             actions: manageInvoices
-                ? '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invoice-modal">Add invoice</button>'
+                ? '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#invoice-modal">Add proforma</button>'
                 : '',
         }) %>
 
         <div id="invoices-alert" class="alert d-none" role="alert"></div>
 
-        <%- include('common/table-filters', { searchId: "invoices-search", searchPlaceholder: "Search invoices…" }) %>
-        <p class="text-secondary small mb-3 d-none" id="invoices-empty-filter" role="status">No invoices match your search.</p>
+        <%- include('common/table-filters', { searchId: "invoices-search", searchPlaceholder: "Search proformas and invoices…" }) %>
+        <%
+            const proformas = (invoices || []).filter((invoice) => invoice.hbt_sequence == null);
+            const numberedInvoices = (invoices || [])
+                .filter((invoice) => invoice.hbt_sequence != null)
+                .sort((a, b) => b.hbt_sequence - a.hbt_sequence);
+            const sections = [
+                { key: 'proformas', title: 'Proformas', rows: proformas, isProforma: true },
+                { key: 'invoices', title: 'Invoices', rows: numberedInvoices, isProforma: false },
+            ];
+        %>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-0">
-                <% if (!invoices || invoices.length === 0) { %>
-                    <div class="p-4 p-md-5 text-center text-secondary">
-                        No invoices found.
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <% sections.forEach(function (section, index) { %>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link<%= index === 0 ? ' active' : '' %>" id="<%= section.key %>-tab" data-bs-toggle="tab" data-bs-target="#<%= section.key %>-pane" type="button" role="tab">
+                        <%= section.title %> (<%= section.rows.length %>)
+                    </button>
+                </li>
+            <% }) %>
+        </ul>
+
+        <div class="tab-content">
+            <% sections.forEach(function (section, index) { %>
+                <div class="tab-pane fade<%= index === 0 ? ' show active' : '' %>" id="<%= section.key %>-pane" role="tabpanel" aria-labelledby="<%= section.key %>-tab">
+                    <p class="text-secondary small mb-3 d-none" id="<%= section.key %>-empty-filter" role="status">No <%= section.key %> match your search.</p>
+
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body p-0">
+                            <% if (!section.rows.length) { %>
+                                <div class="hb-empty">No <%= section.key %> found.</div>
+                            <% } else { %>
+                                <div class="table-responsive" id="<%= section.key %>-table-wrap">
+                                    <table class="table table-hover align-middle mb-0 invoices-table" id="<%= section.key %>-table">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th scope="col" class="hb-sortable" data-sort-key="id"><%= section.isProforma ? 'Proforma' : 'Invoice' %></th>
+                                                <th scope="col" class="hb-sortable" data-sort-key="customer">Customer</th>
+                                                <th scope="col" class="hb-sortable" data-sort-key="project">Project</th>
+                                                <th scope="col" class="hb-sortable" data-sort-key="dueDate">Due date</th>
+                                                <th scope="col" class="hb-sortable" data-sort-key="total">Total</th>
+                                                <% if (!section.isProforma) { %>
+                                                    <th scope="col" class="hb-sortable" data-sort-key="pending">Pending</th>
+                                                    <th scope="col" class="hb-sortable" data-sort-key="status">Status</th>
+                                                <% } %>
+                                                <% if (manageInvoices) { %>
+                                                    <th scope="col" class="text-end">Actions</th>
+                                                <% } %>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% section.rows.forEach(function (invoice) { %>
+                                                <%
+                                                    const grandTotal = Number(invoice.total) + Number(invoice.gst);
+                                                    const paidTotal = Number(invoice.paid_total || 0);
+                                                    const pendingTotal = Math.max(grandTotal - paidTotal, 0);
+                                                    let billStatus = "Due";
+                                                    if (Math.round(paidTotal * 100) >= Math.round(grandTotal * 100) && grandTotal > 0) {
+                                                        billStatus = "Paid";
+                                                    } else if (paidTotal > 0) {
+                                                        billStatus = "Partial";
+                                                    }
+                                                %>
+                                                <tr
+                                                    class="invoice-row hb-row-link"
+                                                    tabindex="0"
+                                                    data-href="/app/invoices/<%= invoice.id %>"
+                                                    data-id="<%= section.isProforma ? invoice.id : invoice.hbt_sequence %>"
+                                                    data-customer="<%= invoice.customer_name || '' %>"
+                                                    data-project="<%= invoice.project_title || '' %>"
+                                                    data-due-date="<%= invoice.due_date || '' %>"
+                                                    data-total="<%= grandTotal %>"
+                                                    data-pending="<%= pendingTotal %>"
+                                                    data-status="<%= billStatus %>"
+                                                >
+                                                    <td>
+                                                        <%= resolveInvoiceNumber({
+                                                            hbt_sequence: invoice.hbt_sequence,
+                                                            id: invoice.id,
+                                                        }) %>
+                                                    </td>
+                                                    <td><%= invoice.customer_name %></td>
+                                                    <td><%= invoice.project_title || "-" %></td>
+                                                    <td data-readable-date="<%= invoice.due_date %>" data-date-format="DD/MM/YYYY"></td>
+                                                    <td><%= grandTotal.toFixed(2) %></td>
+                                                    <% if (!section.isProforma) { %>
+                                                        <td><%= pendingTotal.toFixed(2) %></td>
+                                                        <td><%= billStatus %></td>
+                                                    <% } %>
+                                                    <% if (manageInvoices) { %>
+                                                        <td class="text-end">
+                                                            <%- include('common/icon-actions', {
+                                                                edit: false,
+                                                                deleteClass: 'invoice-delete-btn',
+                                                                deleteAttrs: `data-id="${invoice.id}"`,
+                                                            }) %>
+                                                        </td>
+                                                    <% } %>
+                                                </tr>
+                                            <% }) %>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <% } %>
+                        </div>
                     </div>
-                <% } else { %>
-                    <div class="table-responsive" id="invoices-table-wrap">
-                        <table class="table table-hover align-middle mb-0" id="invoices-table">
-                            <thead class="table-light">
-                                <tr>
-                                    <th scope="col" class="hb-sortable" data-sort-key="id">Invoice</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="customer">Customer</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="project">Project</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="dueDate">Due date</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="total">Total</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="pending">Pending</th>
-                                    <th scope="col" class="hb-sortable" data-sort-key="status">Status</th>
-                                    <% if (manageInvoices) { %>
-                                        <th scope="col" class="text-end">Actions</th>
-                                    <% } %>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <% invoices.forEach(function (invoice) { %>
-                                    <%
-                                        const grandTotal = Number(invoice.total) + Number(invoice.gst);
-                                        const paidTotal = Number(invoice.paid_total || 0);
-                                        const pendingTotal = Math.max(grandTotal - paidTotal, 0);
-                                        let billStatus = "Due";
-                                        if (paidTotal >= grandTotal && grandTotal > 0) {
-                                            billStatus = "Paid";
-                                        } else if (paidTotal > 0) {
-                                            billStatus = "Partial";
-                                        }
-                                    %>
-                                    <tr
-                                        class="invoice-row hb-row-link"
-                                        data-href="/app/invoices/<%= invoice.id %>"
-                                        data-id="<%= invoice.id %>"
-                                        data-customer="<%= invoice.customer_name || '' %>"
-                                        data-project="<%= invoice.project_title || '' %>"
-                                        data-due-date="<%= invoice.due_date || '' %>"
-                                        data-total="<%= grandTotal %>"
-                                        data-pending="<%= pendingTotal %>"
-                                        data-status="<%= billStatus %>"
-                                    >
-                                        <td>
-                                            <%= resolveInvoiceNumber({
-                                                hbt_sequence: invoice.hbt_sequence,
-                                                id: invoice.id,
-                                            }) %>
-                                        </td>
-                                        <td><%= invoice.customer_name %></td>
-                                        <td><%= invoice.project_title || "-" %></td>
-                                        <td data-readable-date="<%= invoice.due_date %>" data-date-format="DD/MM/YYYY"></td>
-                                        <td><%= grandTotal.toFixed(2) %></td>
-                                        <td><%= pendingTotal.toFixed(2) %></td>
-                                        <td><%= billStatus %></td>
-                                        <% if (manageInvoices) { %>
-                                            <td class="text-end">
-                                                <%- include('common/icon-actions', {
-                                                    edit: false,
-                                                    deleteClass: 'invoice-delete-btn',
-                                                    deleteAttrs: `data-id="${invoice.id}"`,
-                                                }) %>
-                                            </td>
-                                        <% } %>
-                                    </tr>
-                                <% }) %>
-                            </tbody>
-                        </table>
-                    </div>
-                <% } %>
-            </div>
+                </div>
+            <% }) %>
         </div>
     </div>
 </main>
@@ -103,7 +133,7 @@
         <div class="modal-content">
             <form id="invoice-form" class="hb-modal-scrollable-form" novalidate>
                 <div class="modal-header">
-                    <h2 class="modal-title h5" id="invoice-modal-label">Add invoice</h2>
+                    <h2 class="modal-title h5" id="invoice-modal-label">Add proforma</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">

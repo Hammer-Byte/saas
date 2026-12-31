@@ -180,28 +180,3 @@ export async function getCustomerInvoicesByProjectId({
             return [];
         });
 }
-
-export async function getCustomerInvoiceByCustomerProjectAndMonth({
-    customer_id,
-    project_id,
-    year,
-    month,
-}) {
-    return await executeSQLQuery(
-        (sql) => sql`
-            SELECT *
-            FROM CUSTOMER_INVOICES
-            WHERE customer_id = ${customer_id}
-                AND project_id = ${project_id}
-                AND YEAR(due_date) = ${year}
-                AND MONTH(due_date) = ${month}
-            LIMIT 1
-        `,
-    )
-        .then((result) => (result.length ? result[0] : null))
-        .catch((error) => {
-            logger.error(`getCustomerInvoiceByCustomerProjectAndMonth: ${error}`);
-            return null;
-        });
-}
-

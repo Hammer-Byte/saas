@@ -216,6 +216,11 @@
             const response = await fetch(`/api/customer-invoices/${invoiceId}/service-usage`, {
                 method: "POST",
                 credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    start_date: addServiceUsageButton.dataset.startDate,
+                    end_date: addServiceUsageButton.dataset.endDate,
+                }),
             });
             const data = await response.json().catch(() => ({}));
 

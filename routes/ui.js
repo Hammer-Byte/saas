@@ -50,6 +50,7 @@ import {
     buildCustomerInvoiceReminderEmail,
     canManageInvoices,
     canUseInvoices,
+    getServiceUsagesForProject,
 } from "../services/customer_invoices.js";
 import { getInvoiceItemsByCustomerInvoiceId } from "../db/invoice_items.js";
 import {
@@ -1075,7 +1076,7 @@ export const uiRoutes = new Elysia()
 
                 return render("invoice", {
                     ...invoicePage,
-                    title: `Invoice ${invoicePage.resolveInvoiceNumber({
+                    title: `${invoice.hbt_sequence != null ? "Invoice" : "Proforma"} ${invoicePage.resolveInvoiceNumber({
                         hbt_sequence: invoice.hbt_sequence,
                         id: invoice.id,
                     })}`,
@@ -1084,6 +1085,45 @@ export const uiRoutes = new Elysia()
                         entity_id: invoice.id,
                     }),
                 });
+            })
+            .get("/app/service-usage", async ({ render, session, query, redirect }) => {
+                if (!canManageInvoices(session)) {
+                    return redirect("/app");
+                }
+
+                const monthBounds = getIstMonthBounds();
+                const start = parseQueryDate(query.start) || monthBounds.from;
+                const end = parseQueryDate(query.end) || getIstDate();
+                const rangeStart = start <= end ? start : end;
+                const rangeEnd = start <= end ? end : start;
+
+                const customerProjects = await getAllCustomerProjects();
+                const selectedProject =
+                    customerProjects.find((project) => project.id === Number(query.project_id)) ||
+                    null;
+
+                const serviceUsages = selectedProject
+                    ? await getServiceUsagesForProject({
+                          project_id: selectedProject.id,
+                          start_date: rangeStart,
+                          end_date: rangeEnd,
+                      })
+                    : [];
+                const proformas = selectedProject
+                    ? (
+                          await getCustomerInvoicesByProjectId({ project_id: selectedProject.id })
+                      ).filter((invoice) => invoice.hbt_sequence == null)
+                    : [];
+
+                return render("service-usage", appPage(session, {
+                    title: "Add service usage — HammerByte",
+                    customerProjects,
+                    selectedProject,
+                    serviceUsages,
+                    proformas,
+                    start: rangeStart,
+                    end: rangeEnd,
+                }));
             })
             .get("/app/inquiries", async ({ render, session, query }) => {
                 const defaults = defaultDateRangeLookingBack({ daysBack: 30 });

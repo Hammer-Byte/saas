@@ -13,6 +13,7 @@ import {
     resolveInvoiceTemplateAssets,
 } from "../libs/invoicer.js";
 import { formatCurrency } from "../libs/utils.js";
+import { isInvoiceFullyPaid } from "../libs/invoice_open.js";
 import { getCustomerById } from "../db/customers.js";
 import { getCustomerEmailsByCustomerId } from "../db/customer_emails.js";
 import { getCustomerPhonesByCustomerId } from "../db/customer_phones.js";
@@ -20,7 +21,6 @@ import { getCustomerProjectById } from "../db/customer_projects.js";
 import {
     createCustomerInvoice,
     deleteCustomerInvoiceById,
-    getCustomerInvoiceByCustomerProjectAndMonth,
     getCustomerInvoiceById,
     updateCustomerInvoiceById,
     updateCustomerInvoiceTotalById,
@@ -113,7 +113,7 @@ export async function getCustomerInvoiceHtml({ id }) {
     const amountDue = Math.max(grandTotal - amountPaid, 0);
 
     let billStatus = "due";
-    if (amountPaid >= grandTotal && grandTotal > 0) {
+    if (isInvoiceFullyPaid({ ...invoice, paid_total: amountPaid })) {
         billStatus = "paid";
     } else if (amountPaid > 0) {
         billStatus = "partial";
@@ -190,7 +190,10 @@ export async function buildCustomerInvoiceReminderEmail({ invoice }) {
         id: invoice.id,
     });
     const grandTotal = Number(invoice.total || 0) + Number(invoice.gst || 0);
+    const documentLabel = invoice.hbt_sequence != null ? "Invoice" : "Proforma";
     const bodyHtml = filer.prepareTemplated("templates/invoice_reminder.html", {
+        invoice_label: documentLabel,
+        invoice_label_lower: documentLabel.toLowerCase(),
         invoice_number: invoiceNumber,
         customer_name: customer?.company || customer?.full_name || "--",
         invoice_date: getReadableDate("DD/MM/YYYY", invoice.created_on),
@@ -202,7 +205,7 @@ export async function buildCustomerInvoiceReminderEmail({ invoice }) {
     return {
         invoiceNumber,
         pdfFileName,
-        subject: `Invoice reminder — ${invoiceNumber}`,
+        subject: `${documentLabel} reminder — ${invoiceNumber}`,
         bodyHtml,
     };
 }
@@ -292,20 +295,11 @@ export async function addCustomerInvoice({ body, cookie, set }) {
     const month = Number(getReadableDate("MM", body.date));
     const due_date = getWritableDate("YYYY-MM-DD", new Date(year, month, 0));
 
-    const monthInvoice = await getCustomerInvoiceByCustomerProjectAndMonth({
+    const id = await createCustomerInvoice({
         customer_id: customer.id,
         project_id: project.id,
-        year,
-        month,
+        due_date,
     });
-
-    const id =
-        monthInvoice?.id ??
-        (await createCustomerInvoice({
-            customer_id: customer.id,
-            project_id: project.id,
-            due_date,
-        }));
 
     for (const row of body.items) {
         await createInvoiceItem({
@@ -320,9 +314,9 @@ export async function addCustomerInvoice({ body, cookie, set }) {
     const invoice = await getCustomerInvoiceById({ id });
     const items = await getInvoiceItemsByCustomerInvoiceId({ customer_invoice_id: id });
 
-    set.status = monthInvoice ? 200 : 201;
+    set.status = 201;
     return {
-        message: monthInvoice ? "Items added to existing invoice" : "Customer invoice created",
+        message: "Proforma created",
         invoice,
         items,
     };
@@ -338,19 +332,6 @@ export async function updateCustomerInvoice({ body, cookie, set }) {
     if (!existingInvoice) {
         set.status = 404;
         return { error: "Invoice not found" };
-    }
-
-    const year = Number(getReadableDate("YYYY", body.due_date));
-    const month = Number(getReadableDate("MM", body.due_date));
-    const monthInvoice = await getCustomerInvoiceByCustomerProjectAndMonth({
-        customer_id: existingInvoice.customer_id,
-        project_id: existingInvoice.project_id,
-        year,
-        month,
-    });
-    if (monthInvoice && monthInvoice.id !== existingInvoice.id) {
-        set.status = 409;
-        return { error: "An invoice already exists for this project in that month" };
     }
 
     await updateCustomerInvoiceById({
@@ -380,7 +361,49 @@ export async function deleteCustomerInvoice({ params, cookie, set }) {
     set.status = 204;
 }
 
-export async function addCustomerInvoiceServiceUsage({ params, cookie, set }) {
+export async function getServiceUsagesForProject({ project_id, start_date, end_date }) {
+    const applications = await getProjectApplicationsByProjectId({ project_id });
+    const serviceUsages = [];
+
+    for (const application of applications) {
+        const applicationServices = await getAllApplicationServicesByApplicationId({
+            application_id: application.id,
+        });
+
+        for (const applicationService of applicationServices) {
+            if (applicationService.title !== SERVICES.MAILER) {
+                continue;
+            }
+
+            const service = await getServiceById({ id: applicationService.service_id });
+            if (!service) {
+                continue;
+            }
+
+            const quantity = await getMailsByApplicationServiceIdForInvoice({
+                application_service_id: applicationService.id,
+                start_date,
+                end_date,
+            });
+            if (quantity <= 0) {
+                continue;
+            }
+
+            const cost = Number(service.cost);
+            serviceUsages.push({
+                application_title: application.title,
+                service_title: service.title,
+                quantity,
+                cost,
+                amount: Math.round(cost * quantity * 100) / 100,
+            });
+        }
+    }
+
+    return serviceUsages;
+}
+
+export async function addCustomerInvoiceServiceUsage({ params, body, cookie, set }) {
     const gate = await requireInvoiceManager({ cookie, set });
     if (gate.error) {
         return { error: gate.error };
@@ -389,75 +412,43 @@ export async function addCustomerInvoiceServiceUsage({ params, cookie, set }) {
     const existingInvoice = await getCustomerInvoiceById({ id: params.id });
     if (!existingInvoice) {
         set.status = 404;
-        return { error: "Invoice not found" };
+        return { error: "Proforma not found" };
     }
 
-    const end_date = getReadableDate("YYYY-MM-DD", existingInvoice.due_date);
-    const start_date = getWritableDate(
-        "YYYY-MM-DD",
-        new Date(
-            Number(getReadableDate("YYYY", end_date)),
-            Number(getReadableDate("MM", end_date)) - 1,
-            1,
-        ),
-    );
-    const month = Number(getReadableDate("MM", end_date));
-    const year = Number(getReadableDate("YYYY", end_date));
+    if (existingInvoice.hbt_sequence != null) {
+        set.status = 400;
+        return { error: "Service usage can only be added to a proforma" };
+    }
 
-    const applications = await getProjectApplicationsByProjectId({
+    const { start_date, end_date } = body;
+    if (start_date > end_date) {
+        set.status = 400;
+        return { error: "Start date must be on or before end date" };
+    }
+
+    const serviceUsages = await getServiceUsagesForProject({
         project_id: existingInvoice.project_id,
+        start_date,
+        end_date,
     });
+    if (!serviceUsages.length) {
+        set.status = 400;
+        return { error: "No service usage found in this date range" };
+    }
 
-    let added = 0;
+    const period = `${getReadableDate("DD/MM/YYYY", start_date)} to ${getReadableDate("DD/MM/YYYY", end_date)}`;
 
-    for (const application of applications) {
-        const applicationServices = await getAllApplicationServicesByApplicationId({
-            application_id: application.id,
+    for (const usage of serviceUsages) {
+        await createInvoiceItem({
+            customer_invoice_id: existingInvoice.id,
+            item: `Service Usage - ${usage.service_title.toUpperCase()} (${period})`,
+            cost: usage.cost,
+            quantity: usage.quantity,
         });
-
-        for (const applicationService of applicationServices) {
-            const service = await getServiceById({ id: applicationService.service_id });
-            if (!service) {
-                continue;
-            }
-
-            if (applicationService.title === SERVICES.MAILER) {
-                const usageQuantity = await getMailsByApplicationServiceIdForInvoice({
-                    application_service_id: applicationService.id,
-                    start_date,
-                    end_date,
-                });
-
-                if (usageQuantity <= 0) {
-                    continue;
-                }
-
-                const unitPrice = Number(service.cost);
-                await createInvoiceItem({
-                    customer_invoice_id: existingInvoice.id,
-                    item: `Service Usage - ${service.title.toUpperCase()}`,
-                    cost: unitPrice,
-                    quantity: Number(usageQuantity),
-                });
-
-                added += 1;
-            }
-        }
     }
 
     await updateCustomerInvoiceTotal({ id: existingInvoice.id });
 
-    const updatedInvoice = await getCustomerInvoiceById({ id: existingInvoice.id });
-    const items = await getInvoiceItemsByCustomerInvoiceId({
-        customer_invoice_id: existingInvoice.id,
-    });
-
     set.status = 200;
-    return {
-        message: added
-            ? `Added ${added} service usage item(s)`
-            : "No service usage found for this invoice month",
-        invoice: updatedInvoice,
-        items,
-    };
+    return { message: `Added ${serviceUsages.length} service usage item(s)` };
 }
