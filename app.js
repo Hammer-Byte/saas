@@ -1,4 +1,5 @@
 import { filer, logger } from "@hammerbyte/utils";
+import bucketizer from "./libs/bucketizer.js";
 import { generateDBTables } from "./libs/db.js";
 import { startGemAgentWatcher } from "./libs/gem_agent_watch.js";
 import transporter from "./libs/transporter.js";
@@ -19,6 +20,11 @@ logger.init({
 try {
     await transporter.init();
     logger.success("Email Transporter Ready");
+    try {
+        await bucketizer.init();
+    } catch (error) {
+        logger.error(`Bucketizer unavailable - ${error.message}`);
+    }
     filer.prepareDirectories([Bun.env.DIRECTORY_MEDIA]);
     logger.success("Required Directories Ready");
     await generateDBTables();

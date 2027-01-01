@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia";
 import { CONSTANTS } from "@hammerbyte/utils";
 import parseApplication from "../middlewares/parse_application.js";
 import mailer from "./apps/mailer.js";
+import bucketizer from "./apps/bucketizer.js";
 import inquiries from "./apps/inquiries.js";
 import jobApplications, {
     publicJobApplications,
@@ -71,6 +72,7 @@ import servers from "./apps/servers.js";
 import monitoredServers from "./apps/monitored_servers.js";
 import requireServersBasicAuth from "../middlewares/require_servers_basic_auth.js";
 import canUseMailer from "../middlewares/can_use_mailer.js";
+import canUseBucketizer from "../middlewares/can_use_bucketizer.js";
 import requireApiSession from "../middlewares/require_api_session.js";
 import {
     getPublicAiRuleText,
@@ -181,6 +183,9 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
     .group("/services", (app) =>
         app
             .derive(parseApplication)
+            .guard({ beforeHandle: [canUseBucketizer] }, (protectedApp) =>
+                protectedApp.group(`/${CONSTANTS.SAAS.SERVICES.BUCKETIZER}`, bucketizer),
+            )
             .guard({ beforeHandle: [canUseMailer] }, (protectedApp) =>
                 protectedApp.group(`/${CONSTANTS.SAAS.SERVICES.MAILER}`, mailer),
             ),

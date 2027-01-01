@@ -37,6 +37,8 @@ import {
     getMailsByApplicationServiceIdForInvoice,
 } from "../db/mails.js";
 import { getServiceById } from "../db/services.js";
+import { getTotalFileSizeByApplicationServiceIdAndDateRange } from "../db/files.js";
+import { updateFileSizesByApplicationServiceId } from "./bucketizer.js";
 import { getCurrentUser } from "./authentication.js";
 
 const { SERVICES } = CONSTANTS.SAAS;
@@ -375,7 +377,7 @@ export async function getServiceUsagesForProject({ project_id, start_date, end_d
         });
 
         for (const applicationService of applicationServices) {
-            if (applicationService.title !== SERVICES.MAILER) {
+            if (![SERVICES.MAILER, SERVICES.BUCKETIZER].includes(applicationService.title)) {
                 continue;
             }
 
@@ -384,11 +386,14 @@ export async function getServiceUsagesForProject({ project_id, start_date, end_d
                 continue;
             }
 
-            const quantity = await getMailsByApplicationServiceIdForInvoice({
-                application_service_id: applicationService.id,
-                start_date,
-                end_date,
-            });
+            const range = { application_service_id: applicationService.id, start_date, end_date };
+            let quantity;
+            if (applicationService.title === SERVICES.MAILER) {
+                quantity = await getMailsByApplicationServiceIdForInvoice(range);
+            } else {
+                await updateFileSizesByApplicationServiceId(range);
+                quantity = await getTotalFileSizeByApplicationServiceIdAndDateRange(range);
+            }
             if (quantity <= 0) {
                 continue;
             }

@@ -22,6 +22,11 @@ import { getAllInquiryFollowupsByInquiryId } from "../db/inquiry_followups.js";
 import { getAllInquiryNotesByInquiryId } from "../db/inquiry_notes.js";
 import { buildInquiryReport } from "../services/inquiry_report.js";
 import { getMailsByApplicationServiceId } from "../db/mails.js";
+import {
+    getAllFilesByApplicationServiceIdAndDateRange,
+    getTotalFileSizeByApplicationServiceIdAndDateRange,
+} from "../db/files.js";
+import { updateFileSizesByApplicationServiceId } from "../services/bucketizer.js";
 import { getAllCustomers, getCustomerById } from "../db/customers.js";
 import { getCustomerEmailsByCustomerId } from "../db/customer_emails.js";
 import { getCustomerPhonesByCustomerId } from "../db/customer_phones.js";
@@ -517,6 +522,7 @@ export const uiRoutes = new Elysia()
 
                     let usage = [];
                     let usageKind = null;
+                    let totalSize = 0;
 
                     if (applicationService.title === SERVICES.MAILER) {
                         usageKind = SERVICES.MAILER;
@@ -525,6 +531,21 @@ export const uiRoutes = new Elysia()
                             month,
                             year,
                         });
+                    } else if (applicationService.title === SERVICES.BUCKETIZER) {
+                        usageKind = SERVICES.BUCKETIZER;
+                        await updateFileSizesByApplicationServiceId({
+                            application_service_id: applicationService.id,
+                        });
+                        const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+                        const range = {
+                            application_service_id: applicationService.id,
+                            start_date: `${monthKey}-01`,
+                            end_date: `${monthKey}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`,
+                        };
+                        [usage, totalSize] = await Promise.all([
+                            getAllFilesByApplicationServiceIdAndDateRange(range),
+                            getTotalFileSizeByApplicationServiceIdAndDateRange(range),
+                        ]);
                     }
 
                     return render("application-service", appPage(session, {
@@ -533,6 +554,7 @@ export const uiRoutes = new Elysia()
                         applicationService,
                         usage,
                         usageKind,
+                        totalSize,
                         month,
                         year,
                     }));

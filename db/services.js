@@ -52,3 +52,12 @@ export async function getAllServices() {
             return [];
         });
 }
+
+export async function getServiceByTitle({ title }) {
+    return await executeSQLQuery((sql) => sql`SELECT * FROM SERVICES WHERE title = ${title}`)
+        .then((result) => (result.length ? result[0] : null))
+        .catch((error) => {
+            logger.error(`getServiceByTitle: ${error}`);
+            return null;
+        });
+}
