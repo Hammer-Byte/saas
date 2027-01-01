@@ -19,8 +19,8 @@ const bucketizer = {
         }
 
         client = new S3Client(config);
-        if (!(await client.file("healthcheck").exists())) {
-            logger.error("Contabo Connector healthcheck failed: healthcheck file not found");
+        if (!(await client.file("health").exists())) {
+            logger.error("Contabo Connector healthcheck failed: health file not found");
             return;
         }
         logger.success("Bucketizer Ready");
