@@ -1,10 +1,9 @@
 #!/usr/bin/env bun
 // GeM agent: runs on your computer. It takes the scans scheduled on the server one after another, searches GeM with
 // its own browser, and sends every tender (bid + scope-of-work files) to the server, reporting total / processed.
-import { Browser, Builder } from "selenium-webdriver";
-import firefox from "selenium-webdriver/firefox.js";
 import { readArgs } from "./args.js";
 import { AuthError, createApi, RunLostError } from "./api.js";
+import { openBrowser } from "./browser.js";
 import { color, log, shortError } from "./console.js";
 import { runScan } from "./run.js";
 import { openSentLog, SENT_FILE } from "./sent_log.js";
@@ -13,20 +12,14 @@ import { askForToken, saveToken } from "./token.js";
 const IDLE_WAIT_MS = 300000; // nothing scheduled: ask again in 5 minutes
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function openBrowser(show) {
-    const options = new firefox.Options().windowSize({ width: 1600, height: 1000 });
-    if (!show) options.addArguments("-headless");
-    return await new Builder().forBrowser(Browser.FIREFOX).setFirefoxOptions(options).build();
-}
-
-let { token, host, show } = readArgs(process.argv.slice(2));
+let { token, host, show, browser } = readArgs(process.argv.slice(2));
 const api = createApi({ host, token });
 const sentLog = openSentLog();
 log(`Sent tenders are remembered in ${SENT_FILE}`);
 let driver = null;
 let currentRun = null;
 
-/** Quits Firefox and its driver process; never waits more than 10 seconds on a stuck browser. */
+/** Quits the browser and its driver process; never waits more than 10 seconds on a stuck browser. */
 const closeBrowser = async () => {
     const closing = driver;
     driver = null;
@@ -60,7 +53,7 @@ async function work(run) {
     currentRun = run;
     log(color.bold(`Scan #${run.id}: ${run.keyword}`) + color.dim(run.start ? ` · bid end ${run.start} → ${run.end}` : ""));
     try {
-        driver ||= await openBrowser(show);
+        driver ||= await openBrowser(browser, show);
         const outcome = await runScan({ driver, api, run, sentLog });
         const status = await api.finish(run.id, { stopped: outcome === "stopped" });
         log(`Scan #${run.id} ${status === "completed" ? color.green(status) : color.yellow(status)}`);
@@ -96,7 +89,7 @@ try {
                 return null;
             });
             if (!run) {
-                await closeBrowser(); // nothing to do: do not keep Firefox in memory while waiting
+                await closeBrowser(); // nothing to do: do not keep the browser in memory while waiting
                 log("No scheduled scan. Checking again in 5 minutes…");
                 await sleep(IDLE_WAIT_MS);
                 continue;
